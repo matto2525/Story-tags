@@ -168,12 +168,38 @@ footer .w{display:flex;flex-wrap:wrap;gap:18px;align-items:center}footer .w div:
 .ok{background:#e8f7ec;color:#1f6b2d;border-radius:12px;padding:14px 18px;font-weight:700;margin:18px auto;max-width:620px;text-align:center}
 `;
 
-function page(env, { title, desc, body, banner = "" }) {
+const SEO = {
+  scrapbooks: ["Audio Stickers for Scrapbooks & Photo Albums", "Add a tap-to-play audio sticker to any scrapbook page. Record the story behind the photos once, and anyone who taps it with a phone hears it. No app."],
+  memorials: ["Voice Memorial Stickers for Photos, Urns & Memory Boxes", "Keep a loved one's voice with their photo, urn or memory box. Record stories or upload a saved voicemail, and family taps with a phone to listen."],
+  heirlooms: ["Record the Story Behind Family Heirlooms", "Tap-to-play stickers that keep the story with the heirloom: recipe boxes, quilts, watches, furniture and family Bibles. Record once, hear it for years."],
+  family: ["Recordable Storybook Stickers for Grandparents", "Record yourself reading a picture book and add a sticker inside the cover. Grandkids tap it with a phone to hear you read at bedtime. No app."],
+  weddings: ["Audio Stickers for Wedding Albums & Guest Books", "Put your vows, toasts and blessings right on the album page. Guests and family tap with a phone to hear them. Great for audio guest books too."],
+  "memory-care": ["Family Voice Messages for Senior Living & Memory Care", "Familiar voices on photo boards, memory boxes and life-story books. Families record, and anyone taps with a phone to listen. No batteries, no app."],
+  holidays: ["Voice Message Stickers for Ornaments, Cards & Gifts", "Add a recorded message to a Christmas ornament, card or gift tag. Whoever you give it to taps it with a phone to hear your voice. No app needed."],
+  veterans: ["Record Veterans' Stories for Shadow Boxes, Flags & Photos", "Let veterans and families tell what the medals and photos mean. Add a tap-to-play sticker to a shadow box or flag case and record the story."],
+};
+
+function jsonLd(obj) { return `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>`; }
+function faqLd(items) {
+  return { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: items.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
+}
+
+function page(env, { title, desc, body, banner = "", path = "/", ld = [] }) {
   const app = env.APP_NAME || "Tapsakes";
+  const base = `https://${env.CANONICAL_HOST || "tapsakes.com"}`;
+  const canonical = base + path;
+  const org = { "@context": "https://schema.org", "@type": "Organization", name: app, url: base, logo: `${base}/icon-512.png`, email: env.SUPPORT_CONTACT || undefined };
+  const site = { "@context": "https://schema.org", "@type": "WebSite", name: app, url: base };
+  const ldTags = [org, ...(path === "/" ? [site] : []), ...ld].map(jsonLd).join("");
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${esc(canonical)}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="${esc(app)}"><meta property="og:url" content="${esc(canonical)}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
+<meta property="og:image" content="${base}/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${base}/og.jpg">
+${ldTags}
 <meta name="theme-color" content="#4FB2CF"><link rel="icon" type="image/png" href="/icon-180.png"><link rel="apple-touch-icon" href="/icon-180.png">
 ${FONTS}<style>${CSS}${IDEAS_CSS}</style></head><body>
 <nav><div class="w"><a class="brand" href="/">${LOGO}${esc(app)}</a>
@@ -257,6 +283,16 @@ const IDEAS_CSS = `
 @media(max-width:520px){.hero-collage{height:430px}}
 `;
 
+const HOME_FAQ = [
+    ["Do the people listening need an app?", "No. They hold their phone on the sticker and the story opens in their web browser. They press play. That's it."],
+    ["Which phones work?", "iPhone XS and newer, and most Android phones from the last several years. Older iPhones (7, 8, X) work too by turning on the tag reader in Control Center. Our guide shows how."],
+    ["How long can a story be?", "Up to 5 minutes per sticker. Most of the best stories are one to three minutes."],
+    ["Can I change a story later?", "Yes. Tap your sticker and choose “Change this story” to re-record it or trim the beginning and end. Only someone with your pack code can make changes."],
+    ["Do the stickers need batteries or charging?", "Never. The phone powers the sticker for the moment it's being tapped, the same way a contactless payment card works."],
+    ["What can I stick them on?", "Paper, cardstock, wood, plastic, glass and fabric-covered boards. Metal blocks the signal, so put the sticker on a non-metal spot or a small card instead."],
+    ["What if I get a new phone?", "Your stories live online, not on your phone. On a new phone, just type your pack code again."],
+];
+
 export async function landing(req, env) {
   const url = new URL(req.url);
   const app = env.APP_NAME || "Tapsakes";
@@ -296,18 +332,10 @@ ${shopSection(env, "general")}
 
 <section id="faq"><div class="w">
   <div class="center"><div class="eyebrow">Questions</div><h2>Good to know</h2></div>
-  ${faqBlock([
-    ["Do the people listening need an app?", "No. They hold their phone on the sticker and the story opens in their web browser. They press play. That's it."],
-    ["Which phones work?", "iPhone XS and newer, and most Android phones from the last several years. Older iPhones (7, 8, X) work too by turning on the tag reader in Control Center. Our guide shows how."],
-    ["How long can a story be?", "Up to 5 minutes per sticker. Most of the best stories are one to three minutes."],
-    ["Can I change a story later?", "Yes. Tap your sticker and choose “Change this story” to re-record it or trim the beginning and end. Only someone with your pack code can make changes."],
-    ["Do the stickers need batteries or charging?", "Never. The phone powers the sticker for the moment it's being tapped, the same way a contactless payment card works."],
-    ["What can I stick them on?", "Paper, cardstock, wood, plastic, glass and fabric-covered boards. Metal blocks the signal, so put the sticker on a non-metal spot or a small card instead."],
-    ["What if I get a new phone?", "Your stories live online, not on your phone. On a new phone, just type your pack code again."],
-  ])}
+  ${faqBlock(HOME_FAQ)}
 </div></section>
 ${havePack}`;
-  return page(env, { title: `${app} · Tap a keepsake, hear its story`, desc: `${app} are tap-to-play stickers. Record a story once, and anyone who taps it with a phone hears it in your voice. No app needed.`, body, banner: joinedBanner(url) });
+  return page(env, { title: `${app} | Audio Stickers That Play Your Story When Tapped`, desc: `${app} are tap-to-play audio stickers for scrapbooks, photos and keepsakes. Record a story once, and anyone who taps it with a phone hears it in your voice. No app.`, body, banner: joinedBanner(url), path: "/", ld: [faqLd(HOME_FAQ)] });
 }
 
 export async function industryPage(req, env, slug) {
@@ -316,6 +344,7 @@ export async function industryPage(req, env, slug) {
   const url = new URL(req.url);
   const app = env.APP_NAME || "Tapsakes";
   const waitlist = ind.product === "waitlist";
+  const faqs = [...ind.faqs, ["Do the people listening need an app?", "No. They tap with their phone and the story opens in the web browser."], ["How long can a story be?", "Up to 5 minutes per sticker."]];
   const body = `
 <header class="hero"><div class="w">
   <div>
@@ -347,12 +376,13 @@ ${shopSection(env, ind.slug)}
 
 <section><div class="w">
   <div class="center"><div class="eyebrow">Questions</div><h2>Good to know</h2></div>
-  ${faqBlock([...ind.faqs, ["Do the people listening need an app?", "No. They tap with their phone and the story opens in the web browser."], ["How long can a story be?", "Up to 5 minutes per sticker."]])}
+  ${faqBlock(faqs)}
 </div></section>
 
 <section class="feat"><div class="w center"><div class="eyebrow">More ideas</div><h2>Other ways to use ${esc(app)}</h2>${ideasGrid(ind.slug)}</div></section>
 ${havePack}`;
-  return page(env, { title: `${app} for ${ind.name}`, desc: ind.lead, body, banner: joinedBanner(url) });
+  const [st, sd] = SEO[ind.slug] || [`${app} for ${ind.name}`, ind.lead];
+  return page(env, { title: `${st} | ${app}`, desc: sd, body, banner: joinedBanner(url), path: `/for/${ind.slug}`, ld: [faqLd(faqs)] });
 }
 
 export async function notify(req, env) {
@@ -477,7 +507,7 @@ export function legalPage(req, env, which) {
   const mail = `<a href="mailto:${esc(contact)}">${esc(contact)}</a>`;
   const [title, body] = LEGAL[which];
   return page(env, {
-    title: `${title} · ${env.APP_NAME || "Tapsakes"}`, desc: title,
+    title: `${title} | ${env.APP_NAME || "Tapsakes"}`, desc: `${title} for ${env.APP_NAME || "Tapsakes"} tap-to-play audio stickers.`, path: `/${which}`,
     body: `<section style="padding-top:56px"><div class="w legal" style="max-width:760px">
       <div class="eyebrow">${app}</div><h1 style="font-size:44px">${esc(title)}</h1>
       <p class="muted" style="color:var(--muted)">Last updated December 8, 2026</p>${body(app, mail)}</div></section>

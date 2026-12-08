@@ -1,5 +1,7 @@
 // Tapsakes: tap an NFC sticker on a keepsake, hear the story behind it.
 import { landing, notify, insertSheet, industryPage, legalPage } from "./marketing.js";
+import { OG_JPG } from "./og.js";
+import { INDUSTRIES } from "./industries.js";
 // Cloudflare Worker + D1 (database) + R2 (audio storage).
 
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // no 0/O, 1/I/L
@@ -13,7 +15,15 @@ export default {
   },
   async fetch(request, env) {
     try {
-      return await route(request, env);
+      const res = await route(request, env);
+      // Keep people's stories, packs and admin out of search engines.
+      const path = new URL(request.url).pathname;
+      if (/^\/(t|p|a|api|pack|admin|insert|notify)(\/|$)/.test(path)) {
+        const r = new Response(res.body, res);
+        r.headers.set("X-Robots-Tag", "noindex, nofollow");
+        return r;
+      }
+      return res;
     } catch (err) {
       console.error(err);
       return html(env, "Something went wrong", `<div class="card center"><h1>Something went wrong</h1><p class="muted">Please try again in a moment.</p></div>`, 500);
@@ -41,6 +51,9 @@ async function route(req, env) {
   if (p === "/help" && m === "GET") return helpPage(req, env);
   if (p === "/favicon.ico" || p === "/icon-180.png" || p === "/icon-512.png") return icon(p === "/icon-512.png" ? ICON_512 : ICON_180);
   if (p === "/manifest.webmanifest") return manifest(env);
+  if (p === "/og.jpg") return icon(OG_JPG, "image/jpeg");
+  if (p === "/robots.txt") return new Response(`User-agent: *\nDisallow: /t/\nDisallow: /p/\nDisallow: /a/\nDisallow: /api/\nDisallow: /pack\nDisallow: /admin\nDisallow: /insert\n\nSitemap: https://${env.CANONICAL_HOST || url.host}/sitemap.xml\n`, { headers: { "Content-Type": "text/plain" } });
+  if (p === "/sitemap.xml") return sitemap(env);
 
   let r;
   if ((r = p.match(/^\/t\/([^/]+)$/)) && m === "GET") return tagPage(req, env, normTag(r[1]));
@@ -206,6 +219,7 @@ function html(env, title, body, status = 200, extraHead = "") {
 <link rel="icon" type="image/png" href="/icon-180.png">
 <meta name="apple-mobile-web-app-title" content="${esc(app)}">
 <title>${esc(title)} · ${esc(app)}</title>
+<meta name="description" content="${esc(app)} tap-to-play audio stickers. Record a story once, and anyone who taps it with a phone hears it. No app needed.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@300;400;700&display=swap" rel="stylesheet">
 <style>${CSS}</style>${extraHead}</head><body>
@@ -336,7 +350,7 @@ function playerPage(env, tag, isOwner, saved) {
 
 function helpPage(req, env) {
   const support = env.SUPPORT_CONTACT || "";
-  return html(env, "Help", `<div class="help">
+  return html(env, "How to use Tapsakes: simple guide", `<div class="help">
   <div class="center"><h1>Simple guide</h1><p class="muted">Everything you need to listen to and record stories.</p></div>
 
   <div class="card"><h2>To listen to a story</h2>
@@ -849,9 +863,16 @@ function manifest(env) {
     icons: [{ src: "/icon-180.png", sizes: "180x180", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png" }],
   }), { headers: { "Content-Type": "application/manifest+json" } });
 }
-function icon(b64) {
+function icon(b64, type = "image/png") {
   const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  return new Response(bin, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
+  return new Response(bin, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400" } });
+}
+function sitemap(env) {
+  const base = `https://${env.CANONICAL_HOST || "tapsakes.com"}`;
+  const paths = ["/", ...INDUSTRIES.map((i) => `/for/${i.slug}`), "/help", "/privacy", "/terms", "/shipping"];
+  const day = "2026-12-08";
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${base}${p}</loc><lastmod>${day}</lastmod><priority>${p === "/" ? "1.0" : p.startsWith("/for/") ? "0.8" : "0.4"}</priority></url>`).join("\n")}\n</urlset>\n`;
+  return new Response(xml, { headers: { "Content-Type": "application/xml" } });
 }
 const ICON_180 = "iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAACfElEQVR42u3dQS4EURSF4fJiQWyAmZnEZkwswMRmJGZmbIAVaRuQSndXcs8t7/vnUid8XrRBvYvD4bBIfzV8CwSH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BoYou4wse3r4rH/d6f7Xly3+er0t/d5++gj+ai+AL44pZbCRSzKIDkTGhjDOeHpQRfPqYUMapG7IyghvGnDKOX9JBRmrJmFbGMXv6yMj8OewDm1rg6HZsrK/qdmzUr3JyCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4JDgEh+AQHIJDcAgOwSE4BIcEh+AQHIJDcGgiHBvfO168Kvve8Q6vunZyqA2ObofH+p5uh0fxnrGLGwuCS/r4qF8y9nKjRXBDBx+RDWNHN54En571kXp68jKexU1NbmqSTyuCQ3BIcAgOwaHlP91IffNxV/m4z9v3LV/+cvNeufbx826Z8/8cxSw2Eilm0YHImFDGGU8Pygg+fUwo49QNWRnBDWNOGccv6SAjtWRMK+OYPX1kRPb4KKseOLodG+uruh0b9aucHIJDcAgOwSE4BIfgEByCQ3BIcAgOwSE4BIfgEByCQ3AIDgkOwSE4BIfgEByCQ3AIDsEhwSE4BIfgEByaCMfG944Xr8q+d3xp8KprJ4fa4Oh2eKzv6XZ4FO8Zu7ixILikj4/6JWMvN1oEN3TwEdkwdnTjSfDpWR+pp+cvHXZTk5ua5NOK4BAcgkOCQ3AIDsEhOASH4BAcgkNwSHAIDsEhOASH4BAcgkNwCA4JDsEhOASH4BAcgkNwCA7Bobn7BXQoslGTDuPuAAAAAElFTkSuQmCC";
 const ICON_512 = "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";
