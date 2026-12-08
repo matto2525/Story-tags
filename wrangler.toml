@@ -12,7 +12,7 @@ APP_NAME = "Tapsakes"
 # Max recording length in seconds
 MAX_SECONDS = "300"
 # Shown on the help page, e.g. "help@tapsakes.com or (555) 555-5555"
-SUPPORT_CONTACT = ""
+SUPPORT_CONTACT = "help@tapsakes.com"
 # Store: prices shown on the website, and Stripe Payment Link URLs for the Buy buttons.
 # Leave BUY_URL_* empty to show a "notify me" email signup instead.
 PRICE_10 = "24.99"
