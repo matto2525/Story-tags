@@ -43,6 +43,9 @@ async function route(req, env) {
   let r0;
 
   if (p === "/" && m === "GET") return landing(req, env);
+  // Flyer QR codes point here. Shows the home page (counted as /f in analytics);
+  // change this line to send flyer scans somewhere else without reprinting.
+  if (p === "/f" && m === "GET") return landing(req, env);
   if (p === "/start") return Response.redirect(new URL("/", req.url).toString(), 301);
   if (p === "/privacy" || p === "/terms" || p === "/shipping") return legalPage(req, env, p.slice(1));
   if (p === "/notify" && m === "POST") return notify(req, env);
