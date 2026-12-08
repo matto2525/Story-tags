@@ -747,7 +747,7 @@ async function adminHome(req, env) {
       </form></div>
 
     <div class="card"><h2>Batches</h2>
-      ${batches.length ? `<table><tr><th>Batch</th><th>Size</th><th>Packs</th><th></th></tr>${batches.map((b) => `<tr><td>${esc(b.batch || "(none)")}</td><td>${b.size}</td><td>${b.n}</td><td><a href="/admin/cards?token=${tok}&batch=${encodeURIComponent(b.batch || "")}">Print cards</a></td></tr>`).join("")}</table>
+      ${batches.length ? `<table><tr><th>Batch</th><th>Size</th><th>Packs</th><th></th></tr>${batches.map((b) => `<tr><td>${esc(b.batch || "(none)")}</td><td>${b.size}</td><td>${b.n}</td><td><a href="/admin/cards?token=${tok}&batch=${encodeURIComponent(b.batch || "")}">Print cards</a> · <a href="/admin/cards?token=${tok}&style=labels&batch=${encodeURIComponent(b.batch || "")}">Print code labels</a></td></tr>`).join("")}</table>
       <p class="small" style="margin-top:10px"><a href="/admin/packs.csv?token=${tok}">Download all pack codes (CSV)</a></p>` : `<p class="muted">No packs yet.</p>`}
     </div>
 
@@ -787,6 +787,7 @@ async function adminCards(req, env) {
     : await env.DB.prepare("SELECT * FROM packs WHERE COALESCE(batch,'') = ? ORDER BY created_at, code").bind(batch).all();
   const app = esc(env.APP_NAME || "Tapsakes");
   const origin = url.origin;
+  if (url.searchParams.get("style") === "labels") return codeLabels(packs, batch, origin, app);
   const cards = packs.map((p) => `
     <div class="pc">
       <div class="pc-l">
@@ -824,6 +825,33 @@ async function adminCards(req, env) {
   </style></head><body>
   <div class="bar"><b>${packs.length} pack cards</b> · batch "${esc(batch)}" · <button onclick="print()">Print</button> <span style="font-size:13px;color:#777">Prints 10 per page (business-card size). Use cardstock.</span></div>
   <div class="sheet">${cards}</div>
+  <script>document.querySelectorAll('.qr').forEach(el=>{const q=qrcode(0,'M');q.addData(el.dataset.url);q.make();el.innerHTML=q.createSvgTag({cellSize:3,margin:0,scalable:true})})</script>
+  </body></html>`;
+  return new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
+
+// Avery 5160 / 8160 address labels: 30 per letter sheet, 2.625in x 1in.
+function codeLabels(packs, batch, origin, app) {
+  const labels = packs.map((p) => `
+    <div class="lb"><div class="qr" data-url="${esc(origin)}/p/${p.code}"></div>
+      <div class="tx"><div class="br">${app} · ${p.size} stories</div><div class="cd">${fmtPack(p.code)}</div><div class="sm">Your pack code</div></div></div>`).join("");
+  const page = `<!doctype html><html><head><meta charset="utf-8"><title>Code labels · ${esc(batch)}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <style>
+  @page{size:letter;margin:0}
+  body{font-family:Mulish,sans-serif;margin:0;color:#33373d}
+  .bar{padding:14px 20px;font-size:14px}.bar button{font:800 15px Mulish;padding:10px 18px;border-radius:99px;border:0;background:#4FB2CF;color:#fff;cursor:pointer}
+  .sheet{width:8.5in;padding:.5in .1875in 0;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,2.625in);grid-auto-rows:1in;column-gap:.125in}
+  .lb{width:2.625in;height:1in;box-sizing:border-box;padding:.1in .12in;display:flex;align-items:center;gap:.1in;overflow:hidden}
+  .lb:nth-child(30n){page-break-after:always}
+  .qr svg{width:.78in;height:.78in;display:block}
+  .tx{min-width:0}.br{font-size:7.5pt;font-weight:800}.cd{font-size:15pt;font-weight:800;letter-spacing:1.5px;color:#2E8FAD;line-height:1.15}.sm{font-size:6.5pt;color:#7a7f87}
+  @media screen{.lb{outline:1px dashed #ddd}}
+  @media print{.bar{display:none}}
+  </style></head><body>
+  <div class="bar"><b>${packs.length} code labels</b> · batch "${esc(batch)}" · <button onclick="print()">Print</button> Avery 5160 or 8160 (30 per sheet). Print at 100% / Actual size.</div>
+  <div class="sheet">${labels}</div>
   <script>document.querySelectorAll('.qr').forEach(el=>{const q=qrcode(0,'M');q.addData(el.dataset.url);q.make();el.innerHTML=q.createSvgTag({cellSize:3,margin:0,scalable:true})})</script>
   </body></html>`;
   return new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8" } });
