@@ -306,8 +306,8 @@ function playerPage(env, tag, isOwner, saved) {
   <div class="bar" id="bar"><div id="fill"></div></div>
   <div class="times"><span id="cur">0:00</span><span id="dur">${fmtTime(tag.duration)}</span></div>
   <p class="center small muted" style="margin-top:18px">Recorded ${fmtDate(tag.updated_at)}</p>
-  ${isOwner ? `<div class="card"><h2>This is your tag</h2><p class="muted small">Only people with your pack code see this.</p>
-    <a class="btn ghost block" href="/t/${tag.id}/record">Record a new version</a>
+  ${isOwner ? `<div class="card"><h2>You made this story</h2><p class="muted small">Only you see this box, because this phone is signed in to your pack. Everyone else just sees the play button.</p>
+    <a class="btn ghost block" href="/t/${tag.id}/record?edit=1">Change this story</a>
     <div style="height:10px"></div><a class="btn ghost block" href="/pack">See all my tags</a></div>` : ""}
   <audio id="audio" preload="metadata" src="/a/${tag.id}?v=${tag.updated_at}"></audio>
   <script>
@@ -369,7 +369,7 @@ function helpPage(req, env) {
 
   <div class="card"><h2>Other questions</h2>
     <ul>
-      <li><b>Can I change a story?</b> Yes. Tap your tag and choose <b>Record a new version</b>.</li>
+      <li><b>Can I change a story?</b> Yes. Tap your tag and choose <b>Change this story</b>.</li>
       <li><b>Do listeners need an app or the code?</b> No. Anyone can tap and listen. Only you can change your stories.</li>
       <li><b>New phone?</b> Just type your pack code again.</li>
       <li><b>Lost your card?</b> Keep a photo of it on your phone. ${support ? `For help, contact ${esc(support)}.` : ""}</li>
@@ -388,6 +388,9 @@ async function recordPage(req, env, id) {
   const tag = await getTag(env, id);
   if (tag && tag.pack_code !== pack.code) return redirect(`/t/${id}`);
   if (!tag && (await packUsed(env, pack.code)) >= pack.size) return redirect(`/t/${id}`);
+  // A tag that already has a story always plays it first, even if the tag was written with the
+  // recorder address. Owners reach the recorder only through an explicit "change" link (?edit=1).
+  if (tag?.audio_key && !new URL(req.url).searchParams.has("edit")) return redirect(`/t/${id}`);
   const max = parseInt(env.MAX_SECONDS || "300", 10);
 
   const body = `
@@ -628,7 +631,7 @@ async function packDashboard(req, env) {
   const colors = ["var(--teal)", "var(--orange)", "var(--green)", "var(--purple)"];
   const items = tags.map((t, i) => `<li><span class="num" style="background:${t.audio_key ? colors[i % 4] : "#c3c9cd"}">${i + 1}</span>
       <div style="flex:1;min-width:0"><a href="/t/${t.id}" style="font-weight:700;text-decoration:none;color:var(--ink)">${esc(t.title || (t.audio_key ? "Untitled story" : "Blank tag"))}</a>
-      <div class="small muted">${t.audio_key ? `${fmtTime(t.duration) ? fmtTime(t.duration) + " · " : ""}${t.plays} play${t.plays === 1 ? "" : "s"}` : "No story yet"} · <a href="/t/${t.id}/record">${t.audio_key ? "Change" : "Record"}</a></div></div>
+      <div class="small muted">${t.audio_key ? `${fmtTime(t.duration) ? fmtTime(t.duration) + " · " : ""}${t.plays} play${t.plays === 1 ? "" : "s"}` : "No story yet"} · <a href="/t/${t.id}/record${t.audio_key ? "?edit=1" : ""}">${t.audio_key ? "Change" : "Record"}</a></div></div>
       ${t.audio_key ? `<button class="mini" data-src="/a/${t.id}?v=${t.updated_at}" aria-label="Play">▶</button>` : ""}</li>`).join("");
   const grid = Array.from({ length: pack.size }, (_, i) => `<i class="${i < used ? ["t", "o", "g", "p"][i % 4] : ""}"></i>`).join("");
   return html(env, "My pack", `

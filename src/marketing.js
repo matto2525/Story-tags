@@ -300,7 +300,7 @@ ${shopSection(env, "general")}
     ["Do the people listening need an app?", "No. They hold their phone on the sticker and the story opens in their web browser. They press play. That's it."],
     ["Which phones work?", "iPhone XS and newer, and most Android phones from the last several years. Older iPhones (7, 8, X) work too by turning on the tag reader in Control Center. Our guide shows how."],
     ["How long can a story be?", "Up to 5 minutes per sticker. Most of the best stories are one to three minutes."],
-    ["Can I change a story later?", "Yes. Tap your sticker and choose to record a new version, or trim the beginning and end. Only someone with your pack code can make changes."],
+    ["Can I change a story later?", "Yes. Tap your sticker and choose “Change this story” to re-record it or trim the beginning and end. Only someone with your pack code can make changes."],
     ["Do the stickers need batteries or charging?", "Never. The phone powers the sticker for the moment it's being tapped, the same way a contactless payment card works."],
     ["What can I stick them on?", "Paper, cardstock, wood, plastic, glass and fabric-covered boards. Metal blocks the signal, so put the sticker on a non-metal spot or a small card instead."],
     ["What if I get a new phone?", "Your stories live online, not on your phone. On a new phone, just type your pack code again."],
@@ -430,7 +430,7 @@ const LEGAL = {
     <h3>Where it's stored</h3>
     <p>Stories and pack information are stored with our cloud hosting provider, Cloudflare, in the United States.</p>
     <h3>Removing your stories</h3>
-    <p>You can remove any story yourself: tap the sticker, choose "Record a new version," then "Remove this story." To delete everything in your pack, email ${mail} from the address you ordered with, and include your pack code.</p>
+    <p>You can remove any story yourself: tap the sticker, choose “Change this story,” then “Remove this story.” To delete everything in your pack, email ${mail} from the address you ordered with, and include your pack code.</p>
     <h3>Children</h3>
     <p>${app} is meant to be purchased and used by adults. Recordings may include children's voices when an adult chooses to include them. If you believe a child has given us information without a parent's permission, email ${mail} and we'll delete it.</p>
     <h3>Questions</h3>
