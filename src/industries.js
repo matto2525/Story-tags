@@ -130,7 +130,7 @@ export const INDUSTRIES = [
     slug: "holidays", name: "Holidays & gifts", color: "#c8453a", short: "An ornament that says something new every year.",
     eyebrow: "For giving", title: "A gift that <b>says something</b>",
     lead: "Add a Tapsake to an ornament, a card or a gift tag and record a personal message. Ornaments are especially fun: record a new message every year and listen back each Christmas.",
-    uses: [["Christmas ornaments", "A message from the year it was hung, kept forever."], ["Greeting cards", "Birthday songs, holiday wishes, or just I love you."], ["Gift tags", "Explain why you picked it, or the story behind a handmade gift."], ["Time capsules", "Messages to open years from now."]],
+    uses: [["Christmas ornaments", "A message from the year it was hung, to hear again every December."], ["Greeting cards", "Birthday songs, holiday wishes, or just I love you."], ["Gift tags", "Explain why you picked it, or the story behind a handmade gift."], ["Time capsules", "Messages to open years from now."]],
     prompts: ["What happened in our family this year?", "What are you thankful for?", "A message for whoever opens this ornament next year.", "Sing the song you always sing together."],
     note: "Stick the sticker on the back of an ornament or inside a card. Curved surfaces work if the sticker can lie mostly flat.",
     faqs: [["Can the person I give it to listen without an app?", "Yes. They just tap it with their phone and press play."], ["Can I keep adding messages each year?", "Use a new sticker for each year's message, or re-record the same one."]],

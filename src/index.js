@@ -1,5 +1,5 @@
-// Tapsakes: tap an NFC tag on a scrapbook page, hear the story behind it.
-import { landing, notify, insertSheet, industryPage } from "./marketing.js";
+// Tapsakes: tap an NFC sticker on a keepsake, hear the story behind it.
+import { landing, notify, insertSheet, industryPage, legalPage } from "./marketing.js";
 // Cloudflare Worker + D1 (database) + R2 (audio storage).
 
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // no 0/O, 1/I/L
@@ -20,12 +20,18 @@ export default {
 
 async function route(req, env) {
   const url = new URL(req.url);
+  // Send www and the old workers.dev address to the main domain, so sign-ins stay in one place.
+  if (env.CANONICAL_HOST && url.hostname !== env.CANONICAL_HOST && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
+    url.hostname = env.CANONICAL_HOST; url.protocol = "https:"; url.port = "";
+    return Response.redirect(url.toString(), req.method === "GET" || req.method === "HEAD" ? 301 : 308);
+  }
   const p = url.pathname.replace(/\/+$/, "") || "/";
   const m = req.method;
   let r0;
 
   if (p === "/" && m === "GET") return landing(req, env);
-  if (p === "/start" && m === "GET") return home(req, env);
+  if (p === "/start") return Response.redirect(new URL("/", req.url).toString(), 301);
+  if (p === "/privacy" || p === "/terms" || p === "/shipping") return legalPage(req, env, p.slice(1));
   if (p === "/notify" && m === "POST") return notify(req, env);
   if (p === "/insert" && m === "GET") return insertSheet(req, env);
   if ((r0 = p.match(/^\/for\/([a-z-]+)$/)) && m === "GET") { const res = await industryPage(req, env, r0[1]); if (res) return res; }
@@ -221,11 +227,11 @@ async function home(req, env) {
   return html(env, "Home", `
   ${mosaicTiles(24, 3)}
   <div class="center"><h1>Every page has a story</h1>
-  <p class="muted">Tap a Story Tag on a scrapbook page with your phone to hear the story behind it.</p></div>
+  <p class="muted">Tap a Tapsake with your phone to hear the story behind it.</p></div>
   <div class="card">
     <h2>How it works</h2>
     <ol class="steps">
-      <li><div>Stick a tag on your finished scrapbook page.</div></li>
+      <li><div>Stick a tag on your page or keepsake.</div></li>
       <li><div>Tap the tag with your phone. No app needed.</div></li>
       <li><div>Enter the code from your pack card the first time.</div></li>
       <li><div>Record the story. Anyone who taps it later hears your voice.</div></li>
@@ -253,6 +259,7 @@ function packForm(next, error) {
 }
 
 async function tagPage(req, env, id) {
+  if (/^0+$/.test(id)) return html(env, "Tag not set up", `<div class="card center"><h1>This tag wasn't set up correctly</h1><p class="muted">Please email ${esc(env.SUPPORT_CONTACT || "us")} and we'll send you a replacement.</p></div>`, 400);
   if (!TAG_ID_RE.test(id)) return html(env, "Unknown tag", `<div class="card center"><h1>We don't recognize this tag</h1><p class="muted">Try tapping it again, holding the top of your phone flat against the tag.</p></div>`, 404);
   const tag = await getTag(env, id);
   const pack = await sessionPack(req, env);
@@ -283,7 +290,7 @@ async function tagPage(req, env, id) {
 }
 
 function playerPage(env, tag, isOwner, saved) {
-  const title = tag.title || "A scrapbook story";
+  const title = tag.title || "A Tapsakes story";
   const body = `
   ${saved ? `<div class="ok center">Your story is saved! Anyone who taps this tag will hear it.</div>` : ""}
   ${mosaicTiles(24, seedFrom(tag.id))}
@@ -335,7 +342,7 @@ function helpPage(req, env) {
 
   <div class="card"><h2>To record a story</h2>
     <ol class="steps">
-      <li><div>Stick a tag on your finished page.</div></li>
+      <li><div>Stick a tag on your page, photo or keepsake.</div></li>
       <li><div>Tap the tag with your phone, the same way as listening.</div></li>
       <li><div>The first time only, type the code from the card in your pack. Or point your camera at the square code on the card.</div></li>
       <li><div>Give the page a name, tap the orange button, and tell the story. Tap again to stop, then tap <b>Save story</b>.</div></li>
@@ -385,14 +392,14 @@ async function recordPage(req, env, id) {
 
   const body = `
   <div class="center"><h1>${tag ? "Record a new version" : "Tell the story"}</h1>
-  <p class="muted">What's happening on this page? Who's in it, and why does it matter? Talk like you're showing it to a grandchild.</p></div>
+  <p class="muted">What's the story behind this? Who's in it, and why does it matter? Talk like you're telling someone you love, sitting right next to you.</p></div>
 
   <div class="card">
-    <h2>Step 1: Name this page</h2>
-    <label for="title">Page title</label>
+    <h2>Step 1: Give it a name</h2>
+    <label for="title">Title</label>
     <input type="text" id="title" maxlength="80" placeholder="e.g. Grandpa's first fishing trip" value="${esc(tag?.title || "")}">
     <label for="author">Told by</label>
-    <input type="text" id="author" maxlength="60" placeholder="e.g. Grandma Tami" value="${esc(tag?.author || "")}">
+    <input type="text" id="author" maxlength="60" placeholder="e.g. Grandma Rose" value="${esc(tag?.author || "")}">
   </div>
 
   <div class="card center" id="recCard">
@@ -515,7 +522,7 @@ async function recordPage(req, env, id) {
 }
 
 async function saveRecording(req, env, id) {
-  if (!TAG_ID_RE.test(id)) return json({ error: "Unknown tag." }, 400);
+  if (/^0+$/.test(id) || !TAG_ID_RE.test(id)) return json({ error: "Unknown tag." }, 400);
   const pack = await sessionPack(req, env);
   if (!pack) return json({ error: "Please enter your pack code first." }, 401);
   const tag = await getTag(env, id);
@@ -640,7 +647,7 @@ async function packDashboard(req, env) {
     <p class="center small"><a href="/pack/logout">Sign out of this pack</a></p>
     <script>
     if(/android/i.test(navigator.userAgent)){document.getElementById('howIos').classList.add('hidden');document.getElementById('howAnd').classList.remove('hidden')}
-    if(matchMedia('(display-mode: standalone)').matches)document.getElementById('install').classList.add('hidden');
+    if(matchMedia('(display-mode: standalone)').matches||!/iphone|ipad|android/i.test(navigator.userAgent))document.getElementById('install').classList.add('hidden');
     let cur=null,btn=null;const au=new Audio();
     au.onended=()=>{if(btn)btn.textContent='▶'};
     document.querySelectorAll('.mini').forEach(b=>b.onclick=()=>{

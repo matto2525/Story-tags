@@ -9,6 +9,8 @@ routes = [
 
 [vars]
 APP_NAME = "Tapsakes"
+# Main web address. Other addresses (www, workers.dev) redirect here.
+CANONICAL_HOST = "tapsakes.com"
 # Max recording length in seconds
 MAX_SECONDS = "300"
 # Shown on the help page, e.g. "help@tapsakes.com or (555) 555-5555"

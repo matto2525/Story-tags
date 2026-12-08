@@ -52,7 +52,7 @@ function packMockup(n) {
 
 const CSS = `
 :root{--teal:#4FB2CF;--teal-d:#2E8FAD;--orange:#FD8530;--green:#3DC045;--purple:#8A3DB9;--ink:#33373d;--muted:#5b6068;--line:#e7e9ec;--cream:#fbf8f3}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:Mulish,system-ui,sans-serif;color:var(--ink);font-size:18px;line-height:1.6;background:#fff;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:84px}body{margin:0;font-family:Mulish,system-ui,sans-serif;color:var(--ink);font-size:18px;line-height:1.6;background:#fff;-webkit-font-smoothing:antialiased}
 a{color:var(--teal-d)}img,svg{max-width:100%}
 .w{max-width:1120px;margin:0 auto;padding:0 22px}
 .lg{display:inline-grid;grid-template-columns:repeat(2,11px);gap:2.5px;vertical-align:middle}.lg i{width:11px;height:11px;border-radius:3px;display:block}
@@ -164,7 +164,7 @@ details p{color:var(--muted);margin:10px 0 0}
 .have .btn{background:#fff;color:var(--teal-d)}
 .signup{display:flex;gap:10px;max-width:520px;margin:22px auto 0;flex-wrap:wrap}.signup input{flex:1;min-width:220px;font:18px Mulish,sans-serif;padding:15px 18px;border:2px solid #cfd4d8;border-radius:99px}
 footer{padding:44px 0;color:var(--muted);font-size:16px;border-top:1px solid var(--line)}
-footer .w{display:flex;flex-wrap:wrap;gap:18px;align-items:center}footer .w div:last-child{margin-left:auto;display:flex;gap:18px}
+footer .w{display:flex;flex-wrap:wrap;gap:18px;align-items:center}footer .w div:last-child{margin-left:auto;display:flex;gap:18px;flex-wrap:wrap}
 .ok{background:#e8f7ec;color:#1f6b2d;border-radius:12px;padding:14px 18px;font-weight:700;margin:18px auto;max-width:620px;text-align:center}
 `;
 
@@ -181,7 +181,7 @@ ${FONTS}<style>${CSS}${IDEAS_CSS}</style></head><body>
 ${banner}
 ${body}
 <footer><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Tap a keepsake. Hear its story.</div>
-<div><a href="/#ideas">Ideas</a><a href="/help">Help</a><a href="/pack">My pack</a>${env.SUPPORT_CONTACT ? `<span>${esc(env.SUPPORT_CONTACT)}</span>` : ""}</div></div></footer>
+<div><a href="/#ideas">Ideas</a><a href="/help">Help</a><a href="/pack">My pack</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
 </body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
@@ -199,13 +199,13 @@ function shopSection(env, interest = "general") {
   const buy10 = env.BUY_URL_10 || "", buy20 = env.BUY_URL_20 || "";
   const per = (p, n) => (parseFloat(p) / n).toFixed(2);
   const live = buy10 || buy20;
-  const buyBtn = (link, label) => `<a class="btn" style="width:100%" href="${esc(link || "#notify")}">${label}</a>`;
+  const buyBtn = (link, label) => link ? `<a class="btn" style="width:100%" href="${esc(link)}">${label}</a>` : `<a class="btn" style="width:100%" href="#notify">Get notified when it's ready</a>`;
   const card = (n, p, link, best) => `<div class="prod${best ? " best" : ""}">${best ? `<div class="badge">Best value</div>` : ""}${packMockup(n)}<h3>${n} Pack</h3><div class="price">$${esc(p)}</div><div class="per">$${per(p, n)} per story</div>
-      <ul class="incl"><li>${n} ${esc(app)} stickers</li><li>Pack card with your private code</li><li>Large-print step-by-step guide</li><li>Unlimited listening, forever</li></ul>
+      <ul class="incl"><li>${n} ${esc(app)} stickers</li><li>Pack card with your private code</li><li>Large-print step-by-step guide</li><li>Unlimited listening, no monthly fees</li></ul>
       ${buyBtn(link, `Buy the ${n} Pack`)}</div>`;
   return `<section class="shop" id="shop"><div class="w center">
   <div class="eyebrow">Shop</div><h2>Choose your pack</h2>
-  <p class="lead">Every pack includes stickers, your personal pack card, and a large-print guide. Stories never expire.</p>
+  <p class="lead">Every pack includes stickers, your personal pack card, and a large-print guide. No app, no subscription.</p>
   <div class="prods" style="text-align:left">${card(10, p10, buy10, false)}${card(20, p20, buy20, true)}</div>
   ${live ? `<p class="note">Secure checkout. Ships from Arizona.</p>` : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready.")}
 </div></section>`;
@@ -376,11 +376,11 @@ export function insertSheet(req, env) {
     <h1>Welcome! Here's how it works.</h1>
     <h2><i style="background:var(--orange)"></i>Record a story</h2>
     <ol>
-      <li>Stick a ${app.replace(/s$/, "")} on your finished page.</li>
+      <li>Stick a ${app.replace(/s$/, "")} on your page or keepsake.</li>
       <li>Unlock your phone and hold it flat on the sticker.<br><small>iPhone: use the top edge. Android: use the middle of the back.</small></li>
       <li>Tap the message that pops up.</li>
       <li>The first time only, type the code from your pack card. (Or point your camera at the square code on the card.)</li>
-      <li>Name the page. Press the <b>orange button</b>, tell the story, press it again to stop. Press <b>Save story</b>.</li>
+      <li>Give it a name. Press the <b>orange button</b>, tell the story, press it again to stop. Press <b>Save story</b>.</li>
     </ol>
     <h2><i style="background:var(--teal)"></i>Listen to a story</h2>
     <ol><li>Hold your phone on the sticker, tap the message, and press the big play button. No app, no code.</li></ol>
@@ -409,4 +409,78 @@ export function insertSheet(req, env) {
   </style></head><body><div class="bar">Prints 2 inserts per letter sheet (landscape). Cut down the middle. <button onclick="print()">Print</button></div>
   <div class="sheet">${one}${one}</div></body></html>`;
   return new Response(doc, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
+
+// ---------------- policy pages ----------------
+const LEGAL = {
+  privacy: ["Privacy policy", (app, mail) => `
+    <p>${app} lets you attach recorded stories to stickers that anyone can tap with a phone to listen. This page explains what we keep and why, in plain language.</p>
+    <h3>What we collect</h3>
+    <ul>
+      <li><b>Your stories.</b> The audio you record or upload, plus the title and "told by" name you type in.</li>
+      <li><b>Your pack sign-in.</b> When you enter your pack code, we save a small cookie on that phone so you don't have to type it again. We don't use advertising or tracking cookies.</li>
+      <li><b>Your email,</b> if you join a waitlist or email us.</li>
+      <li><b>Order details,</b> like your name and shipping address, when you buy. Payments are handled by our payment processor. We never see or store your full card number.</li>
+      <li><b>Basic technical logs</b> kept by our hosting provider to keep the service running and secure, and a simple count of how many times each story is played.</li>
+    </ul>
+    <h3>Who can hear your stories</h3>
+    <p><b>Anyone who taps the sticker, or has its web link, can listen.</b> That's how ${app} works without an app or account. Please don't record anything you want kept private. Only someone with your pack code can change or remove a story.</p>
+    <h3>How we use it</h3>
+    <p>Only to run ${app}: storing and playing your stories, shipping your order, and answering your questions. We don't sell your information or use it for advertising.</p>
+    <h3>Where it's stored</h3>
+    <p>Stories and pack information are stored with our cloud hosting provider, Cloudflare, in the United States.</p>
+    <h3>Removing your stories</h3>
+    <p>You can remove any story yourself: tap the sticker, choose "Record a new version," then "Remove this story." To delete everything in your pack, email ${mail} from the address you ordered with, and include your pack code.</p>
+    <h3>Children</h3>
+    <p>${app} is meant to be purchased and used by adults. Recordings may include children's voices when an adult chooses to include them. If you believe a child has given us information without a parent's permission, email ${mail} and we'll delete it.</p>
+    <h3>Questions</h3>
+    <p>Email ${mail}. If this policy changes, we'll update the date at the top of this page.</p>`],
+  terms: ["Terms of use", (app, mail) => `
+    <p>By using ${app} stickers and this website, you agree to these terms.</p>
+    <h3>Your stories are yours</h3>
+    <p>You own what you record. You give us permission to store your recordings and play them for anyone who taps your stickers or visits their links. That's the service you're buying.</p>
+    <h3>What you can record</h3>
+    <p>You're responsible for what you upload. Only record or upload audio you have the right to share, and get permission from the people you record when you can. Don't upload anything illegal, hateful, threatening, or sexually explicit. We may remove content that breaks these rules.</p>
+    <h3>Your pack code</h3>
+    <p>Your pack code is the key to changing your stories. Keep your pack card somewhere safe and don't share the code with people you don't want making changes.</p>
+    <h3>Keeping stories available</h3>
+    <p>We work hard to keep your stories playing for years to come, but no online service can promise it will never go down or change. If we ever plan to shut ${app} down, we'll post a notice on this website and email customers we have addresses for, with as much advance notice as we reasonably can.</p>
+    <h3>Phones and stickers</h3>
+    <p>Stickers work with most recent iPhones and Android phones. Metal, thick cases and some surfaces can block them. See our <a href="/help">help page</a> for tips.</p>
+    <h3>Limits</h3>
+    <p>${app} is provided as is. To the fullest extent the law allows, our total responsibility for any claim is limited to what you paid for your pack.</p>
+    <h3>Law</h3>
+    <p>These terms are governed by the laws of the State of Arizona.</p>
+    <h3>Questions</h3>
+    <p>Email ${mail}.</p>`],
+  shipping: ["Shipping & returns", (app, mail) => `
+    <h3>Shipping</h3>
+    <ul>
+      <li>We ship within the United States from Arizona, by USPS.</li>
+      <li>Orders usually ship within 3 business days.</li>
+      <li>You'll get a tracking number by email when your order ships.</li>
+    </ul>
+    <h3>Returns</h3>
+    <ul>
+      <li>Unopened packs can be returned within 30 days of delivery for a full refund of the purchase price. Email ${mail} to start a return.</li>
+      <li>Because each pack has its own private code, opened packs can't be returned, but please reach out if something isn't right.</li>
+    </ul>
+    <h3>Stickers that don't work</h3>
+    <p>If a sticker doesn't open a page when tapped, email ${mail} with your pack code and a short description. We'll send a free replacement.</p>
+    <h3>Lost or damaged packages</h3>
+    <p>If your package doesn't arrive or arrives damaged, email ${mail} and we'll make it right.</p>`],
+};
+
+export function legalPage(req, env, which) {
+  const app = esc(env.APP_NAME || "Tapsakes");
+  const contact = env.SUPPORT_CONTACT || "help@tapsakes.com";
+  const mail = `<a href="mailto:${esc(contact)}">${esc(contact)}</a>`;
+  const [title, body] = LEGAL[which];
+  return page(env, {
+    title: `${title} · ${env.APP_NAME || "Tapsakes"}`, desc: title,
+    body: `<section style="padding-top:56px"><div class="w legal" style="max-width:760px">
+      <div class="eyebrow">${app}</div><h1 style="font-size:44px">${esc(title)}</h1>
+      <p class="muted" style="color:var(--muted)">Last updated December 8, 2026</p>${body(app, mail)}</div></section>
+      <style>.legal h3{margin:30px 0 8px}.legal ul{padding-left:22px}.legal li{margin:6px 0}.legal p,.legal li{font-size:18px}</style>`,
+  });
 }
