@@ -736,7 +736,7 @@ async function adminHome(req, env) {
       <p class="muted small">Each pack gets a secret code and a printable insert card with a QR code.</p>
       <form method="post" action="/admin/packs?token=${tok}">
         <div class="row">
-          <div><label>Pack size</label><select name="size"><option value="10">10 tags</option><option value="20">20 tags</option></select></div>
+          <div><label>Pack size</label><select name="size"><option value="10">10 tags</option><option value="20">20 tags</option><option value="5">5 tags (test)</option></select></div>
           <div><label>How many packs</label><input type="number" name="count" min="1" max="500" value="25"></div>
         </div>
         <label>Batch name</label><input type="text" name="batch" placeholder="e.g. Dec 2026 run 1">
@@ -762,7 +762,7 @@ async function adminCreatePacks(req, env) {
   const url = new URL(req.url);
   if (!(await adminOk(req, env, url))) return denied(env);
   const f = await req.formData();
-  const size = f.get("size") === "20" ? 20 : 10;
+  const size = [5, 10, 20].includes(parseInt(f.get("size"), 10)) ? parseInt(f.get("size"), 10) : 10;
   const count = Math.min(500, Math.max(1, parseInt(f.get("count") || "1", 10)));
   const batch = String(f.get("batch") || "").trim().slice(0, 60) || new Date().toISOString().slice(0, 10);
   const t = now();
@@ -966,7 +966,7 @@ async function adminOrders(req, env) {
       <p class="small muted">Use this for any sale: website, in person, Venmo, or a Stripe email. A pack code is assigned automatically.</p>
       <form method="post" action="/admin/orders?token=${tok}">
         <input type="hidden" name="action" value="add">
-        <label>Pack size</label><select name="size"><option value="10">10 pack</option><option value="20">20 pack</option></select>
+        <label>Pack size</label><select name="size"><option value="10">10 pack</option><option value="20">20 pack</option><option value="5">5 pack (test)</option></select>
         <label>Name</label><input type="text" name="name" required>
         <label>Email</label><input type="text" name="email" inputmode="email">
         <label>Shipping address</label><textarea name="address" rows="3" style="width:100%;font:18px Mulish,sans-serif;padding:12px;border:2px solid #cfd4d8;border-radius:10px"></textarea>
@@ -986,7 +986,7 @@ async function adminOrderAction(req, env) {
   const f = await req.formData();
   const back = `/admin/orders?token=${encodeURIComponent(url.searchParams.get("token"))}`;
   if (f.get("action") === "add") {
-    const size = f.get("size") === "20" ? 20 : 10;
+    const size = [5, 10, 20].includes(parseInt(f.get("size"), 10)) ? parseInt(f.get("size"), 10) : 10;
     const pack = await nextFreePack(env, size);
     await env.DB.prepare("INSERT INTO orders (created_at, name, email, address, size, pack_code, notes) VALUES (?,?,?,?,?,?,?)")
       .bind(now(), String(f.get("name") || "").slice(0, 120), String(f.get("email") || "").slice(0, 200), String(f.get("address") || "").slice(0, 500), size, pack ? pack.code : null, String(f.get("notes") || "").slice(0, 300)).run();
