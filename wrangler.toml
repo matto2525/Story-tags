@@ -1,6 +1,7 @@
 name = "story-tags"
 main = "src/index.js"
 compatibility_date = "2024-11-01"
+workers_dev = true
 
 routes = [
   { pattern = "tapsakes.com", custom_domain = true },
