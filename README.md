@@ -1,4 +1,6 @@
-# Story Tags
+# Tapsakes
+
+Live at https://tapsakes.com (store website), https://tapsakes.com/help (guide), https://tapsakes.com/insert (printable pack insert), https://tapsakes.com/admin?token=... (admin).
 
 Tap an NFC tag on a scrapbook page and hear the story behind it. No app needed.
 
@@ -100,3 +102,15 @@ Limits: recordings up to 5 minutes (`MAX_SECONDS` in `wrangler.toml`) and 25 MB 
 - `src/index.js` the whole app (pages, recorder, player, admin)
 - `schema.sql` database tables
 - `wrangler.toml` Cloudflare settings
+
+## Store and settings (wrangler.toml [vars])
+
+- `PRICE_10`, `PRICE_20`: prices shown on the website.
+- `BUY_URL_10`, `BUY_URL_20`: Stripe Payment Link URLs for the Buy buttons. While empty, the site shows a "Notify me" email signup (saved in the `signups` table).
+- `SUPPORT_CONTACT`: email or phone shown on the help page and footer.
+
+Pushing to the `main` branch on GitHub redeploys automatically.
+
+## Admin password
+
+Stored as a SHA-256 hash in the `settings` table (`admin_token_sha256`), or set the `ADMIN_TOKEN` secret in Cloudflare.
