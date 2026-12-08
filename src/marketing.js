@@ -265,8 +265,9 @@ function ideasGrid(exclude) {
 
 const IDEAS_CSS = `
 .quick{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-top:22px;background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px 10px 10px 18px;max-width:470px}
+@media(max-width:600px){.quick{flex-wrap:wrap;padding:14px}.quick label{flex-basis:100%}}
 .quick label{font-weight:800;font-size:17px}
-.quick input{flex:1;min-width:0;width:100%;font:800 18px Mulish,sans-serif;letter-spacing:2px;text-transform:uppercase;padding:12px 14px;border:2px solid #cfd4d8;border-radius:12px}
+.quick input{flex:1;min-width:0;width:100%;text-overflow:clip;font:800 18px Mulish,sans-serif;letter-spacing:2px;text-transform:uppercase;padding:12px 14px;border:2px solid #cfd4d8;border-radius:12px}
 .quick input::placeholder{letter-spacing:0;text-transform:none;font-weight:400;color:#7a7f87}
 .quick button{font:800 17px Mulish,sans-serif;background:var(--teal);color:#fff;border:0;border-radius:12px;padding:13px 22px;cursor:pointer;min-height:48px}
 .ideas-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:40px;text-align:left}
