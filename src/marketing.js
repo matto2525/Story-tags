@@ -264,6 +264,11 @@ function ideasGrid(exclude) {
 }
 
 const IDEAS_CSS = `
+.quick{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-top:22px;background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px 10px 10px 18px;max-width:470px}
+.quick label{font-weight:800;font-size:17px}
+.quick input{flex:1;min-width:0;width:100%;font:800 18px Mulish,sans-serif;letter-spacing:2px;text-transform:uppercase;padding:12px 14px;border:2px solid #cfd4d8;border-radius:12px}
+.quick input::placeholder{letter-spacing:0;text-transform:none;font-weight:400;color:#7a7f87}
+.quick button{font:800 17px Mulish,sans-serif;background:var(--teal);color:#fff;border:0;border-radius:12px;padding:13px 22px;cursor:pointer;min-height:48px}
 .ideas-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:40px;text-align:left}
 @media(max-width:1000px){.ideas-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.ideas-grid{grid-template-columns:1fr}}
 .idea{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;text-decoration:none;color:var(--ink);display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s}
@@ -304,6 +309,7 @@ export async function landing(req, env) {
     <p class="lead">${esc(app)} are tiny tap-to-play stickers. Record a story, a message or a memory once. Anyone who taps it with their phone hears it, in your voice, for years to come.</p>
     <div class="actions"><a class="btn orange" href="#shop">Shop packs</a><a class="btn alt" href="#ideas">See ideas</a></div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
+    <form class="quick" method="post" action="/pack/login"><input type="hidden" name="next" value="/pack"><label for="qc">Have a pack?</label><input id="qc" name="code" placeholder="Enter your code" maxlength="12" autocomplete="off" autocapitalize="characters" required><button type="submit">Go</button></form>
   </div>
   <div class="hero-collage"><div class="tile t1">${ART.scrapbooks}</div><div class="tile t2">${ART.heirlooms}</div><div class="tile t3">${ART.holidays}</div>${phoneMockup()}</div>
 </div></header>
@@ -353,6 +359,7 @@ export async function industryPage(req, env, slug) {
     <p class="lead">${esc(ind.lead)}</p>
     <div class="actions">${waitlist ? `<a class="btn orange" href="#notify">Join the list</a><a class="btn alt" href="#shop">Shop indoor packs</a>` : `<a class="btn orange" href="#shop">Shop packs</a><a class="btn alt" href="#uses">See ideas</a>`}</div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
+    <form class="quick" method="post" action="/pack/login"><input type="hidden" name="next" value="/pack"><label for="qc">Have a pack?</label><input id="qc" name="code" placeholder="Enter your code" maxlength="12" autocomplete="off" autocapitalize="characters" required><button type="submit">Go</button></form>
   </div>
   <div class="ind-art">${ART[ind.slug]}</div>
 </div></header>
