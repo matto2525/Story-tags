@@ -212,7 +212,7 @@ function html(env, title, body, status = 200, extraHead = "") {
 <header class="top"><a href="${"/"}"><span class="logo"><i></i><i></i><i></i><i></i></span><span class="brand">${esc(app)}</span></a></header>
 <main class="wrap">${body}</main>
 <footer><a href="/help" style="font-weight:700">Need help? Tap here</a><br>${esc(app)} · Every page has a story</footer>
-</body></html>`;
+${env.ANALYTICS_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${env.ANALYTICS_TOKEN}"}'></script>` : ""}</body></html>`;
   return new Response(doc, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
