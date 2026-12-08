@@ -909,7 +909,7 @@ async function ensureOrders(env) {
 }
 
 async function nextFreePack(env, size) {
-  return env.DB.prepare(`SELECT code FROM packs p WHERE size = ? AND COALESCE(batch,'') NOT IN ('Test packs','qa-test')
+  return env.DB.prepare(`SELECT code FROM packs p WHERE size = ? AND COALESCE(batch,'') NOT IN ('Test packs','qa-test','Demo')
     AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code = p.code)
     AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code = p.code)
     ORDER BY created_at, code LIMIT 1`).bind(size).first();
@@ -922,8 +922,8 @@ async function adminOrders(req, env) {
   const tok = encodeURIComponent(url.searchParams.get("token"));
   const { results: open } = await env.DB.prepare("SELECT * FROM orders WHERE status != 'shipped' ORDER BY created_at").all();
   const { results: done } = await env.DB.prepare("SELECT * FROM orders WHERE status = 'shipped' ORDER BY shipped_at DESC LIMIT 50").all();
-  const free10 = (await env.DB.prepare(`SELECT COUNT(*) n FROM packs p WHERE size=10 AND COALESCE(batch,'') NOT IN ('Test packs','qa-test') AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code=p.code) AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code=p.code)`).first()).n;
-  const free20 = (await env.DB.prepare(`SELECT COUNT(*) n FROM packs p WHERE size=20 AND COALESCE(batch,'') NOT IN ('Test packs','qa-test') AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code=p.code) AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code=p.code)`).first()).n;
+  const free10 = (await env.DB.prepare(`SELECT COUNT(*) n FROM packs p WHERE size=10 AND COALESCE(batch,'') NOT IN ('Test packs','qa-test','Demo') AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code=p.code) AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code=p.code)`).first()).n;
+  const free20 = (await env.DB.prepare(`SELECT COUNT(*) n FROM packs p WHERE size=20 AND COALESCE(batch,'') NOT IN ('Test packs','qa-test','Demo') AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code=p.code) AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code=p.code)`).first()).n;
   const row = (o) => `<div class="card" style="margin:12px 0">
     <div style="display:flex;justify-content:space-between;gap:10px"><b>#${o.id} · ${o.size} pack</b><span class="small muted">${fmtDate(o.created_at)}</span></div>
     <p style="margin:6px 0 2px">${esc(o.name || "")}${o.email ? ` · <a href="mailto:${esc(o.email)}">${esc(o.email)}</a>` : ""}</p>
