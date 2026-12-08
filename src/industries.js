@@ -17,12 +17,13 @@ export const ART = {
     <rect x="98" y="154" width="64" height="44" rx="3" fill="#3DC045"/><rect x="168" y="154" width="134" height="88" rx="3" fill="#e9c79c"/><rect x="98" y="204" width="64" height="38" rx="3" fill="#8A3DB9"/></g>
     ${STK(298, 238, 17)}`),
   memorials: svg(`
-    <rect x="0" y="232" width="400" height="68" fill="#cfe3c4"/><path d="M0 236 Q100 222 200 236 T400 232 V300 H0Z" fill="#b9d6aa"/>
-    <path d="M120 236 V112 Q120 56 200 56 Q280 56 280 112 V236Z" fill="#9aa3ab"/><path d="M128 236 V114 Q128 64 200 64 Q272 64 272 114 V236Z" fill="#aeb6bd"/>
-    <rect x="160" y="104" width="80" height="6" rx="3" fill="#8b949c"/><rect x="146" y="122" width="108" height="9" rx="4" fill="#7f8890"/><rect x="170" y="140" width="60" height="6" rx="3" fill="#8b949c"/>
-    <rect x="110" y="232" width="180" height="14" rx="3" fill="#8b949c"/>
-    <circle cx="94" cy="226" r="9" fill="#FD8530"/><circle cx="84" cy="232" r="7" fill="#f4c542"/><circle cx="102" cy="234" r="7" fill="#e86a9a"/><path d="M94 236 v20 M84 238 v18 M102 240 v16" stroke="#5f8f4e" stroke-width="3"/>
-    ${STK(200, 190, 20)}`, "#eef5f8"),
+    <rect x="0" y="236" width="400" height="64" fill="#e9e2d8"/>
+    <rect x="112" y="46" width="150" height="190" rx="6" fill="#b08a5a"/><rect x="124" y="58" width="126" height="166" rx="3" fill="#f3ede3"/>
+    <circle cx="187" cy="120" r="30" fill="#b9c4cc"/><path d="M137 210 q50 -70 100 0Z" fill="#b9c4cc"/>
+    <rect x="290" y="168" width="34" height="68" rx="4" fill="#fffaf0" stroke="#e6dccb" stroke-width="2"/><path d="M307 168 v-10" stroke="#5b4a3a" stroke-width="2"/>
+    <path d="M307 156 q-8 -12 0 -24 q8 12 0 24z" fill="#f4b942"/>
+    <circle cx="82" cy="214" r="12" fill="#f3d5d8"/><circle cx="66" cy="222" r="10" fill="#fff"/><circle cx="96" cy="226" r="10" fill="#e8c4c9"/><path d="M82 226 v14 M66 232 v8 M96 236 v4" stroke="#7da36b" stroke-width="3"/>
+    ${STK(238, 206, 17)}`, "#f6f2ec"),
   heirlooms: svg(`
     <rect x="70" y="120" width="190" height="120" rx="8" fill="#b07a4a"/><rect x="70" y="120" width="190" height="22" rx="8" fill="#9a663a"/>
     <rect x="92" y="78" width="146" height="62" rx="4" fill="#fff" transform="rotate(-3 165 110)"/><text x="104" y="104" font-family="Caveat,cursive" font-size="20" fill="#5b4a3a" transform="rotate(-3 165 110)">Grandma's Apple Pie</text>
@@ -77,14 +78,14 @@ export const INDUSTRIES = [
     product: "stickers",
   },
   {
-    slug: "memorials", name: "Memorials & headstones", color: "#7f8890", short: "Visitors tap the stone and hear their story, or their voice.",
+    slug: "memorials", name: "Memorials & remembrance", color: "#8a7a66", short: "Hear their story, or their voice, from a photo, urn or memory box.",
     eyebrow: "For remembering", title: "Remembered <b>in their own words</b>",
-    lead: "A name and two dates can't hold a whole life. With a Tapsake, family and visitors tap the memorial and hear stories about the person, or hear their actual voice from a saved voicemail or video.",
-    uses: [["Headstones and grave markers", "A weatherproof medallion that holds stories for every visit."], ["Urns, niches and memory boxes", "A sticker inside the lid or on the base, with their story."], ["Funeral programs and guest books", "Let guests hear the eulogy again, or share their own memory."], ["Memorial benches and trees", "A small marker that tells passersby who they were."], ["Pet memorials", "For the friends who were family, too."]],
+    lead: "A name and two dates can't hold a whole life. Add a Tapsake to a memorial photo, urn or memory box, and family can tap it to hear stories about the person, or their actual voice from a saved voicemail or video.",
+    uses: [["Memorial photos and frames", "A sticker on the back of the frame, with their story or voice."], ["Urns and memory boxes", "A sticker inside the lid or on the base."], ["Funeral programs and guest books", "Let guests hear the eulogy again, or share their own memory."], ["Remembrance albums", "A page for each memory, told by the people who loved them."], ["Pet memorials", "For the friends who were family, too."]],
     prompts: ["Upload a saved voicemail, or the audio from a favorite video.", "Tell the story everyone always asked them to tell.", "What would they want people to remember?", "Invite family members to each record a short memory."],
-    note: "Indoor keepsakes like urns, programs and memory boxes can use regular Tapsakes stickers today. Our weatherproof headstone medallion is in development. Join the list below and we'll tell you first. Always check your cemetery's rules about attachments.",
-    faqs: [["Can I use a recording of their real voice?", "Yes. On the recording screen, choose Upload an audio file. Saved voicemails and the sound from phone videos both work."], ["Will an outdoor tag hold up to weather?", "Regular stickers are made for indoor use. The headstone medallion we're developing is designed for sun, rain and cold."], ["Can I change it later?", "Yes. Whoever holds the pack code can update or add to the story at any time."]],
-    product: "waitlist", waitlistTitle: "Headstone medallions are coming soon",
+    note: "Tapsakes stickers are made for indoor keepsakes. Place them on a flat, non-metal spot, like the back of a frame or the inside of a box lid.",
+    faqs: [["Can I use a recording of their real voice?", "Yes. On the recording screen, choose Upload an audio file. Saved voicemails and the sound from phone videos both work."], ["Can I put one on a headstone?", "Not yet. Our stickers are made for indoor keepsakes and aren't built for sun and rain."], ["Can I change it later?", "Yes. Whoever holds the pack code can update the story at any time."]],
+    product: "stickers",
   },
   {
     slug: "heirlooms", name: "Heirlooms & family treasures", color: "#b07a4a", short: "Grandpa's watch, the quilt, the recipe box. Keep the story with the thing.",
@@ -122,7 +123,7 @@ export const INDUSTRIES = [
     lead: "Families can record a message, a favorite song or a shared memory, and residents and staff can tap to hear it any time. It needs no batteries, no charging and no device in the room.",
     uses: [["Photo and memory boards", "Each photo tells who's in it and why it matters."], ["Memory boxes by the door", "Help residents and staff recognize a room, with a familiar voice."], ["Life-story books", "Residents share their own stories for family to keep."], ["Activity programs", "Reminiscence sessions where residents record their memories."]],
     prompts: ["Say who you are and how you're related, by name.", "Share a happy memory you have together.", "Tell them what you're doing this week and when you'll visit.", "Record a favorite song or prayer you share."],
-    note: "Families buy regular packs. Communities and care providers: contact us about bulk pricing and staff training.",
+    note: "Families buy regular packs. Communities ordering for many residents can email us about larger orders.",
     faqs: [["Does the resident need a phone?", "No. Staff or visitors tap the tag with their own phone, and it plays right away."], ["Can families update the messages?", "Yes. The family member with the pack code can record a new message anytime."]],
     product: "stickers", bulk: true,
   },

@@ -269,14 +269,14 @@ export async function landing(req, env) {
     <div class="actions"><a class="btn orange" href="#shop">Shop packs</a><a class="btn alt" href="#ideas">See ideas</a></div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
   </div>
-  <div class="hero-collage"><div class="tile t1">${ART.scrapbooks}</div><div class="tile t2">${ART.memorials}</div><div class="tile t3">${ART.holidays}</div>${phoneMockup()}</div>
+  <div class="hero-collage"><div class="tile t1">${ART.scrapbooks}</div><div class="tile t2">${ART.heirlooms}</div><div class="tile t3">${ART.holidays}</div>${phoneMockup()}</div>
 </div></header>
 
 ${stepsSection(app)}
 
 <section class="feat" id="ideas"><div class="w center">
   <div class="eyebrow">Ideas</div><h2>Anything with a story can tell it</h2>
-  <p class="lead">Pages, frames, boxes, books, ornaments, even headstones. Here are some favorite ways people use ${esc(app)}.</p>
+  <p class="lead">Pages, frames, boxes, books and ornaments. Here are some favorite ways people use ${esc(app)}.</p>
   ${ideasGrid()}
 </div></section>
 
@@ -333,7 +333,7 @@ export async function industryPage(req, env, slug) {
   <div class="uses">${ind.uses.map(([h, p], i) => `<div class="use" style="border-left-color:${["var(--teal)", "var(--orange)", "var(--green)", "var(--purple)", ind.color][i % 5]}"><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join("")}</div>
   <div class="callout"><b>Good to know:</b> ${esc(ind.note)}</div>
   ${waitlist ? signupForm(ind.slug, ind.waitlistTitle, "Leave your email and we'll tell you the day they're available.") : ""}
-  ${ind.bulk ? `<div class="callout"><b>Ordering for a community?</b> We offer bulk packs and simple staff training. ${env.SUPPORT_CONTACT ? `Contact ${esc(env.SUPPORT_CONTACT)}.` : `Leave your email below and we'll reach out.`}</div>${env.SUPPORT_CONTACT ? "" : signupForm("bulk-" + ind.slug, "Bulk and community pricing", "We'll get in touch about pricing for your community.")}` : ""}
+  ${ind.bulk ? `<div class="callout"><b>Ordering for a community?</b> Email us about larger orders. ${env.SUPPORT_CONTACT ? `Contact ${esc(env.SUPPORT_CONTACT)}.` : `Leave your email below and we'll reach out.`}</div>${env.SUPPORT_CONTACT ? "" : signupForm("bulk-" + ind.slug, "Bulk and community pricing", "We'll get in touch about pricing for your community.")}` : ""}
 </div></section>
 
 <section><div class="w split">
