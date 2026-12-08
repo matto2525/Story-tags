@@ -22,8 +22,8 @@ SUPPORT_CONTACT = "help@tapsakes.com"
 # Leave BUY_URL_* empty to show a "notify me" email signup instead.
 PRICE_10 = "24.99"
 PRICE_20 = "44.99"
-BUY_URL_10 = ""
-BUY_URL_20 = ""
+BUY_URL_10 = "https://buy.stripe.com/6oU3cv9Alc4Df2t00kcwg02"
+BUY_URL_20 = "https://buy.stripe.com/8x23cvbIt7On6vX14ocwg01"
 
 [[d1_databases]]
 binding = "DB"
