@@ -8,6 +8,9 @@ const COOKIE = "st_pack";
 const MAX_BYTES = 25 * 1024 * 1024;
 
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runBackup(env));
+  },
   async fetch(request, env) {
     try {
       return await route(request, env);
@@ -55,6 +58,10 @@ async function route(req, env) {
   if (p === "/admin" && m === "GET") return adminHome(req, env);
   if (p === "/admin/packs" && m === "POST") return adminCreatePacks(req, env);
   if (p === "/admin/cards" && m === "GET") return adminCards(req, env);
+  if (p === "/admin/orders" && m === "GET") return adminOrders(req, env);
+  if (p === "/admin/orders" && m === "POST") return adminOrderAction(req, env);
+  if (p === "/admin/encode" && m === "GET") return adminEncode(req, env);
+  if (p === "/admin/backup" && m === "POST") { const u = new URL(req.url); if (!(await adminOk(req, env, u))) return denied(env); const r = await runBackup(env); return redirect(`/admin?token=${encodeURIComponent(u.searchParams.get("token"))}&backup=${r.copied}`); }
   if (p === "/admin/packs.csv" && m === "GET") return adminPacksCsv(req, env);
   if (p === "/admin/tag-urls.csv" && m === "GET") return adminTagUrlsCsv(req, env);
   if (p === "/admin/waitlist.csv" && m === "GET") return adminWaitlistCsv(req, env);
@@ -701,6 +708,13 @@ async function adminHome(req, env) {
       <tr><td>Audio stored</td><td><b>${(s.bytes / 1048576).toFixed(1)} MB</b></td></tr>
     </table></div>
 
+    <div class="card"><h2>Tools</h2>
+      <a class="btn block" href="/admin/orders?token=${tok}">Orders</a>
+      <div style="height:10px"></div><a class="btn ghost block" href="/admin/encode?token=${tok}">Write tags (NFC Tools helper)</a>
+      <p class="small muted" style="margin-top:14px">Backups run automatically every night. ${(await getSetting(env, "last_backup")) ? `Last backup: ${esc(await getSetting(env, "last_backup"))}.` : "No backup has run yet."}</p>
+      <form method="post" action="/admin/backup?token=${tok}"><button class="btn ghost block">Run a backup now</button></form>
+    </div>
+
     <div class="card"><h2>Waitlist signups</h2>
       ${wl.length ? `<table>${wl.map((w) => `<tr><td>${esc(w.interest)}</td><td><b>${w.n}</b></td></tr>`).join("")}</table><p class="small" style="margin-top:10px"><a href="/admin/waitlist.csv?token=${tok}">Download emails (CSV)</a></p>` : `<p class="muted">No signups yet.</p>`}</div>
 
@@ -750,7 +764,10 @@ async function adminCards(req, env) {
   const url = new URL(req.url);
   if (!(await adminOk(req, env, url))) return denied(env);
   const batch = url.searchParams.get("batch") || "";
-  const { results: packs } = await env.DB.prepare("SELECT * FROM packs WHERE COALESCE(batch,'') = ? ORDER BY created_at, code").bind(batch).all();
+  const one = normPack(url.searchParams.get("code") || "");
+  const { results: packs } = one
+    ? await env.DB.prepare("SELECT * FROM packs WHERE code = ?").bind(one).all()
+    : await env.DB.prepare("SELECT * FROM packs WHERE COALESCE(batch,'') = ? ORDER BY created_at, code").bind(batch).all();
   const app = esc(env.APP_NAME || "Tapsakes");
   const origin = url.origin;
   const cards = packs.map((p) => `
@@ -844,4 +861,153 @@ async function adminWaitlistCsv(req, env) {
   if (!(await adminOk(req, env, url))) return denied(env);
   const { results } = await env.DB.prepare("SELECT email, interest, created_at FROM waitlist ORDER BY created_at").all();
   return csv([["email", "interest", "signed_up"]].concat(results.map((r) => [r.email, r.interest, new Date(r.created_at).toISOString()])), "waitlist.csv");
+}
+
+
+/* ---------------- settings helpers ---------------- */
+async function getSetting(env, key) {
+  try { const r = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(key).first(); return r ? r.value : null; } catch { return null; }
+}
+async function setSetting(env, key, value) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)").run();
+  await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").bind(key, String(value)).run();
+}
+
+/* ---------------- backups ---------------- */
+// Copies any audio not yet in the backup bucket, and saves a JSON export of the database.
+async function runBackup(env) {
+  if (!env.BACKUP) return { copied: 0 };
+  let copied = 0, cursor;
+  do {
+    const list = await env.AUDIO.list({ cursor, limit: 500 });
+    for (const o of list.objects) {
+      if (await env.BACKUP.head(o.key)) continue;
+      const obj = await env.AUDIO.get(o.key);
+      if (!obj) continue;
+      await env.BACKUP.put(o.key, obj.body, { httpMetadata: obj.httpMetadata });
+      copied++;
+    }
+    cursor = list.truncated ? list.cursor : undefined;
+  } while (cursor);
+  const dump = {};
+  for (const t of ["packs", "tags", "orders", "waitlist", "settings"]) {
+    try { dump[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results; } catch { dump[t] = null; }
+  }
+  if (dump.settings) dump.settings = dump.settings.filter((r) => r.key !== "admin_token_sha256");
+  const day = new Date().toISOString().slice(0, 10);
+  await env.BACKUP.put(`db/${day}.json`, JSON.stringify(dump), { httpMetadata: { contentType: "application/json" } });
+  const when = new Date().toLocaleString("en-US", { timeZone: "America/Phoenix" }) + " (Arizona time)";
+  await setSetting(env, "last_backup", `${when}, ${copied} new recording${copied === 1 ? "" : "s"} copied`);
+  return { copied };
+}
+
+/* ---------------- orders ---------------- */
+async function ensureOrders(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL, name TEXT, email TEXT, address TEXT,
+    size INTEGER NOT NULL, pack_code TEXT, status TEXT NOT NULL DEFAULT 'new', tracking TEXT, notes TEXT, shipped_at INTEGER)`).run();
+}
+
+async function nextFreePack(env, size) {
+  return env.DB.prepare(`SELECT code FROM packs p WHERE size = ? AND COALESCE(batch,'') NOT IN ('Test packs','qa-test')
+    AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code = p.code)
+    AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code = p.code)
+    ORDER BY created_at, code LIMIT 1`).bind(size).first();
+}
+
+async function adminOrders(req, env) {
+  const url = new URL(req.url);
+  if (!(await adminOk(req, env, url))) return denied(env);
+  await ensureOrders(env);
+  const tok = encodeURIComponent(url.searchParams.get("token"));
+  const { results: open } = await env.DB.prepare("SELECT * FROM orders WHERE status != 'shipped' ORDER BY created_at").all();
+  const { results: done } = await env.DB.prepare("SELECT * FROM orders WHERE status = 'shipped' ORDER BY shipped_at DESC LIMIT 50").all();
+  const free10 = (await env.DB.prepare(`SELECT COUNT(*) n FROM packs p WHERE size=10 AND COALESCE(batch,'') NOT IN ('Test packs','qa-test') AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code=p.code) AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code=p.code)`).first()).n;
+  const free20 = (await env.DB.prepare(`SELECT COUNT(*) n FROM packs p WHERE size=20 AND COALESCE(batch,'') NOT IN ('Test packs','qa-test') AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code=p.code) AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code=p.code)`).first()).n;
+  const row = (o) => `<div class="card" style="margin:12px 0">
+    <div style="display:flex;justify-content:space-between;gap:10px"><b>#${o.id} · ${o.size} pack</b><span class="small muted">${fmtDate(o.created_at)}</span></div>
+    <p style="margin:6px 0 2px">${esc(o.name || "")}${o.email ? ` · <a href="mailto:${esc(o.email)}">${esc(o.email)}</a>` : ""}</p>
+    <p class="small" style="white-space:pre-line;margin:0 0 8px">${esc(o.address || "")}</p>
+    ${o.notes ? `<p class="small muted">${esc(o.notes)}</p>` : ""}
+    <p class="small">Pack code: <b>${o.pack_code ? esc(fmtPack(o.pack_code)) : "none left, make more packs"}</b>
+      ${o.pack_code ? ` · <a href="/admin/cards?token=${tok}&code=${o.pack_code}" target="_blank">Print this card</a>` : ""}</p>
+    ${o.status === "shipped"
+      ? `<p class="small ok" style="margin:6px 0 0">Shipped ${fmtDate(o.shipped_at)}${o.tracking ? ` · Tracking ${esc(o.tracking)}` : ""}</p>`
+      : `<form method="post" action="/admin/orders?token=${tok}" class="row" style="align-items:center">
+           <input type="hidden" name="action" value="ship"><input type="hidden" name="id" value="${o.id}">
+           <input type="text" name="tracking" placeholder="Tracking number (optional)">
+           <button class="btn" style="flex:0 0 auto">Mark shipped</button></form>`}
+  </div>`;
+  return html(env, "Orders", `
+    <h1>Orders</h1>
+    <p class="muted small">Unused pack codes ready to ship: <b>${free10}</b> ten-packs, <b>${free20}</b> twenty-packs. <a href="/admin?token=${tok}">Back to admin</a></p>
+    <div class="card"><h2>Add an order</h2>
+      <p class="small muted">Use this for any sale: website, in person, Venmo, or a Stripe email. A pack code is assigned automatically.</p>
+      <form method="post" action="/admin/orders?token=${tok}">
+        <input type="hidden" name="action" value="add">
+        <label>Pack size</label><select name="size"><option value="10">10 pack</option><option value="20">20 pack</option></select>
+        <label>Name</label><input type="text" name="name" required>
+        <label>Email</label><input type="text" name="email" inputmode="email">
+        <label>Shipping address</label><textarea name="address" rows="3" style="width:100%;font:18px Mulish,sans-serif;padding:12px;border:2px solid #cfd4d8;border-radius:10px"></textarea>
+        <label>Notes</label><input type="text" name="notes" placeholder="e.g. paid by Venmo">
+        <div style="height:12px"></div><button class="btn block">Add order</button>
+      </form></div>
+    <h2 style="margin-top:28px">To ship (${open.length})</h2>
+    ${open.length ? open.map(row).join("") : `<p class="muted">Nothing to ship right now.</p>`}
+    <h2 style="margin-top:28px">Shipped</h2>
+    ${done.length ? done.map(row).join("") : `<p class="muted">No shipped orders yet.</p>`}`);
+}
+
+async function adminOrderAction(req, env) {
+  const url = new URL(req.url);
+  if (!(await adminOk(req, env, url))) return denied(env);
+  await ensureOrders(env);
+  const f = await req.formData();
+  const back = `/admin/orders?token=${encodeURIComponent(url.searchParams.get("token"))}`;
+  if (f.get("action") === "add") {
+    const size = f.get("size") === "20" ? 20 : 10;
+    const pack = await nextFreePack(env, size);
+    await env.DB.prepare("INSERT INTO orders (created_at, name, email, address, size, pack_code, notes) VALUES (?,?,?,?,?,?,?)")
+      .bind(now(), String(f.get("name") || "").slice(0, 120), String(f.get("email") || "").slice(0, 200), String(f.get("address") || "").slice(0, 500), size, pack ? pack.code : null, String(f.get("notes") || "").slice(0, 300)).run();
+  } else if (f.get("action") === "ship") {
+    await env.DB.prepare("UPDATE orders SET status='shipped', shipped_at=?, tracking=? WHERE id=?")
+      .bind(now(), String(f.get("tracking") || "").slice(0, 80), parseInt(f.get("id"), 10)).run();
+  }
+  return redirect(back);
+}
+
+/* ---------------- tag-writing helper ---------------- */
+function adminEncode(req, env) {
+  return (async () => {
+    const url = new URL(req.url);
+    if (!(await adminOk(req, env, url))) return denied(env);
+    const origin = `https://${env.CANONICAL_HOST || url.host}`;
+    return html(env, "Write tags", `
+      <h1>Write tags</h1>
+      <p class="muted">Each sticker needs its own address. Copy it, write it with NFC Tools, then tap Next.</p>
+      <div class="card center">
+        <p class="small muted" style="margin:0">Tag <b id="n">1</b></p>
+        <p id="u" style="font-size:22px;font-weight:700;word-break:break-all;margin:10px 0 18px"></p>
+        <button class="btn block" id="copy">Copy address</button>
+        <div style="height:10px"></div>
+        <button class="btn ghost block" id="next">Next tag</button>
+        <p class="small ok hidden" id="copied" style="margin-top:12px">Copied</p>
+      </div>
+      <div class="card"><h2>In NFC Tools (iPhone or Android)</h2>
+        <ol class="steps">
+          <li><div>Tap <b>Write</b>, then <b>Add a record</b>, then <b>URL / URI</b>.</div></li>
+          <li><div>Paste the address and tap <b>OK</b>.</div></li>
+          <li><div>Tap <b>Write</b> and hold your phone on a blank sticker.</div></li>
+          <li><div>Tap the sticker to test it. You should see "This tag is ready for a story."</div></li>
+        </ol>
+        <p class="small muted">Leave tags unlocked while testing. Lock them in NFC Tools (Other, Lock tag) only right before shipping. Locking can't be undone.</p>
+      </div>
+      <script>
+        const A="${ALPHABET}",O=${JSON.stringify(origin)};let n=1;
+        function code(){const b=crypto.getRandomValues(new Uint8Array(7));return [...b].map(x=>A[x%A.length]).join("")}
+        function show(){document.getElementById('u').textContent=O+'/t/'+code();document.getElementById('n').textContent=n;document.getElementById('copied').classList.add('hidden')}
+        document.getElementById('copy').onclick=async()=>{try{await navigator.clipboard.writeText(document.getElementById('u').textContent)}catch(e){const r=document.createRange();r.selectNode(document.getElementById('u'));getSelection().removeAllRanges();getSelection().addRange(r);document.execCommand('copy')}document.getElementById('copied').classList.remove('hidden')};
+        document.getElementById('next').onclick=()=>{n++;show()};show();
+      </script>`);
+  })();
 }

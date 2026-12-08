@@ -32,5 +32,13 @@ database_id = "6fb980e5-a482-4e3f-aa7c-8dced959a4d0"
 binding = "AUDIO"
 bucket_name = "story-tags-audio"
 
+[[r2_buckets]]
+binding = "BACKUP"
+bucket_name = "story-tags-backup"
+
+# Nightly backup (2:17 AM Arizona time = 09:17 UTC)
+[triggers]
+crons = ["17 9 * * *"]
+
 # Set the admin password as a secret (never commit it):
 #   npx wrangler secret put ADMIN_TOKEN
