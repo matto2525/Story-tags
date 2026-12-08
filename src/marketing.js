@@ -1,5 +1,7 @@
 // Tapsakes public website: landing/store page, waitlist signups, printable pack insert.
 
+import { INDUSTRIES, ART, bySlug } from "./industries.js";
+
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -166,125 +168,203 @@ footer .w{display:flex;flex-wrap:wrap;gap:18px;align-items:center}footer .w div:
 .ok{background:#e8f7ec;color:#1f6b2d;border-radius:12px;padding:14px 18px;font-weight:700;margin:18px auto;max-width:620px;text-align:center}
 `;
 
-export async function landing(req, env) {
-  const url = new URL(req.url);
+function page(env, { title, desc, body, banner = "" }) {
+  const app = env.APP_NAME || "Tapsakes";
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
+<meta name="theme-color" content="#4FB2CF"><link rel="icon" type="image/png" href="/icon-180.png"><link rel="apple-touch-icon" href="/icon-180.png">
+${FONTS}<style>${CSS}${IDEAS_CSS}</style></head><body>
+<nav><div class="w"><a class="brand" href="/">${LOGO}${esc(app)}</a>
+  <div class="links"><a href="/#ideas">Ideas</a><a href="/#how">How it works</a><a href="/pack">My pack</a><a class="cta" href="/#shop">Shop</a></div></div></nav>
+${banner}
+${body}
+<footer><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Tap a keepsake. Hear its story.</div>
+<div><a href="/#ideas">Ideas</a><a href="/help">Help</a><a href="/pack">My pack</a>${env.SUPPORT_CONTACT ? `<span>${esc(env.SUPPORT_CONTACT)}</span>` : ""}</div></div></footer>
+</body></html>`;
+  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+const joinedBanner = (url) => url.searchParams.has("joined") ? `<div class="w"><div class="ok">Thank you! We'll email you as soon as it's ready.</div></div>` : "";
+
+function signupForm(interest, title, sub) {
+  return `<div id="notify" style="margin-top:46px" class="center"><h3>${esc(title)}</h3><p class="note" style="margin-top:4px">${esc(sub)}</p>
+  <form class="signup" method="post" action="/notify"><input type="hidden" name="interest" value="${esc(interest)}"><input type="email" name="email" placeholder="you@email.com" required><button class="btn">Notify me</button></form></div>`;
+}
+
+function shopSection(env, interest = "general") {
   const app = env.APP_NAME || "Tapsakes";
   const p10 = env.PRICE_10 || "24.99", p20 = env.PRICE_20 || "44.99";
   const buy10 = env.BUY_URL_10 || "", buy20 = env.BUY_URL_20 || "";
   const per = (p, n) => (parseFloat(p) / n).toFixed(2);
-  const buyBtn = (link, label) => link
-    ? `<a class="btn block" style="width:100%" href="${esc(link)}">${label}</a>`
-    : `<a class="btn block" style="width:100%" href="#notify">${label}</a>`;
-  const joined = url.searchParams.has("joined");
+  const live = buy10 || buy20;
+  const buyBtn = (link, label) => `<a class="btn" style="width:100%" href="${esc(link || "#notify")}">${label}</a>`;
+  const card = (n, p, link, best) => `<div class="prod${best ? " best" : ""}">${best ? `<div class="badge">Best value</div>` : ""}${packMockup(n)}<h3>${n} Pack</h3><div class="price">$${esc(p)}</div><div class="per">$${per(p, n)} per story</div>
+      <ul class="incl"><li>${n} ${esc(app)} stickers</li><li>Pack card with your private code</li><li>Large-print step-by-step guide</li><li>Unlimited listening, forever</li></ul>
+      ${buyBtn(link, `Buy the ${n} Pack`)}</div>`;
+  return `<section class="shop" id="shop"><div class="w center">
+  <div class="eyebrow">Shop</div><h2>Choose your pack</h2>
+  <p class="lead">Every pack includes stickers, your personal pack card, and a large-print guide. Stories never expire.</p>
+  <div class="prods" style="text-align:left">${card(10, p10, buy10, false)}${card(20, p20, buy20, true)}</div>
+  ${live ? `<p class="note">Secure checkout. Ships from Arizona.</p>` : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready.")}
+</div></section>`;
+}
 
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(app)} · Every scrapbook page has a story</title>
-<meta name="description" content="${esc(app)} are tiny stickers for scrapbook pages. Record the story once, and anyone who taps the page with a phone hears it in your voice. No app needed.">
-<meta property="og:title" content="${esc(app)}: let your scrapbook pages tell their stories">
-<meta property="og:description" content="Tap the page with a phone and hear the story, in the voice of the person who lived it. No app needed.">
-<meta name="theme-color" content="#4FB2CF"><link rel="icon" type="image/png" href="/icon-180.png"><link rel="apple-touch-icon" href="/icon-180.png">
-${FONTS}<style>${CSS}</style></head><body>
+function faqBlock(items) {
+  return `<div class="faq">${items.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}</div>`;
+}
 
-<nav><div class="w"><a class="brand" href="/">${LOGO}${esc(app)}</a>
-  <div class="links"><a href="#how">How it works</a><a href="#faq">Questions</a><a href="/pack">My pack</a><a class="cta" href="#shop">Shop</a></div></div></nav>
+const havePack = `<section style="padding-top:0"><div class="w"><div class="have">
+  <div><h2>Already have a pack?</h2><p>Type the code from your pack card to see and record your stories.</p></div>
+  <form method="post" action="/pack/login"><input type="hidden" name="next" value="/pack"><input name="code" placeholder="ABCD-EFGH" maxlength="12" autocomplete="off" required><button class="btn" type="submit">Go</button></form>
+</div></div></section>`;
 
-${joined ? `<div class="w"><div class="ok">Thank you! We'll email you as soon as packs are ready.</div></div>` : ""}
+function stepsSection(app) {
+  const one = esc(app.replace(/s$/, ""));
+  return `<section id="how"><div class="w center">
+  <div class="eyebrow">How it works</div><h2>As easy as a sticker</h2>
+  <p class="lead">If you can take a phone call, you can make a ${one}. Big buttons, simple steps, nothing to install.</p>
+  <div class="steps3">
+    <div class="step"><div class="n" style="background:var(--teal)">1</div><h3>Stick it on</h3><p>Press a ${one} sticker onto a page, a frame, a box, or the back of almost anything. It's thin, flat, and needs no batteries.</p></div>
+    <div class="step"><div class="n" style="background:var(--orange)">2</div><h3>Tap and tell</h3><p>Hold your phone on the sticker. A page opens. Type the code from your pack card once, then press the orange button and tell the story.</p></div>
+    <div class="step"><div class="n" style="background:var(--green)">3</div><h3>Anyone can listen</h3><p>Family, friends and visitors just tap it with their phone and press play. No app, no account, no code.</p></div>
+  </div></div></section>`;
+}
 
+function ideasGrid(exclude) {
+  return `<div class="ideas-grid">${INDUSTRIES.filter((i) => i.slug !== exclude).map((i) => `
+    <a class="idea" href="/for/${i.slug}"><div class="idea-art">${ART[i.slug]}</div><div class="idea-body"><h3>${esc(i.name)}</h3><p>${esc(i.short)}</p><span class="more" style="color:${i.color}">See ideas →</span></div></a>`).join("")}</div>`;
+}
+
+const IDEAS_CSS = `
+.ideas-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin-top:40px;text-align:left}
+@media(max-width:1000px){.ideas-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.ideas-grid{grid-template-columns:1fr}}
+.idea{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;text-decoration:none;color:var(--ink);display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s}
+.idea:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(40,50,60,.12)}
+.idea-art svg{display:block;width:100%;height:auto}.idea-body{padding:18px 20px 20px}.idea-body h3{font-size:19px}.idea-body p{color:var(--muted);font-size:16px;margin:0 0 10px}
+.more{font-weight:800;font-size:16px}
+.ind-art{max-width:520px;width:100%;margin:0 auto;border-radius:22px;overflow:hidden;box-shadow:0 18px 50px rgba(40,50,60,.14)}.ind-art svg{display:block;width:100%;height:auto}
+.uses{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:36px}@media(max-width:700px){.uses{grid-template-columns:1fr}}
+.use{background:#fff;border-radius:16px;padding:22px 24px;border-left:6px solid var(--teal)}.use p{color:var(--muted);margin:0;font-size:17px}
+.prompts{list-style:none;padding:0;margin:24px 0 0;counter-reset:q}.prompts li{counter-increment:q;position:relative;padding:14px 0 14px 52px;border-bottom:1px solid var(--line);font-size:19px}
+.prompts li::before{content:counter(q);position:absolute;left:0;top:12px;width:34px;height:34px;border-radius:9px;background:var(--orange);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:17px}
+.callout{background:var(--cream);border-radius:18px;padding:22px 26px;margin-top:28px;font-size:17px;color:var(--ink)}
+.hero-collage{position:relative;height:520px;max-width:540px;width:100%;margin:0 auto}
+.hero-collage .tile{position:absolute;width:47%;border-radius:18px;overflow:hidden;box-shadow:0 14px 34px rgba(40,50,60,.16);background:#fff}.hero-collage .tile svg{display:block;width:100%;height:auto}
+.hero-collage .t1{left:0;top:0;transform:rotate(-4deg)}.hero-collage .t2{right:0;top:0;transform:rotate(3deg)}.hero-collage .t3{left:3%;bottom:6px;transform:rotate(3deg)}
+.hero-collage .phone{right:6%;bottom:0;width:33%;min-width:150px;transform:rotate(5deg)}
+@media(max-width:520px){.hero-collage{height:430px}}
+`;
+
+export async function landing(req, env) {
+  const url = new URL(req.url);
+  const app = env.APP_NAME || "Tapsakes";
+  const body = `
 <header class="hero"><div class="w">
   <div>
-    <div class="eyebrow">Every page has a story</div>
-    <h1>Let your scrapbook pages <b>tell their stories</b></h1>
-    <p class="lead">${esc(app)} are tiny stickers you add to a scrapbook page. Record the story once. Anyone who taps the page with their phone hears it, in your voice, for years to come.</p>
-    <div class="actions"><a class="btn orange" href="#shop">Shop packs</a><a class="btn alt" href="#how">See how it works</a></div>
+    <div class="eyebrow">Tap a keepsake. Hear its story.</div>
+    <h1>Give your memories <b>a voice</b></h1>
+    <p class="lead">${esc(app)} are tiny tap-to-play stickers. Record a story, a message or a memory once. Anyone who taps it with their phone hears it, in your voice, for years to come.</p>
+    <div class="actions"><a class="btn orange" href="#shop">Shop packs</a><a class="btn alt" href="#ideas">See ideas</a></div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
   </div>
-  <div class="hero-art">${pageMockup()}${phoneMockup()}</div>
+  <div class="hero-collage"><div class="tile t1">${ART.scrapbooks}</div><div class="tile t2">${ART.memorials}</div><div class="tile t3">${ART.holidays}</div>${phoneMockup()}</div>
 </div></header>
 
-<section id="how"><div class="w center">
-  <div class="eyebrow">How it works</div>
-  <h2>As easy as a sticker</h2>
-  <p class="lead">If you can take a phone call, you can make a ${esc(app.replace(/s$/, ""))}. Big buttons, simple steps, nothing to install.</p>
-  <div class="steps3">
-    <div class="step"><div class="n" style="background:var(--teal)">1</div><h3>Stick it on</h3><p>Finish your page, then press a ${esc(app.replace(/s$/, ""))} sticker in a corner. It's thin, flat, and needs no batteries.</p></div>
-    <div class="step"><div class="n" style="background:var(--orange)">2</div><h3>Tap and tell</h3><p>Hold your phone on the sticker. A page opens. Type the code from your pack card once, then press the orange button and tell the story.</p></div>
-    <div class="step"><div class="n" style="background:var(--green)">3</div><h3>Anyone can listen</h3><p>Children, grandchildren, friends: they just tap the page with their phone and press play. No app, no account, no code.</p></div>
-  </div>
+${stepsSection(app)}
+
+<section class="feat" id="ideas"><div class="w center">
+  <div class="eyebrow">Ideas</div><h2>Anything with a story can tell it</h2>
+  <p class="lead">Pages, frames, boxes, books, ornaments, even headstones. Here are some favorite ways people use ${esc(app)}.</p>
+  ${ideasGrid()}
 </div></section>
 
-<section class="feat"><div class="w center">
-  <div class="eyebrow">Made for memory keepers</div>
-  <h2>Simple on purpose</h2>
+<section><div class="w center">
+  <div class="eyebrow">Made for memory keepers</div><h2>Simple on purpose</h2>
   <div class="feats" style="text-align:left">
     <div class="f"><div class="ic" style="background:#e3f3f8">📱</div><h3>No app, ever</h3><p>Stories open right in the phone's web browser. Nothing to download, nothing to update.</p></div>
     <div class="f"><div class="ic" style="background:#fff0e5">🔎</div><h3>Big and clear</h3><p>Large text and big buttons, with a printed step-by-step guide in every pack.</p></div>
-    <div class="f"><div class="ic" style="background:#e6f7e8">✂️</div><h3>Fix it anytime</h3><p>Re-record a story or trim the quiet parts at the start and end with two simple sliders.</p></div>
-    <div class="f"><div class="ic" style="background:#f1e7f7">🗂️</div><h3>All your pages, one place</h3><p>See every story in your pack, numbered, with a play button for each. Add it to your home screen like an app.</p></div>
+    <div class="f"><div class="ic" style="background:#e6f7e8">✂️</div><h3>Fix it anytime</h3><p>Re-record a story, or trim the quiet parts at the start and end with two simple sliders.</p></div>
+    <div class="f"><div class="ic" style="background:#f1e7f7">🎙️</div><h3>Use recordings you already have</h3><p>Upload a saved voicemail or the sound from a video, not just new recordings.</p></div>
     <div class="f"><div class="ic" style="background:#e3f3f8">🔒</div><h3>Only you can change it</h3><p>Your pack code keeps your stories yours. Listeners can hear them but never change them.</p></div>
-    <div class="f"><div class="ic" style="background:#fff0e5">🎁</div><h3>A gift that talks</h3><p>Perfect for heritage albums, wedding books, baby books, and the trip of a lifetime.</p></div>
+    <div class="f"><div class="ic" style="background:#fff0e5">🔋</div><h3>Nothing to charge</h3><p>The phone powers the sticker for a moment when it taps, like a contactless card.</p></div>
   </div>
 </div></section>
 
-<section><div class="w split">
-  <div>
-    <div class="eyebrow">Why it matters</div>
-    <h2>Photos show what happened. Voices tell why.</h2>
-    <p class="lead">A picture of wild horses is lovely. Hearing Grandma laugh about the day the truck got stuck on the way there is a treasure. ${esc(app)} keep the voice with the page.</p>
-    <ul class="ideas"><li>Heritage albums and family history</li><li>Wedding, anniversary and baby books</li><li>Travel journals and memory books</li><li>Gifts for children and grandchildren</li></ul>
-  </div>
-  <div class="quote">"The water was so cold your grandpa yelled the whole way across. That's why he's smiling in this one…"<small>An example of the kind of story a page can tell</small></div>
-</div></section>
-
-<section class="shop" id="shop"><div class="w center">
-  <div class="eyebrow">Shop</div>
-  <h2>Choose your pack</h2>
-  <p class="lead">Every pack includes stickers, your personal pack card, and a large-print guide. Stories never expire.</p>
-  <div class="prods" style="text-align:left">
-    <div class="prod">${packMockup(10)}<h3>10 Pack</h3><div class="price">$${esc(p10)}</div><div class="per">$${per(p10, 10)} per page</div>
-      <ul class="incl"><li>10 ${esc(app)} stickers</li><li>Pack card with your private code</li><li>Large-print step-by-step guide</li><li>Unlimited listening, forever</li></ul>
-      ${buyBtn(buy10, "Buy the 10 Pack")}</div>
-    <div class="prod best"><div class="badge">Best value</div>${packMockup(20)}<h3>20 Pack</h3><div class="price">$${esc(p20)}</div><div class="per">$${per(p20, 20)} per page</div>
-      <ul class="incl"><li>20 ${esc(app)} stickers</li><li>Pack card with your private code</li><li>Large-print step-by-step guide</li><li>Unlimited listening, forever</li></ul>
-      ${buyBtn(buy20, "Buy the 20 Pack")}</div>
-  </div>
-  ${buy10 || buy20 ? `<p class="note">Secure checkout. Ships from Arizona.</p>` : `
-  <div id="notify" style="margin-top:46px"><h3>Packs are coming soon</h3><p class="note" style="margin-top:4px">Leave your email and we'll let you know the day they're ready.</p>
-  <form class="signup" method="post" action="/notify"><input type="email" name="email" placeholder="you@email.com" required><button class="btn">Notify me</button></form></div>`}
-</div></section>
+${shopSection(env, "general")}
 
 <section id="faq"><div class="w">
   <div class="center"><div class="eyebrow">Questions</div><h2>Good to know</h2></div>
-  <div class="faq">
-    <details><summary>Do the people listening need an app?</summary><p>No. They hold their phone on the sticker and the story opens in their web browser. They press play. That's it.</p></details>
-    <details><summary>Which phones work?</summary><p>iPhone XS and newer, and most Android phones from the last several years. Older iPhones (7, 8, X) work too by turning on the tag reader in Control Center. Our guide shows how.</p></details>
-    <details><summary>How long can a story be?</summary><p>Up to 5 minutes per sticker. Most of the best stories are one to three minutes.</p></details>
-    <details><summary>Can I change a story later?</summary><p>Yes. Tap your sticker and choose to record a new version, or trim the beginning and end. Only someone with your pack code can make changes.</p></details>
-    <details><summary>Do the stickers need batteries or charging?</summary><p>Never. The phone powers the sticker for the moment it's being tapped, the same way a contactless payment card works.</p></details>
-    <details><summary>Will it lie flat on my page?</summary><p>Yes. Each sticker is a thin, flat circle about the size of a quarter, so it fits in a corner of a page without adding bulk.</p></details>
-    <details><summary>What if I get a new phone?</summary><p>Your stories live online, not on your phone. On a new phone, just type your pack code again.</p></details>
+  ${faqBlock([
+    ["Do the people listening need an app?", "No. They hold their phone on the sticker and the story opens in their web browser. They press play. That's it."],
+    ["Which phones work?", "iPhone XS and newer, and most Android phones from the last several years. Older iPhones (7, 8, X) work too by turning on the tag reader in Control Center. Our guide shows how."],
+    ["How long can a story be?", "Up to 5 minutes per sticker. Most of the best stories are one to three minutes."],
+    ["Can I change a story later?", "Yes. Tap your sticker and choose to record a new version, or trim the beginning and end. Only someone with your pack code can make changes."],
+    ["Do the stickers need batteries or charging?", "Never. The phone powers the sticker for the moment it's being tapped, the same way a contactless payment card works."],
+    ["What can I stick them on?", "Paper, cardstock, wood, plastic, glass and fabric-covered boards. Metal blocks the signal, so put the sticker on a non-metal spot or a small card instead."],
+    ["What if I get a new phone?", "Your stories live online, not on your phone. On a new phone, just type your pack code again."],
+  ])}
+</div></section>
+${havePack}`;
+  return page(env, { title: `${app} · Tap a keepsake, hear its story`, desc: `${app} are tap-to-play stickers. Record a story once, and anyone who taps it with a phone hears it in your voice. No app needed.`, body, banner: joinedBanner(url) });
+}
+
+export async function industryPage(req, env, slug) {
+  const ind = bySlug(slug);
+  if (!ind) return null;
+  const url = new URL(req.url);
+  const app = env.APP_NAME || "Tapsakes";
+  const waitlist = ind.product === "waitlist";
+  const body = `
+<header class="hero"><div class="w">
+  <div>
+    <div class="eyebrow" style="color:${ind.color}">${esc(ind.eyebrow)}</div>
+    <h1>${ind.title}</h1>
+    <p class="lead">${esc(ind.lead)}</p>
+    <div class="actions">${waitlist ? `<a class="btn orange" href="#notify">Join the list</a><a class="btn alt" href="#shop">Shop indoor packs</a>` : `<a class="btn orange" href="#shop">Shop packs</a><a class="btn alt" href="#uses">See ideas</a>`}</div>
+    <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
   </div>
+  <div class="ind-art">${ART[ind.slug]}</div>
+</div></header>
+
+<section id="uses" class="feat"><div class="w">
+  <div class="center"><div class="eyebrow">Ways to use it</div><h2>${esc(ind.name)}</h2></div>
+  <div class="uses">${ind.uses.map(([h, p], i) => `<div class="use" style="border-left-color:${["var(--teal)", "var(--orange)", "var(--green)", "var(--purple)", ind.color][i % 5]}"><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join("")}</div>
+  <div class="callout"><b>Good to know:</b> ${esc(ind.note)}</div>
+  ${waitlist ? signupForm(ind.slug, ind.waitlistTitle, "Leave your email and we'll tell you the day they're available.") : ""}
+  ${ind.bulk ? `<div class="callout"><b>Ordering for a community?</b> We offer bulk packs and simple staff training. ${env.SUPPORT_CONTACT ? `Contact ${esc(env.SUPPORT_CONTACT)}.` : `Leave your email below and we'll reach out.`}</div>${env.SUPPORT_CONTACT ? "" : signupForm("bulk-" + ind.slug, "Bulk and community pricing", "We'll get in touch about pricing for your community.")}` : ""}
 </div></section>
 
-<section style="padding-top:0"><div class="w"><div class="have">
-  <div><h2>Already have a pack?</h2><p>Type the code from your pack card to see and record your stories.</p></div>
-  <form method="post" action="/pack/login"><input type="hidden" name="next" value="/pack"><input name="code" placeholder="ABCD-EFGH" maxlength="12" autocomplete="off" required><button class="btn" type="submit">Go</button></form>
-</div></div></section>
+<section><div class="w split">
+  <div><div class="eyebrow">What to record</div><h2>Not sure what to say?</h2><p class="lead">Start with one of these. Talk like you're telling someone you love, sitting right next to you.</p></div>
+  <ol class="prompts">${ind.prompts.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>
+</div></section>
 
-<footer><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Every page has a story</div>
-<div><a href="/help">Help</a><a href="/pack">My pack</a>${env.SUPPORT_CONTACT ? `<span>${esc(env.SUPPORT_CONTACT)}</span>` : ""}</div></div></footer>
-</body></html>`;
-  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+${stepsSection(app)}
+
+${shopSection(env, ind.slug)}
+
+<section><div class="w">
+  <div class="center"><div class="eyebrow">Questions</div><h2>Good to know</h2></div>
+  ${faqBlock([...ind.faqs, ["Do the people listening need an app?", "No. They tap with their phone and the story opens in the web browser."], ["How long can a story be?", "Up to 5 minutes per sticker."]])}
+</div></section>
+
+<section class="feat"><div class="w center"><div class="eyebrow">More ideas</div><h2>Other ways to use ${esc(app)}</h2>${ideasGrid(ind.slug)}</div></section>
+${havePack}`;
+  return page(env, { title: `${app} for ${ind.name}`, desc: ind.lead, body, banner: joinedBanner(url) });
 }
 
 export async function notify(req, env) {
   const f = await req.formData();
   const email = String(f.get("email") || "").trim().toLowerCase().slice(0, 200);
+  const interest = String(f.get("interest") || "general").replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "general";
   if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-    await env.DB.prepare("CREATE TABLE IF NOT EXISTS signups (email TEXT PRIMARY KEY, created_at INTEGER NOT NULL)").run();
-    await env.DB.prepare("INSERT OR IGNORE INTO signups (email, created_at) VALUES (?, ?)").bind(email, Date.now()).run();
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS waitlist (email TEXT NOT NULL, interest TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (email, interest))").run();
+    await env.DB.prepare("INSERT OR IGNORE INTO waitlist (email, interest, created_at) VALUES (?, ?, ?)").bind(email, interest, Date.now()).run();
   }
-  return new Response(null, { status: 303, headers: { Location: "/?joined=1#shop" } });
+  const back = bySlug(interest.replace(/^bulk-/, "")) ? `/for/${interest.replace(/^bulk-/, "")}` : "/";
+  return new Response(null, { status: 303, headers: { Location: `${back}?joined=1` } });
 }
 
 // Printable large-print insert: two half-letter (5.5 x 8.5 in) guides per letter sheet.

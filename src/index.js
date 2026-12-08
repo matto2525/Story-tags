@@ -1,5 +1,5 @@
 // Tapsakes: tap an NFC tag on a scrapbook page, hear the story behind it.
-import { landing, notify, insertSheet } from "./marketing.js";
+import { landing, notify, insertSheet, industryPage } from "./marketing.js";
 // Cloudflare Worker + D1 (database) + R2 (audio storage).
 
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // no 0/O, 1/I/L
@@ -22,11 +22,13 @@ async function route(req, env) {
   const url = new URL(req.url);
   const p = url.pathname.replace(/\/+$/, "") || "/";
   const m = req.method;
+  let r0;
 
   if (p === "/" && m === "GET") return landing(req, env);
   if (p === "/start" && m === "GET") return home(req, env);
   if (p === "/notify" && m === "POST") return notify(req, env);
   if (p === "/insert" && m === "GET") return insertSheet(req, env);
+  if ((r0 = p.match(/^\/for\/([a-z-]+)$/)) && m === "GET") { const res = await industryPage(req, env, r0[1]); if (res) return res; }
   if (p === "/help" && m === "GET") return helpPage(req, env);
   if (p === "/favicon.ico" || p === "/icon-180.png" || p === "/icon-512.png") return icon(p === "/icon-512.png" ? ICON_512 : ICON_180);
   if (p === "/manifest.webmanifest") return manifest(env);
@@ -49,6 +51,7 @@ async function route(req, env) {
   if (p === "/admin/cards" && m === "GET") return adminCards(req, env);
   if (p === "/admin/packs.csv" && m === "GET") return adminPacksCsv(req, env);
   if (p === "/admin/tag-urls.csv" && m === "GET") return adminTagUrlsCsv(req, env);
+  if (p === "/admin/waitlist.csv" && m === "GET") return adminWaitlistCsv(req, env);
 
   return html(env, "Not found", `<div class="card center"><h1>Page not found</h1><p><a href="/">Go home</a></p></div>`, 404);
 }
@@ -674,6 +677,8 @@ async function adminHome(req, env) {
       (SELECT COUNT(*) FROM tags WHERE audio_key IS NOT NULL) AS stories,
       (SELECT COALESCE(SUM(plays),0) FROM tags) AS plays,
       (SELECT COALESCE(SUM(bytes),0) FROM tags) AS bytes`).first();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS waitlist (email TEXT NOT NULL, interest TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (email, interest))").run();
+  const { results: wl } = await env.DB.prepare("SELECT interest, COUNT(*) AS n FROM waitlist GROUP BY interest ORDER BY n DESC").all();
   const { results: batches } = await env.DB.prepare("SELECT batch, size, COUNT(*) AS n, MIN(created_at) AS at FROM packs GROUP BY batch, size ORDER BY at DESC LIMIT 50").all();
   const origin = url.origin;
   return html(env, "Admin", `
@@ -685,6 +690,9 @@ async function adminHome(req, env) {
       <tr><td>Total plays</td><td><b>${s.plays}</b></td></tr>
       <tr><td>Audio stored</td><td><b>${(s.bytes / 1048576).toFixed(1)} MB</b></td></tr>
     </table></div>
+
+    <div class="card"><h2>Waitlist signups</h2>
+      ${wl.length ? `<table>${wl.map((w) => `<tr><td>${esc(w.interest)}</td><td><b>${w.n}</b></td></tr>`).join("")}</table><p class="small" style="margin-top:10px"><a href="/admin/waitlist.csv?token=${tok}">Download emails (CSV)</a></p>` : `<p class="muted">No signups yet.</p>`}</div>
 
     <div class="card"><h2>Make pack codes</h2>
       <p class="muted small">Each pack gets a secret code and a printable insert card with a QR code.</p>
@@ -820,3 +828,10 @@ function icon(b64) {
 }
 const ICON_180 = "iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAACfElEQVR42u3dQS4EURSF4fJiQWyAmZnEZkwswMRmJGZmbIAVaRuQSndXcs8t7/vnUid8XrRBvYvD4bBIfzV8CwSH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BoYou4wse3r4rH/d6f7Xly3+er0t/d5++gj+ai+AL44pZbCRSzKIDkTGhjDOeHpQRfPqYUMapG7IyghvGnDKOX9JBRmrJmFbGMXv6yMj8OewDm1rg6HZsrK/qdmzUr3JyCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4JDgEh+AQHIJDcAgOwSE4BIcEh+AQHIJDcGgiHBvfO168Kvve8Q6vunZyqA2ObofH+p5uh0fxnrGLGwuCS/r4qF8y9nKjRXBDBx+RDWNHN54En571kXp68jKexU1NbmqSTyuCQ3BIcAgOwaHlP91IffNxV/m4z9v3LV/+cvNeufbx826Z8/8cxSw2Eilm0YHImFDGGU8Pygg+fUwo49QNWRnBDWNOGccv6SAjtWRMK+OYPX1kRPb4KKseOLodG+uruh0b9aucHIJDcAgOwSE4BIfgEByCQ3BIcAgOwSE4BIfgEByCQ3AIDgkOwSE4BIfgEByCQ3AIDsEhwSE4BIfgEByaCMfG944Xr8q+d3xp8KprJ4fa4Oh2eKzv6XZ4FO8Zu7ixILikj4/6JWMvN1oEN3TwEdkwdnTjSfDpWR+pp+cvHXZTk5ua5NOK4BAcgkOCQ3AIDsEhOASH4BAcgkNwSHAIDsEhOASH4BAcgkNwCA4JDsEhOASH4BAcgkNwCA7Bobn7BXQoslGTDuPuAAAAAElFTkSuQmCC";
 const ICON_512 = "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";
+
+async function adminWaitlistCsv(req, env) {
+  const url = new URL(req.url);
+  if (!(await adminOk(req, env, url))) return denied(env);
+  const { results } = await env.DB.prepare("SELECT email, interest, created_at FROM waitlist ORDER BY created_at").all();
+  return csv([["email", "interest", "signed_up"]].concat(results.map((r) => [r.email, r.interest, new Date(r.created_at).toISOString()])), "waitlist.csv");
+}
