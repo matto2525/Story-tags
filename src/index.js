@@ -504,15 +504,25 @@ async function packDashboard(req, env) {
 
 /* ---------------- admin ---------------- */
 
-function adminOk(req, env, url) {
+async function sha256(s) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+// Admin password: either the ADMIN_TOKEN secret, or a SHA-256 hash stored in the settings table.
+async function adminOk(req, env, url) {
   const tok = url.searchParams.get("token") || req.headers.get("X-Admin-Token");
-  return env.ADMIN_TOKEN && tok && tok === env.ADMIN_TOKEN;
+  if (!tok) return false;
+  if (env.ADMIN_TOKEN && tok === env.ADMIN_TOKEN) return true;
+  try {
+    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'admin_token_sha256'").first();
+    return !!row && row.value === (await sha256(tok));
+  } catch { return false; }
 }
 const denied = (env) => html(env, "Admin", `<div class="card center"><h1>Admin</h1><p class="muted">Add ?token=YOUR_ADMIN_TOKEN to the address.</p></div>`, 401);
 
 async function adminHome(req, env) {
   const url = new URL(req.url);
-  if (!adminOk(req, env, url)) return denied(env);
+  if (!(await adminOk(req, env, url))) return denied(env);
   const tok = encodeURIComponent(url.searchParams.get("token"));
   const s = await env.DB.prepare(`SELECT
       (SELECT COUNT(*) FROM packs) AS packs,
@@ -560,7 +570,7 @@ async function adminHome(req, env) {
 
 async function adminCreatePacks(req, env) {
   const url = new URL(req.url);
-  if (!adminOk(req, env, url)) return denied(env);
+  if (!(await adminOk(req, env, url))) return denied(env);
   const f = await req.formData();
   const size = f.get("size") === "20" ? 20 : 10;
   const count = Math.min(500, Math.max(1, parseInt(f.get("count") || "1", 10)));
@@ -576,7 +586,7 @@ async function adminCreatePacks(req, env) {
 
 async function adminCards(req, env) {
   const url = new URL(req.url);
-  if (!adminOk(req, env, url)) return denied(env);
+  if (!(await adminOk(req, env, url))) return denied(env);
   const batch = url.searchParams.get("batch") || "";
   const { results: packs } = await env.DB.prepare("SELECT * FROM packs WHERE COALESCE(batch,'') = ? ORDER BY created_at, code").bind(batch).all();
   const app = esc(env.APP_NAME || "Story Tags");
@@ -625,7 +635,7 @@ async function adminCards(req, env) {
 
 async function adminPacksCsv(req, env) {
   const url = new URL(req.url);
-  if (!adminOk(req, env, url)) return denied(env);
+  if (!(await adminOk(req, env, url))) return denied(env);
   const { results } = await env.DB.prepare("SELECT p.code, p.size, p.batch, p.created_at, (SELECT COUNT(*) FROM tags t WHERE t.pack_code=p.code) AS used FROM packs p ORDER BY created_at, code").all();
   const rows = [["pack_code", "size", "batch", "used", "qr_url", "created"]].concat(
     results.map((r) => [fmtPack(r.code), r.size, r.batch || "", r.used, `${url.origin}/p/${r.code}`, new Date(r.created_at).toISOString()]));
@@ -634,7 +644,7 @@ async function adminPacksCsv(req, env) {
 
 async function adminTagUrlsCsv(req, env) {
   const url = new URL(req.url);
-  if (!adminOk(req, env, url)) return denied(env);
+  if (!(await adminOk(req, env, url))) return denied(env);
   const n = Math.min(10000, Math.max(1, parseInt(url.searchParams.get("count") || "100", 10)));
   const set = new Set();
   while (set.size < n) set.add(randCode(7));

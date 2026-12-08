@@ -24,3 +24,8 @@ CREATE TABLE IF NOT EXISTS tags (
 
 CREATE INDEX IF NOT EXISTS tags_pack ON tags(pack_code);
 CREATE INDEX IF NOT EXISTS packs_batch ON packs(batch);
+
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
