@@ -787,7 +787,7 @@ async function adminCards(req, env) {
     : await env.DB.prepare("SELECT * FROM packs WHERE COALESCE(batch,'') = ? ORDER BY created_at, code").bind(batch).all();
   const app = esc(env.APP_NAME || "Tapsakes");
   const origin = url.origin;
-  if (url.searchParams.get("style") === "labels") return codeLabels(packs, batch, origin, app);
+  if (url.searchParams.get("style") === "labels") return codeLabels(packs, batch, origin.replace(/^http:\/\/(?!localhost)/, "https://"), app);
   const cards = packs.map((p) => `
     <div class="pc">
       <div class="pc-l">
