@@ -3,9 +3,17 @@ main = "src/index.js"
 compatibility_date = "2024-11-01"
 
 [vars]
-APP_NAME = "Story Tags"
+APP_NAME = "Tapsakes"
 # Max recording length in seconds
 MAX_SECONDS = "300"
+# Shown on the help page, e.g. "help@tapsakes.com or (555) 555-5555"
+SUPPORT_CONTACT = ""
+# Store: prices shown on the website, and Stripe Payment Link URLs for the Buy buttons.
+# Leave BUY_URL_* empty to show a "notify me" email signup instead.
+PRICE_10 = "24.99"
+PRICE_20 = "44.99"
+BUY_URL_10 = ""
+BUY_URL_20 = ""
 
 [[d1_databases]]
 binding = "DB"

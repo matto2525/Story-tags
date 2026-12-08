@@ -1,4 +1,5 @@
-// Story Tags: tap an NFC tag on a scrapbook page, hear the story behind it.
+// Tapsakes: tap an NFC tag on a scrapbook page, hear the story behind it.
+import { landing, notify, insertSheet } from "./marketing.js";
 // Cloudflare Worker + D1 (database) + R2 (audio storage).
 
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // no 0/O, 1/I/L
@@ -22,8 +23,13 @@ async function route(req, env) {
   const p = url.pathname.replace(/\/+$/, "") || "/";
   const m = req.method;
 
-  if (p === "/" && m === "GET") return home(req, env);
-  if (p === "/favicon.ico") return new Response(null, { status: 204 });
+  if (p === "/" && m === "GET") return landing(req, env);
+  if (p === "/start" && m === "GET") return home(req, env);
+  if (p === "/notify" && m === "POST") return notify(req, env);
+  if (p === "/insert" && m === "GET") return insertSheet(req, env);
+  if (p === "/help" && m === "GET") return helpPage(req, env);
+  if (p === "/favicon.ico" || p === "/icon-180.png" || p === "/icon-512.png") return icon(p === "/icon-512.png" ? ICON_512 : ICON_180);
+  if (p === "/manifest.webmanifest") return manifest(env);
 
   let r;
   if ((r = p.match(/^\/t\/([^/]+)$/)) && m === "GET") return tagPage(req, env, normTag(r[1]));
@@ -107,10 +113,10 @@ function fmtDate(ms) {
 /* ---------------- layout ---------------- */
 
 const CSS = `
-:root{--teal:#4FB2CF;--teal-d:#2E8FAD;--orange:#FD8530;--green:#3DC045;--purple:#8A3DB9;--ink:#3b3f45;--muted:#7a7f87;--line:#e7e9ec;--bg:#fafbfb}
+:root{--teal:#4FB2CF;--teal-d:#2E8FAD;--orange:#FD8530;--green:#3DC045;--purple:#8A3DB9;--ink:#3b3f45;--muted:#5b6068;--line:#e7e9ec;--bg:#fafbfb}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{font-family:Mulish,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;line-height:1.5}
+body{font-family:Mulish,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;line-height:1.55;font-size:18px}
 a{color:var(--teal-d)}
 .wrap{max-width:560px;margin:0 auto;padding:20px 18px 48px}
 header.top{display:flex;align-items:center;gap:10px;padding:14px 18px;background:#fff;border-bottom:1px solid var(--line)}
@@ -119,14 +125,14 @@ header.top a{display:flex;align-items:center;gap:10px;text-decoration:none;color
 .logo{display:grid;grid-template-columns:repeat(2,9px);gap:2px}
 .logo i{width:9px;height:9px;border-radius:2px;display:block}
 .logo i:nth-child(1){background:var(--teal)}.logo i:nth-child(2){background:var(--orange)}.logo i:nth-child(3){background:var(--green)}.logo i:nth-child(4){background:var(--purple)}
-h1{font-weight:300;font-size:30px;line-height:1.2;margin:6px 0 10px;letter-spacing:-.3px}
-h2{font-weight:700;font-size:17px;margin:0 0 8px}
+h1{font-weight:400;font-size:31px;line-height:1.2;margin:6px 0 10px;letter-spacing:-.3px}
+h2{font-weight:700;font-size:20px;margin:0 0 8px}
 p{margin:0 0 12px}
 .muted{color:var(--muted)}
-.small{font-size:13px}
+.small{font-size:15.5px}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;margin:16px 0;box-shadow:0 1px 2px rgba(0,0,0,.03)}
 .center{text-align:center}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;padding:14px 22px;font:700 16px Mulish,system-ui,sans-serif;cursor:pointer;text-decoration:none;background:var(--teal);color:#fff;min-height:50px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;padding:16px 24px;font:700 19px Mulish,system-ui,sans-serif;cursor:pointer;text-decoration:none;background:var(--teal);color:#fff;min-height:60px}
 .btn:active{transform:translateY(1px)}
 .btn.block{display:flex;width:100%}
 .btn.ghost{background:#fff;color:var(--teal-d);border:2px solid var(--teal)}
@@ -134,52 +140,62 @@ p{margin:0 0 12px}
 .btn.purple{background:var(--purple)}
 .btn.danger{background:#fff;color:#b3261e;border:2px solid #f0c8c5}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
-input[type=text],input[type=number],select{width:100%;font:16px Mulish,system-ui,sans-serif;padding:13px 14px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+label{display:block;font-weight:700;font-size:17px;margin:16px 0 8px}
+input[type=text],input[type=number],select{width:100%;font:19px Mulish,system-ui,sans-serif;padding:15px 16px;border:2px solid #cfd4d8;border-radius:10px;background:#fff;color:var(--ink)}
 input:focus,select:focus{outline:none;border-color:var(--teal)}
 .code-input{text-transform:uppercase;letter-spacing:3px;text-align:center;font-weight:700!important;font-size:22px!important}
-.err{background:#fdecea;color:#8a1c14;border-radius:10px;padding:10px 14px;margin:12px 0;font-size:14px}
-.ok{background:#e8f7ec;color:#1f6b2d;border-radius:10px;padding:10px 14px;margin:12px 0;font-size:14px}
+.err{background:#fdecea;color:#8a1c14;border-radius:10px;padding:12px 16px;margin:12px 0;font-size:17px}
+.ok{background:#e8f7ec;color:#1f6b2d;border-radius:12px;padding:14px 18px;margin:12px 0 4px;font-size:18px;font-weight:700}
 .mosaic{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:0 auto 18px;max-width:260px}
 .mosaic i{aspect-ratio:1;border-radius:4px;display:block;background:#eef1f3;transition:background .12s,transform .12s}
 .mosaic i.t{background:var(--teal)}.mosaic i.o{background:var(--orange)}.mosaic i.g{background:var(--green)}.mosaic i.p{background:var(--purple)}
-.play{width:112px;height:112px;border-radius:50%;border:0;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;margin:8px auto 14px;cursor:pointer;box-shadow:0 8px 22px rgba(79,178,207,.35)}
+.play{width:132px;height:132px;border-radius:50%;border:0;background:var(--teal);color:#fff;display:flex;align-items:center;justify-content:center;margin:8px auto 14px;cursor:pointer;box-shadow:0 8px 22px rgba(79,178,207,.35)}
 .play svg{width:44px;height:44px}
-.bar{height:8px;background:#eef1f3;border-radius:99px;overflow:hidden;cursor:pointer}
+.bar{height:12px;background:#eef1f3;border-radius:99px;overflow:hidden;cursor:pointer}
 .bar>div{height:100%;width:0;background:var(--teal);border-radius:99px}
-.times{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:6px}
-.rec{width:96px;height:96px;border-radius:50%;border:0;background:var(--orange);margin:8px auto 10px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 22px rgba(253,133,48,.35)}
+.times{display:flex;justify-content:space-between;font-size:16px;color:var(--muted);margin-top:6px}
+.rec{width:120px;height:120px;border-radius:50%;border:0;background:var(--orange);margin:8px auto 10px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 22px rgba(253,133,48,.35)}
 .rec span{width:34px;height:34px;border-radius:50%;background:#fff;transition:all .15s}
 .rec.on span{border-radius:6px;width:30px;height:30px}
-.timer{font-size:28px;font-weight:300;letter-spacing:1px}
+.timer{font-size:34px;font-weight:400;letter-spacing:1px}
 .row{display:flex;gap:10px}.row>*{flex:1}
 .list{list-style:none;padding:0;margin:0}
-.list li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.list li{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid var(--line)}
 .list li:last-child{border:0}
 .dot{width:14px;height:14px;border-radius:4px;flex:none}
 .meter{height:10px;background:#eef1f3;border-radius:99px;overflow:hidden;margin:8px 0 4px}
 .meter>div{height:100%;background:var(--green)}
 .steps{counter-reset:s;list-style:none;padding:0;margin:0}
 .steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;margin:10px 0}
-.steps li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:7px;color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;background:var(--teal)}
+.steps li::before{content:counter(s);flex:none;width:32px;height:32px;border-radius:8px;color:#fff;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;background:var(--teal)}
 .steps li:nth-child(2)::before{background:var(--orange)}.steps li:nth-child(3)::before{background:var(--green)}.steps li:nth-child(4)::before{background:var(--purple)}
 .hidden{display:none!important}
-footer{text-align:center;font-size:12px;color:var(--muted);padding:24px}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+footer{text-align:center;font-size:15px;color:var(--muted);padding:24px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+.help h2{margin-top:6px}.help p,.help li{font-size:18px}.help ul{padding-left:22px;margin:6px 0 12px}.help li{margin:6px 0}
+.rng{width:100%;height:44px;accent-color:var(--teal);margin:0}
+.num{flex:none;width:30px;height:30px;border-radius:8px;color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center}
+.mini{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--teal);color:#fff;font-size:18px;cursor:pointer}
+.helpbtn{display:block;text-align:center;margin:18px 0 0;font-size:18px;font-weight:700}
+@media print{header.top,footer,.noprint{display:none!important}body{background:#fff;font-size:14pt}.card{box-shadow:none;border:1px solid #ccc;page-break-inside:avoid}.wrap{max-width:none;padding:0}}td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
 `;
 
 function html(env, title, body, status = 200, extraHead = "") {
-  const app = env.APP_NAME || "Story Tags";
+  const app = env.APP_NAME || "Tapsakes";
   const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#4FB2CF">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" type="image/png" href="/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="${esc(app)}">
 <title>${esc(title)} · ${esc(app)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@300;400;700&display=swap" rel="stylesheet">
 <style>${CSS}</style>${extraHead}</head><body>
-<header class="top"><a href="/"><span class="logo"><i></i><i></i><i></i><i></i></span><span class="brand">${esc(app)}</span></a></header>
+<header class="top"><a href="${"/"}"><span class="logo"><i></i><i></i><i></i><i></i></span><span class="brand">${esc(app)}</span></a></header>
 <main class="wrap">${body}</main>
-<footer>${esc(app)} · Every page has a story</footer>
+<footer><a href="/help" style="font-weight:700">Need help? Tap here</a><br>${esc(app)} · Every page has a story</footer>
 </body></html>`;
   return new Response(doc, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
@@ -212,6 +228,8 @@ async function home(req, env) {
       <li><div>Record the story. Anyone who taps it later hears your voice.</div></li>
     </ol>
   </div>
+  <a class="btn ghost block" href="/help">Read the simple guide</a>
+  <div style="height:12px"></div>
   ${pack ? `<a class="btn block" href="/pack">Go to my pack</a>` : `
   <div class="card">
     <h2>Have a pack?</h2>
@@ -237,7 +255,7 @@ async function tagPage(req, env, id) {
   const pack = await sessionPack(req, env);
   const isOwner = tag && pack && tag.pack_code === pack.code;
 
-  if (tag && tag.audio_key) return playerPage(env, tag, isOwner);
+  if (tag && tag.audio_key) return playerPage(env, tag, isOwner, new URL(req.url).searchParams.has("saved") && isOwner);
 
   // Tag has no story yet.
   if (tag && !isOwner) {
@@ -255,14 +273,16 @@ async function tagPage(req, env, id) {
   return html(env, "New tag", `
     ${mosaicTiles(24, seedFrom(id))}
     <div class="center"><h1>This tag is ready for a story</h1>
-    <p class="muted">Enter the code from the card in your Story Tags pack. You only need to do this once on this phone.</p></div>
+    <p class="muted">Type the code from the card in your pack. You only do this once on this phone.</p></div>
     <div class="card">${packForm(`/t/${id}/record`)}</div>
+    <p class="center small muted">Tip: you can also point your phone's camera at the square code on the card instead of typing.</p>
     <p class="center small muted">Just tapped someone's page and expected a story? It hasn't been recorded yet.</p>`);
 }
 
-function playerPage(env, tag, isOwner) {
+function playerPage(env, tag, isOwner, saved) {
   const title = tag.title || "A scrapbook story";
   const body = `
+  ${saved ? `<div class="ok center">Your story is saved! Anyone who taps this tag will hear it.</div>` : ""}
   ${mosaicTiles(24, seedFrom(tag.id))}
   <div class="center">
     <h1>${esc(title)}</h1>
@@ -272,6 +292,7 @@ function playerPage(env, tag, isOwner) {
       <svg id="icoPause" class="hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.5" height="14" rx="1.2"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.2"/></svg>
     </button>
   </div>
+  <p class="center muted" id="hint">Tap the big button to listen</p>
   <div class="bar" id="bar"><div id="fill"></div></div>
   <div class="times"><span id="cur">0:00</span><span id="dur">${fmtTime(tag.duration)}</span></div>
   <p class="center small muted" style="margin-top:18px">Recorded ${fmtDate(tag.updated_at)}</p>
@@ -284,7 +305,7 @@ function playerPage(env, tag, isOwner) {
   const tiles=[...document.querySelectorAll('.mosaic i')];let counted=false,raf;
   const fmt=s=>!isFinite(s)?'0:00':Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
   function ico(p){document.getElementById('icoPlay').classList.toggle('hidden',p);document.getElementById('icoPause').classList.toggle('hidden',!p)}
-  b.onclick=()=>{if(a.paused){a.play();if(!counted){counted=true;fetch('/api/t/${tag.id}/play',{method:'POST'})}}else a.pause()};
+  b.onclick=()=>{if(a.paused){document.getElementById('hint').style.visibility='hidden';a.play();if(!counted){counted=true;fetch('/api/t/${tag.id}/play',{method:'POST'})}}else a.pause()};
   a.onplay=()=>{ico(true);pulse()};a.onpause=()=>{ico(false);cancelAnimationFrame(raf)};a.onended=()=>{ico(false);cancelAnimationFrame(raf)};
   a.onloadedmetadata=()=>{if(isFinite(a.duration))d.textContent=fmt(a.duration)};
   a.ontimeupdate=()=>{c.textContent=fmt(a.currentTime);if(a.duration&&isFinite(a.duration))f.style.width=(a.currentTime/a.duration*100)+'%'};
@@ -292,6 +313,60 @@ function playerPage(env, tag, isOwner) {
   let last=0;function pulse(t){raf=requestAnimationFrame(pulse);if(t-last<180)return;last=t;const i=Math.floor(Math.random()*tiles.length);tiles[i].style.transform='scale(.8)';setTimeout(()=>tiles[i].style.transform='',160)}
   </script>`;
   return html(env, title, body, 200, `<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="Tap play to hear the story behind this scrapbook page.">`);
+}
+
+/* ---------------- help ---------------- */
+
+function helpPage(req, env) {
+  const support = env.SUPPORT_CONTACT || "";
+  return html(env, "Help", `<div class="help">
+  <div class="center"><h1>Simple guide</h1><p class="muted">Everything you need to listen to and record stories.</p></div>
+
+  <div class="card"><h2>To listen to a story</h2>
+    <ol class="steps">
+      <li><div>Unlock your phone.</div></li>
+      <li><div>Hold your phone flat on the tag for 2 seconds. On an <b>iPhone</b>, use the <b>top edge</b> of the phone. On most <b>Android</b> phones, use the <b>middle of the back</b>.</div></li>
+      <li><div>A message pops up at the top of the screen. Tap it.</div></li>
+      <li><div>Tap the big round play button.</div></li>
+    </ol></div>
+
+  <div class="card"><h2>To record a story</h2>
+    <ol class="steps">
+      <li><div>Stick a tag on your finished page.</div></li>
+      <li><div>Tap the tag with your phone, the same way as listening.</div></li>
+      <li><div>The first time only, type the code from the card in your pack. Or point your camera at the square code on the card.</div></li>
+      <li><div>Give the page a name, tap the orange button, and tell the story. Tap again to stop, then tap <b>Save story</b>.</div></li>
+    </ol>
+    <p class="small muted">Tip: talk like you're showing the page to a grandchild. Who is in it, where you were, and why it matters. One to three minutes is perfect.</p></div>
+
+  <div class="card"><h2>Nothing happens when I tap</h2>
+    <ul>
+      <li>Make sure your phone is <b>unlocked</b> and the screen is on.</li>
+      <li>Hold it <b>still</b> for 2 seconds, and slowly slide it around a little.</li>
+      <li>Thick or metal phone cases can block the tag. Try without the case.</li>
+      <li><b>Android:</b> NFC may be turned off. Open <b>Settings</b>, search for <b>NFC</b>, and turn it on.</li>
+      <li><b>iPhone 7, 8 or X:</b> swipe to open Control Center and tap the <b>NFC Tag Reader</b> button first. (iPhone XS and newer work automatically.)</li>
+      <li>Still stuck? Have someone with a newer phone try, or ask the person who made the page to share the link.</li>
+    </ul></div>
+
+  <div class="card" id="mic"><h2>The microphone isn't working</h2>
+    <ul>
+      <li>When your phone asks to use the microphone, tap <b>Allow</b>.</li>
+      <li><b>iPhone:</b> open <b>Settings</b>, then <b>Apps</b>, then <b>Safari</b>, then <b>Microphone</b>, and choose <b>Allow</b>. Then tap the tag again.</li>
+      <li><b>Android:</b> in Chrome, tap the small icon left of the web address, tap <b>Permissions</b>, and turn on <b>Microphone</b>.</li>
+      <li>You can also record on another device and use <b>Upload an audio file</b> on the recording screen.</li>
+    </ul></div>
+
+  <div class="card"><h2>Other questions</h2>
+    <ul>
+      <li><b>Can I change a story?</b> Yes. Tap your tag and choose <b>Record a new version</b>.</li>
+      <li><b>Do listeners need an app or the code?</b> No. Anyone can tap and listen. Only you can change your stories.</li>
+      <li><b>New phone?</b> Just type your pack code again.</li>
+      <li><b>Lost your card?</b> Keep a photo of it on your phone. ${support ? `For help, contact ${esc(support)}.` : ""}</li>
+    </ul></div>
+
+  <button class="btn ghost block noprint" onclick="print()">Print this guide</button>
+  </div>`);
 }
 
 /* ---------------- record ---------------- */
@@ -310,6 +385,7 @@ async function recordPage(req, env, id) {
   <p class="muted">What's happening on this page? Who's in it, and why does it matter? Talk like you're showing it to a grandchild.</p></div>
 
   <div class="card">
+    <h2>Step 1: Name this page</h2>
     <label for="title">Page title</label>
     <input type="text" id="title" maxlength="80" placeholder="e.g. Grandpa's first fishing trip" value="${esc(tag?.title || "")}">
     <label for="author">Told by</label>
@@ -317,17 +393,31 @@ async function recordPage(req, env, id) {
   </div>
 
   <div class="card center" id="recCard">
+    <h2>Step 2: Record your story</h2>
+    ${tag?.audio_key ? `<button class="btn ghost block" id="trimOld" type="button" style="margin-bottom:14px">Just trim the current recording</button>` : ""}
+    <p class="small muted" id="micNote">When you tap the orange button, your phone may ask to use the microphone. Tap <b>Allow</b>.</p>
     ${mosaicTiles(32, 11, "live")}
     <div class="timer" id="timer">0:00</div>
     <p class="small muted">Up to ${Math.round(max / 60)} minutes</p>
     <button class="rec" id="rec" aria-label="Start recording"><span></span></button>
-    <p class="small muted" id="recHint">Tap to start recording</p>
+    <p id="recHint" style="font-weight:700">Tap the orange button to start</p>
     <div id="err" class="err hidden"></div>
   </div>
 
   <div class="card hidden" id="reviewCard">
-    <h2>Listen back</h2>
+    <h2>Step 3: Listen, then save</h2>
+    <p class="small muted">Happy with it? Tap <b>Save story</b>. Want to try again? Tap <b>Re-record</b>.</p>
     <audio id="preview" controls style="width:100%"></audio>
+    <div id="trimBox" class="hidden">
+      <h2 style="margin-top:20px">Trim the start or end <span class="muted small" style="font-weight:400">(optional)</span></h2>
+      <p class="small muted">Slide to cut off quiet parts at the beginning or end.</p>
+      <canvas id="wave" style="width:100%;height:90px;display:block;border-radius:10px;background:#f2f5f6"></canvas>
+      <label for="tStart">Start at <span id="tStartLbl">0:00</span></label>
+      <input type="range" class="rng" id="tStart" min="0" max="10" step="1" value="0">
+      <label for="tEnd">End at <span id="tEndLbl">0:00</span></label>
+      <input type="range" class="rng" id="tEnd" min="0" max="10" step="1" value="10">
+      <button class="btn ghost block" id="playSel" type="button" style="margin-top:10px">▶ Play trimmed version</button>
+    </div>
     <div style="height:14px"></div>
     <div class="row"><button class="btn ghost" id="redo">Re-record</button><button class="btn" id="save">Save story</button></div>
     <div class="meter hidden" id="meter"><div id="meterFill" style="width:0"></div></div>
@@ -353,25 +443,65 @@ async function recordPage(req, env, id) {
   async function start(){
     $('err').classList.add('hidden');
     const type=pickType();if(type===null){showErr("This browser can't record audio. Try Safari on iPhone or Chrome on Android, or upload a file below.");return}
-    try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){showErr('Microphone access was blocked. Allow the microphone for this site in your browser settings, then try again.');return}
+    try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){showErr('Your phone did not allow the microphone. See the help page, under "The microphone isn’t working", for how to turn it on.');return}
     chunks=[];rec=new MediaRecorder(stream,type?{mimeType:type,audioBitsPerSecond:64000}:undefined);
     rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
     rec.onstop=()=>{blob=new Blob(chunks,{type:rec.mimeType||type||'audio/mp4'});stream.getTracks().forEach(t=>t.stop());cancelAnimationFrame(raf);tiles.forEach(t=>t.className='');review()};
-    rec.start(1000);startT=Date.now();$('rec').classList.add('on');$('recHint').textContent='Recording. Tap to stop.';
+    rec.start(1000);startT=Date.now();$('rec').classList.add('on');$('recHint').textContent='Recording… tap the button again when you are done';$('micNote').classList.add('hidden');
     try{ctx=new (window.AudioContext||window.webkitAudioContext)();an=ctx.createAnalyser();an.fftSize=512;ctx.createMediaStreamSource(stream).connect(an);viz()}catch(e){}
     tick=setInterval(()=>{dur=(Date.now()-startT)/1000;$('timer').textContent=fmt(dur);if(dur>=MAX)stop()},250);
   }
-  function stop(){clearInterval(tick);$('rec').classList.remove('on');$('recHint').textContent='Tap to start recording';if(rec&&rec.state!=='inactive')rec.stop();if(ctx)ctx.close()}
-  function review(){$('preview').src=URL.createObjectURL(blob);$('recCard').classList.add('hidden');$('reviewCard').classList.remove('hidden')}
+  function stop(){clearInterval(tick);$('rec').classList.remove('on');$('recHint').textContent='Tap the orange button to start';if(rec&&rec.state!=='inactive')rec.stop();if(ctx)ctx.close()}
+  let buf=null,stopAt=null;
+  function review(){$('preview').src=URL.createObjectURL(blob);$('recCard').classList.add('hidden');$('reviewCard').classList.remove('hidden');$('trimBox').classList.add('hidden');buf=null;setupTrim(blob)}
+  const sS=()=>+$('tStart').value/10, sE=()=>+$('tEnd').value/10;
+  async function setupTrim(b){
+    try{const ab=await b.arrayBuffer();const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();
+      buf=await new Promise((res,rej)=>{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)});try{ac.close()}catch(e){}
+      if(!buf||buf.duration<2){buf=null;return}
+      const mx=Math.floor(buf.duration*10);['tStart','tEnd'].forEach(i=>$(i).max=mx);$('tStart').value=0;$('tEnd').value=mx;dur=buf.duration;
+      $('trimBox').classList.remove('hidden');upd();
+    }catch(e){buf=null}
+  }
+  function upd(src){
+    let a=+$('tStart').value,b=+$('tEnd').value;
+    if(b-a<10){if(src==='tStart'){a=Math.max(0,b-10);$('tStart').value=a}else{b=Math.min(+$('tEnd').max,a+10);$('tEnd').value=b}}
+    $('tStartLbl').textContent=fmt(sS());$('tEndLbl').textContent=fmt(sE());draw();
+  }
+  function draw(){
+    if(!buf)return;const c=$('wave'),dpr=window.devicePixelRatio||1,w=c.clientWidth*dpr,h=90*dpr;c.width=w;c.height=h;
+    const g=c.getContext('2d'),d=buf.getChannelData(0),step=Math.max(1,Math.floor(d.length/(w/3))),a=sS()/buf.duration*w,b=sE()/buf.duration*w;
+    let peak=0.01;for(let i=0;i<d.length;i+=Math.max(1,Math.floor(d.length/5000)))peak=Math.max(peak,Math.abs(d[i]));
+    for(let x=0;x<w;x+=3){const st=Math.floor(x/w*d.length);let m=0;for(let j=0;j<step&&st+j<d.length;j++)m=Math.max(m,Math.abs(d[st+j]));
+      const bh=Math.max(2*dpr,m/peak*(h-8*dpr));g.fillStyle=(x>=a&&x<=b)?'#4FB2CF':'#cfd6da';g.fillRect(x,(h-bh)/2,2*dpr,bh)}
+    g.fillStyle='#FD8530';g.fillRect(a-1*dpr,0,3*dpr,h);g.fillRect(b-2*dpr,0,3*dpr,h);
+  }
+  $('tStart').oninput=()=>upd('tStart');$('tEnd').oninput=()=>upd('tEnd');window.addEventListener('resize',draw);
+  $('playSel').onclick=()=>{const p=$('preview');p.currentTime=sS();stopAt=sE();p.play()};
+  $('preview').ontimeupdate=()=>{const p=$('preview');if(stopAt!==null&&p.currentTime>=stopAt){p.pause();stopAt=null}};
+  const trimmed=()=>buf&&(sS()>0.05||sE()<buf.duration-0.15);
+  async function encodeWav(s,e){
+    const sr=22050,len=Math.ceil((e-s)*sr),OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext,off=new OAC(1,len,sr);
+    const src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start(0,s,e-s);
+    const out=await new Promise(r=>{off.oncomplete=ev=>r(ev.renderedBuffer);const p=off.startRendering();if(p&&p.then)p.then(r)});
+    const x=out.getChannelData(0),n=x.length,fade=Math.min(n/4,sr*0.03);
+    const v=new DataView(new ArrayBuffer(44+n*2)),ws=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+    ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+    v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*2,true);
+    for(let i=0;i<n;i++){let y=x[i];if(i<fade)y*=i/fade;if(i>n-fade)y*=(n-i)/fade;y=Math.max(-1,Math.min(1,y));v.setInt16(44+i*2,y<0?y*0x8000:y*0x7FFF,true)}
+    return new Blob([v],{type:'audio/wav'});
+  }
+  if($('trimOld'))$('trimOld').onclick=async()=>{$('trimOld').disabled=true;$('trimOld').textContent='Loading…';try{const r=await fetch('/a/'+ID);blob=await r.blob();dur=0;review()}catch(e){alert('Could not load the recording.')}$('trimOld').disabled=false;$('trimOld').textContent='Just trim the current recording'};
   $('rec').onclick=()=>{rec&&rec.state==='recording'?stop():start()};
   $('redo').onclick=()=>{blob=null;dur=0;$('timer').textContent='0:00';$('reviewCard').classList.add('hidden');$('recCard').classList.remove('hidden')};
   $('pick').onclick=e=>{e.preventDefault();$('file').click()};
   $('file').onchange=()=>{const f=$('file').files[0];if(!f)return;if(f.size>${MAX_BYTES}){alert('That file is too large (25 MB max).');return}
     blob=f;dur=0;const t=new Audio();t.preload='metadata';t.onloadedmetadata=()=>{if(isFinite(t.duration))dur=t.duration};t.src=URL.createObjectURL(f);review()};
   $('preview').onloadedmetadata=()=>{const d=$('preview').duration;if(isFinite(d)&&d>0)dur=d};
-  $('save').onclick=()=>{
+  $('save').onclick=async()=>{
     if(!blob)return;$('save').disabled=true;$('redo').disabled=true;$('meter').classList.remove('hidden');$('saving').classList.remove('hidden');
-    const fd=new FormData();fd.append('audio',blob,'story');fd.append('title',$('title').value);fd.append('author',$('author').value);fd.append('duration',String(dur||0));
+    let up=blob;if(trimmed()){$('saving').textContent='Trimming…';try{up=await encodeWav(sS(),sE());dur=sE()-sS()}catch(e){up=blob}$('saving').textContent='Saving…'}
+    const fd=new FormData();fd.append('audio',up,'story');fd.append('title',$('title').value);fd.append('author',$('author').value);fd.append('duration',String(dur||0));
     const x=new XMLHttpRequest();x.open('POST','/api/t/'+ID);
     x.upload.onprogress=e=>{if(e.lengthComputable)$('meterFill').style.width=(e.loaded/e.total*100)+'%'};
     x.onload=()=>{if(x.status===200){location.href='/t/'+ID+'?saved=1'}else{let m='Saving failed. Please try again.';try{m=JSON.parse(x.responseText).error||m}catch(e){}alert(m);$('save').disabled=false;$('redo').disabled=false;$('saving').classList.add('hidden')}};
@@ -482,24 +612,38 @@ async function packLogin(req, env) {
 
 async function packDashboard(req, env) {
   const pack = await sessionPack(req, env);
-  if (!pack) return html(env, "My pack", `<div class="card"><h1>Enter your pack code</h1><p class="muted">It's printed on the card inside your Story Tags pack.</p>${packForm("/pack")}</div>`);
-  const { results: tags } = await env.DB.prepare("SELECT * FROM tags WHERE pack_code = ? ORDER BY created_at DESC").bind(pack.code).all();
+  if (!pack) return html(env, "My pack", `<div class="card"><h1>Enter your pack code</h1><p class="muted">It's printed on the card inside your pack.</p>${packForm("/pack")}</div>`);
+  const { results: tags } = await env.DB.prepare("SELECT * FROM tags WHERE pack_code = ? ORDER BY created_at ASC").bind(pack.code).all();
   const used = tags.length, left = pack.size - used;
   const colors = ["var(--teal)", "var(--orange)", "var(--green)", "var(--purple)"];
-  const items = tags.map((t, i) => `<li><span class="dot" style="background:${t.audio_key ? colors[i % 4] : "#dfe3e6"}"></span>
+  const items = tags.map((t, i) => `<li><span class="num" style="background:${t.audio_key ? colors[i % 4] : "#c3c9cd"}">${i + 1}</span>
       <div style="flex:1;min-width:0"><a href="/t/${t.id}" style="font-weight:700;text-decoration:none;color:var(--ink)">${esc(t.title || (t.audio_key ? "Untitled story" : "Blank tag"))}</a>
-      <div class="small muted">${t.audio_key ? `${fmtTime(t.duration) ? fmtTime(t.duration) + " · " : ""}${t.plays} play${t.plays === 1 ? "" : "s"}` : "No story yet"}</div></div>
-      <a class="small" href="/t/${t.id}/record">${t.audio_key ? "Re-record" : "Record"}</a></li>`).join("");
+      <div class="small muted">${t.audio_key ? `${fmtTime(t.duration) ? fmtTime(t.duration) + " · " : ""}${t.plays} play${t.plays === 1 ? "" : "s"}` : "No story yet"} · <a href="/t/${t.id}/record">${t.audio_key ? "Change" : "Record"}</a></div></div>
+      ${t.audio_key ? `<button class="mini" data-src="/a/${t.id}?v=${t.updated_at}" aria-label="Play">▶</button>` : ""}</li>`).join("");
   const grid = Array.from({ length: pack.size }, (_, i) => `<i class="${i < used ? ["t", "o", "g", "p"][i % 4] : ""}"></i>`).join("");
   return html(env, "My pack", `
-    <div class="center"><h1>My Story Tags</h1><p class="muted">Pack ${esc(fmtPack(pack.code))}</p></div>
+    <div class="center"><h1>My ${esc(env.APP_NAME || "Tapsakes")}</h1><p class="muted">Pack ${esc(fmtPack(pack.code))}</p></div>
     <div class="mosaic" style="grid-template-columns:repeat(10,1fr);max-width:300px">${grid}</div>
     <p class="center"><b>${used}</b> of ${pack.size} tags used · <b>${left}</b> left</p>
     <div class="card">
       ${used ? `<ul class="list">${items}</ul>` : `<p class="muted center">No stories yet. Stick a tag on a page and tap it with your phone to record its story.</p>`}
     </div>
     ${left > 0 ? `<div class="card"><h2>Add a story</h2><p class="muted small">Tap a new tag with your phone. It will open the recorder automatically.</p></div>` : ""}
-    <p class="center small"><a href="/pack/logout">Sign out of this pack</a></p>`);
+    <div class="card" id="install"><h2>Put this on your home screen</h2>
+      <p class="small muted">Get back to your stories with one tap, like an app. Nothing to download.</p>
+      <div id="howIos"><ol class="steps"><li><div>Tap the <b>Share</b> button (a square with an arrow pointing up) at the bottom of Safari.</div></li><li><div>Scroll down and tap <b>Add to Home Screen</b>.</div></li><li><div>Tap <b>Add</b>.</div></li></ol></div>
+      <div id="howAnd" class="hidden"><ol class="steps"><li><div>Tap the <b>three dots</b> at the top right of Chrome.</div></li><li><div>Tap <b>Add to Home screen</b>.</div></li><li><div>Tap <b>Add</b>.</div></li></ol></div>
+    </div>
+    <p class="center small"><a href="/pack/logout">Sign out of this pack</a></p>
+    <script>
+    if(/android/i.test(navigator.userAgent)){document.getElementById('howIos').classList.add('hidden');document.getElementById('howAnd').classList.remove('hidden')}
+    if(matchMedia('(display-mode: standalone)').matches)document.getElementById('install').classList.add('hidden');
+    let cur=null,btn=null;const au=new Audio();
+    au.onended=()=>{if(btn)btn.textContent='▶'};
+    document.querySelectorAll('.mini').forEach(b=>b.onclick=()=>{
+      if(btn===b&&!au.paused){au.pause();b.textContent='▶';return}
+      if(btn)btn.textContent='▶';btn=b;if(cur!==b.dataset.src){cur=b.dataset.src;au.src=cur}au.play();b.textContent='❚❚'});
+    </script>`);
 }
 
 /* ---------------- admin ---------------- */
@@ -589,7 +733,7 @@ async function adminCards(req, env) {
   if (!(await adminOk(req, env, url))) return denied(env);
   const batch = url.searchParams.get("batch") || "";
   const { results: packs } = await env.DB.prepare("SELECT * FROM packs WHERE COALESCE(batch,'') = ? ORDER BY created_at, code").bind(batch).all();
-  const app = esc(env.APP_NAME || "Story Tags");
+  const app = esc(env.APP_NAME || "Tapsakes");
   const origin = url.origin;
   const cards = packs.map((p) => `
     <div class="pc">
@@ -656,3 +800,23 @@ function csv(rows, name) {
   const body = rows.map((r) => r.map((v) => { const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(",")).join("\n");
   return new Response(body, { headers: { "Content-Type": "text/csv", "Content-Disposition": `attachment; filename="${name}"` } });
 }
+
+
+/* ---------------- home-screen icon ---------------- */
+
+function manifest(env) {
+  const app = env.APP_NAME || "Tapsakes";
+  // display "browser" keeps the home-screen shortcut in the normal browser, so the
+  // pack sign-in is shared with what opens when someone taps a tag.
+  return new Response(JSON.stringify({
+    name: app, short_name: app, start_url: "/pack", display: "browser",
+    background_color: "#ffffff", theme_color: "#4FB2CF",
+    icons: [{ src: "/icon-180.png", sizes: "180x180", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png" }],
+  }), { headers: { "Content-Type": "application/manifest+json" } });
+}
+function icon(b64) {
+  const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  return new Response(bin, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
+}
+const ICON_180 = "iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAACfElEQVR42u3dQS4EURSF4fJiQWyAmZnEZkwswMRmJGZmbIAVaRuQSndXcs8t7/vnUid8XrRBvYvD4bBIfzV8CwSH4BAcgkNwCA7BITgEh+CQ4BAcgkNwCA7BITgEh+AQHBIcgkNwCA7BITgEh+AQHIJDgkNwCA7BoYou4wse3r4rH/d6f7Xly3+er0t/d5++gj+ai+AL44pZbCRSzKIDkTGhjDOeHpQRfPqYUMapG7IyghvGnDKOX9JBRmrJmFbGMXv6yMj8OewDm1rg6HZsrK/qdmzUr3JyCA7BITgEh+AQHIJDcAgOwSHBITgEh+AQHIJDcAgOwSE4JDgEh+AQHIJDcAgOwSE4BIcEh+AQHIJDcGgiHBvfO168Kvve8Q6vunZyqA2ObofH+p5uh0fxnrGLGwuCS/r4qF8y9nKjRXBDBx+RDWNHN54En571kXp68jKexU1NbmqSTyuCQ3BIcAgOwaHlP91IffNxV/m4z9v3LV/+cvNeufbx826Z8/8cxSw2Eilm0YHImFDGGU8Pygg+fUwo49QNWRnBDWNOGccv6SAjtWRMK+OYPX1kRPb4KKseOLodG+uruh0b9aucHIJDcAgOwSE4BIfgEByCQ3BIcAgOwSE4BIfgEByCQ3AIDgkOwSE4BIfgEByCQ3AIDsEhwSE4BIfgEByaCMfG944Xr8q+d3xp8KprJ4fa4Oh2eKzv6XZ4FO8Zu7ixILikj4/6JWMvN1oEN3TwEdkwdnTjSfDpWR+pp+cvHXZTk5ua5NOK4BAcgkOCQ3AIDsEhOASH4BAcgkNwSHAIDsEhOASH4BAcgkNwCA4JDsEhOASH4BAcgkNwCA7Bobn7BXQoslGTDuPuAAAAAElFTkSuQmCC";
+const ICON_512 = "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";

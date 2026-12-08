@@ -1,0 +1,332 @@
+// Tapsakes public website: landing/store page, waitlist signups, printable pack insert.
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@300;400;600;700;800&family=Caveat:wght@600&display=swap" rel="stylesheet">`;
+
+const LOGO = `<span class="lg"><i></i><i></i><i></i><i></i></span>`;
+
+// A round Tapsake sticker as it looks on a page.
+const STICKER = (size = 64) => `<svg class="stk" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+  <circle cx="32" cy="32" r="30" fill="#fff" stroke="#e3e7ea" stroke-width="2"/>
+  <rect x="21" y="21" width="9.5" height="9.5" rx="2" fill="#4FB2CF"/><rect x="33.5" y="21" width="9.5" height="9.5" rx="2" fill="#FD8530"/>
+  <rect x="21" y="33.5" width="9.5" height="9.5" rx="2" fill="#3DC045"/><rect x="33.5" y="33.5" width="9.5" height="9.5" rx="2" fill="#8A3DB9"/>
+  <path d="M46 16a18 18 0 0 1 4 6M49 11a24 24 0 0 1 6 9" stroke="#4FB2CF" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+</svg>`;
+
+// Scrapbook page mockup: a 12x12 mosaic grid layout with photo blocks, a title strip and a sticker.
+function pageMockup() {
+  // [col,row,w,h,class]
+  const blocks = [
+    [0, 0, 6, 5, "ph1"], [6, 0, 3, 3, "ph2"], [9, 0, 3, 3, "c-o"], [6, 3, 6, 4, "ph3"],
+    [0, 5, 3, 3, "c-t"], [3, 5, 3, 3, "ph4"], [0, 8, 6, 4, "ph5"], [6, 7, 2, 2, "c-g"],
+    [8, 7, 2, 2, "c-p"], [10, 7, 2, 2, "c-t2"], [6, 9, 6, 3, "title"],
+  ];
+  const cells = blocks.map(([c, r, w, h, k]) =>
+    `<div class="blk ${k}" style="grid-column:${c + 1}/span ${w};grid-row:${r + 1}/span ${h}">${k === "title" ? `<span>Salt River, 1987</span>` : ""}</div>`).join("");
+  return `<div class="page"><div class="grid">${cells}</div><div class="page-stk">${STICKER(58)}</div></div>`;
+}
+
+// Phone mockup showing the listener screen.
+function phoneMockup() {
+  return `<div class="phone"><div class="notch"></div><div class="screen">
+    <div class="ps-top">${LOGO}<b>Tapsakes</b></div>
+    <div class="ps-tiles">${Array.from({ length: 16 }, (_, i) => `<i class="${["t", "o", "", "g", "p", "", "t", "", "o", "g", "", "p", "t", "", "o", ""][i]}"></i>`).join("")}</div>
+    <div class="ps-title">Wild horses at Salt River</div>
+    <div class="ps-by">Told by Grandma</div>
+    <div class="ps-play"><svg viewBox="0 0 24 24" width="30" height="30" fill="#fff"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></div>
+    <div class="ps-bar"><div></div></div><div class="ps-times"><span>0:42</span><span>2:15</span></div>
+  </div></div>`;
+}
+
+// Product pack mockup: envelope-style pack with card + stickers.
+function packMockup(n) {
+  const stickers = Array.from({ length: n }, () => STICKER(n > 10 ? 22 : 30)).join("");
+  return `<div class="pack"><div class="pack-head">${LOGO}<b>Tapsakes</b><span>${n} pack</span></div>
+    <div class="pack-sheet" style="grid-template-columns:repeat(${n > 10 ? 10 : 5},1fr)">${stickers}</div>
+    <div class="pack-card"><div><b>Your pack code</b><span>ABCD-EFGH</span></div><div class="qr-fake"></div></div></div>`;
+}
+
+const CSS = `
+:root{--teal:#4FB2CF;--teal-d:#2E8FAD;--orange:#FD8530;--green:#3DC045;--purple:#8A3DB9;--ink:#33373d;--muted:#5b6068;--line:#e7e9ec;--cream:#fbf8f3}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:Mulish,system-ui,sans-serif;color:var(--ink);font-size:18px;line-height:1.6;background:#fff;-webkit-font-smoothing:antialiased}
+a{color:var(--teal-d)}img,svg{max-width:100%}
+.w{max-width:1120px;margin:0 auto;padding:0 22px}
+.lg{display:inline-grid;grid-template-columns:repeat(2,11px);gap:2.5px;vertical-align:middle}.lg i{width:11px;height:11px;border-radius:3px;display:block}
+.lg i:nth-child(1){background:var(--teal)}.lg i:nth-child(2){background:var(--orange)}.lg i:nth-child(3){background:var(--green)}.lg i:nth-child(4){background:var(--purple)}
+nav{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.95);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+nav .w{display:flex;align-items:center;gap:22px;height:68px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;text-decoration:none;color:var(--ink);letter-spacing:-.2px}
+nav .links{margin-left:auto;display:flex;gap:22px;align-items:center}
+nav .links a{color:var(--ink);text-decoration:none;font-weight:600;font-size:16px}
+nav .links a.cta{background:var(--teal);color:#fff;padding:10px 18px;border-radius:99px}
+@media(max-width:720px){nav .links a:not(.cta){display:none}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:99px;padding:16px 28px;font:700 18px Mulish,sans-serif;text-decoration:none;cursor:pointer;background:var(--teal);color:#fff;min-height:58px}
+.btn.alt{background:#fff;color:var(--teal-d);border:2px solid var(--teal)}.btn.orange{background:var(--orange)}
+h1,h2,h3{letter-spacing:-.4px;line-height:1.15}
+h1{font-size:clamp(38px,6vw,60px);font-weight:300;margin:0 0 18px}
+h1 b{font-weight:800;color:var(--teal-d)}
+h2{font-size:clamp(30px,4.2vw,42px);font-weight:300;margin:0 0 14px}
+h3{font-size:21px;font-weight:800;margin:0 0 8px}
+.lead{font-size:21px;color:var(--muted);max-width:560px}
+section{padding:84px 0}
+.eyebrow{font-weight:800;text-transform:uppercase;letter-spacing:2px;font-size:14px;color:var(--orange);margin-bottom:10px}
+.center{text-align:center}.center .lead{margin-left:auto;margin-right:auto}
+/* hero */
+.hero{background:linear-gradient(180deg,var(--cream),#fff);padding:64px 0 72px;overflow:hidden}
+.hero .w{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+@media(max-width:900px){.hero .w{grid-template-columns:1fr}.hero-art{order:-1}}
+.hero .actions{display:flex;gap:12px;flex-wrap:wrap;margin:26px 0 14px}
+.trust{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:16px;font-weight:600}
+.trust span::before{content:"✓ ";color:var(--green);font-weight:800}
+.hero-art{position:relative;height:520px;max-width:520px;width:100%;margin:0 auto}
+@media(max-width:520px){.hero-art{height:420px}}
+/* scrapbook page */
+.page{position:absolute;left:0;top:10px;width:78%;aspect-ratio:1;background:#fff;border-radius:6px;box-shadow:0 18px 50px rgba(40,50,60,.18);padding:5%;transform:rotate(-4deg)}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);grid-template-rows:repeat(12,1fr);gap:3px;width:100%;height:100%;background-image:linear-gradient(#eef1f3 1px,transparent 1px),linear-gradient(90deg,#eef1f3 1px,transparent 1px);background-size:calc(100%/12) calc(100%/12)}
+.blk{border-radius:3px}
+.ph1{background:linear-gradient(160deg,#9cc9dd 0%,#d9e9ee 45%,#c9a57a 46%,#a9814f 100%)}
+.ph2{background:linear-gradient(200deg,#f4d6a6,#e49a5a)}
+.ph3{background:linear-gradient(170deg,#bfdcea 0%,#e8f1f4 40%,#7d6a55 41%,#5e4b39 60%,#b59a73 61%,#d6c19c 100%)}
+.ph4{background:linear-gradient(140deg,#c2e3c5,#78b27e)}
+.ph5{background:linear-gradient(175deg,#f7d9b0 0%,#f0b27a 40%,#8a6a4a 41%,#6b4f35 100%)}
+.c-o{background:var(--orange)}.c-t{background:var(--teal)}.c-g{background:var(--green)}.c-p{background:var(--purple)}.c-t2{background:#9ad3e4}
+.title{background:#fff;border:2px solid var(--line);display:flex;align-items:center;justify-content:center}
+.title span{font-family:Caveat,cursive;font-size:clamp(16px,2.4vw,26px);color:var(--ink)}
+.page-stk{position:absolute;right:7%;bottom:7%;filter:drop-shadow(0 3px 6px rgba(0,0,0,.18))}
+.page-stk::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:3px solid rgba(79,178,207,.55);animation:ring 2.2s ease-out infinite}
+@keyframes ring{0%{transform:scale(.8);opacity:1}100%{transform:scale(1.5);opacity:0}}
+/* phone */
+.phone{position:absolute;right:0;bottom:0;width:46%;min-width:180px;aspect-ratio:9/18.5;background:#1d2126;border-radius:34px;padding:9px;box-shadow:0 24px 60px rgba(20,30,40,.35);transform:rotate(5deg)}
+.notch{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:32%;height:16px;background:#1d2126;border-radius:10px;z-index:2}
+.screen{background:#fafbfb;border-radius:26px;width:100%;height:100%;padding:34px 14px 14px;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.ps-top{align-self:stretch;display:flex;gap:6px;align-items:center;font-size:12px;padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.ps-top .lg{grid-template-columns:repeat(2,6px);gap:1.5px}.ps-top .lg i{width:6px;height:6px;border-radius:1.5px}
+.ps-tiles{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;width:82%;margin-bottom:12px}
+.ps-tiles i{aspect-ratio:1;border-radius:3px;background:#eef1f3}.ps-tiles i.t{background:var(--teal)}.ps-tiles i.o{background:var(--orange)}.ps-tiles i.g{background:var(--green)}.ps-tiles i.p{background:var(--purple)}
+.ps-title{font-size:15px;text-align:center;line-height:1.2;font-weight:600}
+.ps-by{font-size:11px;color:var(--muted);margin:4px 0 12px}
+.ps-play{width:64px;height:64px;border-radius:50%;background:var(--teal);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(79,178,207,.45);padding-left:4px}
+.ps-bar{width:100%;height:6px;background:#e9edef;border-radius:9px;margin-top:16px;overflow:hidden}.ps-bar div{width:32%;height:100%;background:var(--teal)}
+.ps-times{width:100%;display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:4px}
+/* steps */
+.steps3{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:44px}
+@media(max-width:820px){.steps3{grid-template-columns:1fr}}
+.step{background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px;text-align:left}
+.step .n{width:46px;height:46px;border-radius:12px;color:#fff;font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center;margin-bottom:16px}
+.step p{color:var(--muted);margin:0}
+/* features */
+.feat{background:var(--cream)}
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:40px}
+@media(max-width:820px){.feats{grid-template-columns:1fr 1fr}}@media(max-width:540px){.feats{grid-template-columns:1fr}}
+.f{background:#fff;border-radius:16px;padding:24px}
+.f .ic{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:12px}
+.f p{color:var(--muted);margin:0;font-size:17px}
+/* story split */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+@media(max-width:860px){.split{grid-template-columns:1fr}}
+.quote{font-family:Caveat,cursive;font-size:34px;line-height:1.25;color:var(--ink);background:var(--cream);border-radius:18px;padding:30px 32px;position:relative}
+.quote small{display:block;font-family:Mulish,sans-serif;font-size:16px;color:var(--muted);margin-top:12px}
+.ideas{list-style:none;padding:0;margin:20px 0 0}.ideas li{padding:10px 0 10px 34px;position:relative;border-bottom:1px solid var(--line)}
+.ideas li::before{content:"";position:absolute;left:0;top:15px;width:18px;height:18px;border-radius:5px;background:var(--teal)}
+.ideas li:nth-child(2)::before{background:var(--orange)}.ideas li:nth-child(3)::before{background:var(--green)}.ideas li:nth-child(4)::before{background:var(--purple)}
+/* shop */
+.shop{background:linear-gradient(180deg,#fff,var(--cream))}
+.prods{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:44px;max-width:900px;margin-left:auto;margin-right:auto}
+@media(max-width:760px){.prods{grid-template-columns:1fr}}
+.prod{background:#fff;border:2px solid var(--line);border-radius:22px;padding:28px;position:relative;display:flex;flex-direction:column}
+.prod.best{border-color:var(--teal)}
+.badge{position:absolute;top:-14px;right:22px;background:var(--orange);color:#fff;font-weight:800;font-size:14px;padding:6px 14px;border-radius:99px}
+.price{font-size:44px;font-weight:800;letter-spacing:-1px;margin:6px 0 0}.price small{font-size:17px;font-weight:600;color:var(--muted);letter-spacing:0}
+.per{color:var(--muted);font-size:16px;margin-bottom:14px}
+.incl{list-style:none;padding:0;margin:0 0 22px;flex:1}.incl li{padding:6px 0 6px 28px;position:relative}.incl li::before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:800}
+.pack{background:linear-gradient(160deg,#fff,#f3f7f8);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:18px}
+.pack-head{display:flex;align-items:center;gap:8px;font-size:16px}.pack-head span{margin-left:auto;font-weight:800;color:var(--teal-d);font-size:14px;text-transform:uppercase;letter-spacing:1px}
+.pack-sheet{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;justify-items:center;background:#fff;border-radius:10px;padding:12px;margin:12px 0;border:1px dashed #d6dcdf}
+.pack-card{display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:10px;padding:10px 12px;border:1px solid var(--line)}
+.pack-card b{display:block;font-size:12px;color:var(--muted)}.pack-card span{font-weight:800;letter-spacing:2px;color:var(--teal-d)}
+.qr-fake{width:42px;height:42px;background:repeating-conic-gradient(#33373d 0 25%,#fff 0 50%) 0 0/10px 10px;border-radius:3px}
+.note{color:var(--muted);font-size:16px;text-align:center;margin-top:22px}
+/* faq */
+.faq{max-width:780px;margin:36px auto 0}
+details{border-bottom:1px solid var(--line);padding:18px 0}summary{font-weight:800;font-size:19px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::after{content:"+";color:var(--teal-d);font-size:26px;line-height:1}details[open] summary::after{content:"–"}
+details p{color:var(--muted);margin:10px 0 0}
+/* bottom */
+.have{background:var(--teal);color:#fff;border-radius:24px;padding:40px;display:grid;grid-template-columns:1.2fr 1fr;gap:30px;align-items:center}
+.have h2{color:#fff}.have p{color:#e8f6fa;margin:0}
+@media(max-width:760px){.have{grid-template-columns:1fr;padding:28px}}
+.have form{display:flex;gap:10px;flex-wrap:wrap}
+.have input{flex:1;min-width:180px;font:800 22px Mulish,sans-serif;letter-spacing:3px;text-transform:uppercase;text-align:center;padding:14px;border-radius:14px;border:0}
+.have .btn{background:#fff;color:var(--teal-d)}
+.signup{display:flex;gap:10px;max-width:520px;margin:22px auto 0;flex-wrap:wrap}.signup input{flex:1;min-width:220px;font:18px Mulish,sans-serif;padding:15px 18px;border:2px solid #cfd4d8;border-radius:99px}
+footer{padding:44px 0;color:var(--muted);font-size:16px;border-top:1px solid var(--line)}
+footer .w{display:flex;flex-wrap:wrap;gap:18px;align-items:center}footer .w div:last-child{margin-left:auto;display:flex;gap:18px}
+.ok{background:#e8f7ec;color:#1f6b2d;border-radius:12px;padding:14px 18px;font-weight:700;margin:18px auto;max-width:620px;text-align:center}
+`;
+
+export async function landing(req, env) {
+  const url = new URL(req.url);
+  const app = env.APP_NAME || "Tapsakes";
+  const p10 = env.PRICE_10 || "24.99", p20 = env.PRICE_20 || "44.99";
+  const buy10 = env.BUY_URL_10 || "", buy20 = env.BUY_URL_20 || "";
+  const per = (p, n) => (parseFloat(p) / n).toFixed(2);
+  const buyBtn = (link, label) => link
+    ? `<a class="btn block" style="width:100%" href="${esc(link)}">${label}</a>`
+    : `<a class="btn block" style="width:100%" href="#notify">${label}</a>`;
+  const joined = url.searchParams.has("joined");
+
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(app)} · Every scrapbook page has a story</title>
+<meta name="description" content="${esc(app)} are tiny stickers for scrapbook pages. Record the story once, and anyone who taps the page with a phone hears it in your voice. No app needed.">
+<meta property="og:title" content="${esc(app)}: let your scrapbook pages tell their stories">
+<meta property="og:description" content="Tap the page with a phone and hear the story, in the voice of the person who lived it. No app needed.">
+<meta name="theme-color" content="#4FB2CF"><link rel="icon" type="image/png" href="/icon-180.png"><link rel="apple-touch-icon" href="/icon-180.png">
+${FONTS}<style>${CSS}</style></head><body>
+
+<nav><div class="w"><a class="brand" href="/">${LOGO}${esc(app)}</a>
+  <div class="links"><a href="#how">How it works</a><a href="#faq">Questions</a><a href="/pack">My pack</a><a class="cta" href="#shop">Shop</a></div></div></nav>
+
+${joined ? `<div class="w"><div class="ok">Thank you! We'll email you as soon as packs are ready.</div></div>` : ""}
+
+<header class="hero"><div class="w">
+  <div>
+    <div class="eyebrow">Every page has a story</div>
+    <h1>Let your scrapbook pages <b>tell their stories</b></h1>
+    <p class="lead">${esc(app)} are tiny stickers you add to a scrapbook page. Record the story once. Anyone who taps the page with their phone hears it, in your voice, for years to come.</p>
+    <div class="actions"><a class="btn orange" href="#shop">Shop packs</a><a class="btn alt" href="#how">See how it works</a></div>
+    <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
+  </div>
+  <div class="hero-art">${pageMockup()}${phoneMockup()}</div>
+</div></header>
+
+<section id="how"><div class="w center">
+  <div class="eyebrow">How it works</div>
+  <h2>As easy as a sticker</h2>
+  <p class="lead">If you can take a phone call, you can make a ${esc(app.replace(/s$/, ""))}. Big buttons, simple steps, nothing to install.</p>
+  <div class="steps3">
+    <div class="step"><div class="n" style="background:var(--teal)">1</div><h3>Stick it on</h3><p>Finish your page, then press a ${esc(app.replace(/s$/, ""))} sticker in a corner. It's thin, flat, and needs no batteries.</p></div>
+    <div class="step"><div class="n" style="background:var(--orange)">2</div><h3>Tap and tell</h3><p>Hold your phone on the sticker. A page opens. Type the code from your pack card once, then press the orange button and tell the story.</p></div>
+    <div class="step"><div class="n" style="background:var(--green)">3</div><h3>Anyone can listen</h3><p>Children, grandchildren, friends: they just tap the page with their phone and press play. No app, no account, no code.</p></div>
+  </div>
+</div></section>
+
+<section class="feat"><div class="w center">
+  <div class="eyebrow">Made for memory keepers</div>
+  <h2>Simple on purpose</h2>
+  <div class="feats" style="text-align:left">
+    <div class="f"><div class="ic" style="background:#e3f3f8">📱</div><h3>No app, ever</h3><p>Stories open right in the phone's web browser. Nothing to download, nothing to update.</p></div>
+    <div class="f"><div class="ic" style="background:#fff0e5">🔎</div><h3>Big and clear</h3><p>Large text and big buttons, with a printed step-by-step guide in every pack.</p></div>
+    <div class="f"><div class="ic" style="background:#e6f7e8">✂️</div><h3>Fix it anytime</h3><p>Re-record a story or trim the quiet parts at the start and end with two simple sliders.</p></div>
+    <div class="f"><div class="ic" style="background:#f1e7f7">🗂️</div><h3>All your pages, one place</h3><p>See every story in your pack, numbered, with a play button for each. Add it to your home screen like an app.</p></div>
+    <div class="f"><div class="ic" style="background:#e3f3f8">🔒</div><h3>Only you can change it</h3><p>Your pack code keeps your stories yours. Listeners can hear them but never change them.</p></div>
+    <div class="f"><div class="ic" style="background:#fff0e5">🎁</div><h3>A gift that talks</h3><p>Perfect for heritage albums, wedding books, baby books, and the trip of a lifetime.</p></div>
+  </div>
+</div></section>
+
+<section><div class="w split">
+  <div>
+    <div class="eyebrow">Why it matters</div>
+    <h2>Photos show what happened. Voices tell why.</h2>
+    <p class="lead">A picture of wild horses is lovely. Hearing Grandma laugh about the day the truck got stuck on the way there is a treasure. ${esc(app)} keep the voice with the page.</p>
+    <ul class="ideas"><li>Heritage albums and family history</li><li>Wedding, anniversary and baby books</li><li>Travel journals and memory books</li><li>Gifts for children and grandchildren</li></ul>
+  </div>
+  <div class="quote">"The water was so cold your grandpa yelled the whole way across. That's why he's smiling in this one…"<small>An example of the kind of story a page can tell</small></div>
+</div></section>
+
+<section class="shop" id="shop"><div class="w center">
+  <div class="eyebrow">Shop</div>
+  <h2>Choose your pack</h2>
+  <p class="lead">Every pack includes stickers, your personal pack card, and a large-print guide. Stories never expire.</p>
+  <div class="prods" style="text-align:left">
+    <div class="prod">${packMockup(10)}<h3>10 Pack</h3><div class="price">$${esc(p10)}</div><div class="per">$${per(p10, 10)} per page</div>
+      <ul class="incl"><li>10 ${esc(app)} stickers</li><li>Pack card with your private code</li><li>Large-print step-by-step guide</li><li>Unlimited listening, forever</li></ul>
+      ${buyBtn(buy10, "Buy the 10 Pack")}</div>
+    <div class="prod best"><div class="badge">Best value</div>${packMockup(20)}<h3>20 Pack</h3><div class="price">$${esc(p20)}</div><div class="per">$${per(p20, 20)} per page</div>
+      <ul class="incl"><li>20 ${esc(app)} stickers</li><li>Pack card with your private code</li><li>Large-print step-by-step guide</li><li>Unlimited listening, forever</li></ul>
+      ${buyBtn(buy20, "Buy the 20 Pack")}</div>
+  </div>
+  ${buy10 || buy20 ? `<p class="note">Secure checkout. Ships from Arizona.</p>` : `
+  <div id="notify" style="margin-top:46px"><h3>Packs are coming soon</h3><p class="note" style="margin-top:4px">Leave your email and we'll let you know the day they're ready.</p>
+  <form class="signup" method="post" action="/notify"><input type="email" name="email" placeholder="you@email.com" required><button class="btn">Notify me</button></form></div>`}
+</div></section>
+
+<section id="faq"><div class="w">
+  <div class="center"><div class="eyebrow">Questions</div><h2>Good to know</h2></div>
+  <div class="faq">
+    <details><summary>Do the people listening need an app?</summary><p>No. They hold their phone on the sticker and the story opens in their web browser. They press play. That's it.</p></details>
+    <details><summary>Which phones work?</summary><p>iPhone XS and newer, and most Android phones from the last several years. Older iPhones (7, 8, X) work too by turning on the tag reader in Control Center. Our guide shows how.</p></details>
+    <details><summary>How long can a story be?</summary><p>Up to 5 minutes per sticker. Most of the best stories are one to three minutes.</p></details>
+    <details><summary>Can I change a story later?</summary><p>Yes. Tap your sticker and choose to record a new version, or trim the beginning and end. Only someone with your pack code can make changes.</p></details>
+    <details><summary>Do the stickers need batteries or charging?</summary><p>Never. The phone powers the sticker for the moment it's being tapped, the same way a contactless payment card works.</p></details>
+    <details><summary>Will it lie flat on my page?</summary><p>Yes. Each sticker is a thin, flat circle about the size of a quarter, so it fits in a corner of a page without adding bulk.</p></details>
+    <details><summary>What if I get a new phone?</summary><p>Your stories live online, not on your phone. On a new phone, just type your pack code again.</p></details>
+  </div>
+</div></section>
+
+<section style="padding-top:0"><div class="w"><div class="have">
+  <div><h2>Already have a pack?</h2><p>Type the code from your pack card to see and record your stories.</p></div>
+  <form method="post" action="/pack/login"><input type="hidden" name="next" value="/pack"><input name="code" placeholder="ABCD-EFGH" maxlength="12" autocomplete="off" required><button class="btn" type="submit">Go</button></form>
+</div></div></section>
+
+<footer><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Every page has a story</div>
+<div><a href="/help">Help</a><a href="/pack">My pack</a>${env.SUPPORT_CONTACT ? `<span>${esc(env.SUPPORT_CONTACT)}</span>` : ""}</div></div></footer>
+</body></html>`;
+  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+export async function notify(req, env) {
+  const f = await req.formData();
+  const email = String(f.get("email") || "").trim().toLowerCase().slice(0, 200);
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS signups (email TEXT PRIMARY KEY, created_at INTEGER NOT NULL)").run();
+    await env.DB.prepare("INSERT OR IGNORE INTO signups (email, created_at) VALUES (?, ?)").bind(email, Date.now()).run();
+  }
+  return new Response(null, { status: 303, headers: { Location: "/?joined=1#shop" } });
+}
+
+// Printable large-print insert: two half-letter (5.5 x 8.5 in) guides per letter sheet.
+export function insertSheet(req, env) {
+  const app = esc(env.APP_NAME || "Tapsakes");
+  const host = esc(new URL(req.url).host);
+  const one = `<div class="ins">
+    <div class="top">${LOGO}<b>${app}</b><span>Every page has a story</span></div>
+    <h1>Welcome! Here's how it works.</h1>
+    <h2><i style="background:var(--orange)"></i>Record a story</h2>
+    <ol>
+      <li>Stick a ${app.replace(/s$/, "")} on your finished page.</li>
+      <li>Unlock your phone and hold it flat on the sticker.<br><small>iPhone: use the top edge. Android: use the middle of the back.</small></li>
+      <li>Tap the message that pops up.</li>
+      <li>The first time only, type the code from your pack card. (Or point your camera at the square code on the card.)</li>
+      <li>Name the page. Press the <b>orange button</b>, tell the story, press it again to stop. Press <b>Save story</b>.</li>
+    </ol>
+    <h2><i style="background:var(--teal)"></i>Listen to a story</h2>
+    <ol><li>Hold your phone on the sticker, tap the message, and press the big play button. No app, no code.</li></ol>
+    <h2><i style="background:var(--green)"></i>Nothing happens?</h2>
+    <ul><li>Make sure the phone is unlocked. Hold still for 2 seconds.</li><li>Android: turn on <b>NFC</b> in Settings.</li></ul>
+    <div class="tip"><b>Tip:</b> Tell it like you're showing the page to a grandchild. Who is in it? Where were you? Why does it matter? One to three minutes is perfect.</div>
+    <div class="help"><b>Need help?</b> Visit <b>${host}/help</b><br><small>Keep your pack card somewhere safe. It's the key to changing your stories.</small></div>
+  </div>`;
+  const doc = `<!doctype html><html><head><meta charset="utf-8"><title>${app} pack insert</title>${FONTS}<style>
+  :root{--teal:#4FB2CF;--teal-d:#2E8FAD;--orange:#FD8530;--green:#3DC045;--purple:#8A3DB9}
+  @page{size:letter landscape;margin:0}
+  body{margin:0;font-family:Mulish,sans-serif;color:#2f3338}
+  .sheet{width:11in;height:8.5in;display:flex}
+  .ins{width:5.5in;height:8.5in;padding:.42in .45in;box-sizing:border-box;border-right:1px dashed #ccc;display:flex;flex-direction:column}
+  .ins:last-child{border-right:0}
+  .lg{display:inline-grid;grid-template-columns:repeat(2,9px);gap:2px}.lg i{width:9px;height:9px;border-radius:2px;display:block}
+  .lg i:nth-child(1){background:var(--teal)}.lg i:nth-child(2){background:var(--orange)}.lg i:nth-child(3){background:var(--green)}.lg i:nth-child(4){background:var(--purple)}
+  .top{display:flex;align-items:center;gap:8px;font-size:15pt}.top span{margin-left:auto;font-size:9pt;color:#6a6f76}
+  h1{font-weight:300;font-size:23pt;line-height:1.15;margin:12px 0 4px}
+  h2{font-size:15.5pt;margin:12px 0 4px;display:flex;align-items:center;gap:8px}h2 i{width:14px;height:14px;border-radius:4px;display:inline-block}
+  ol,ul{margin:0;padding-left:24px;font-size:13.5pt;line-height:1.36}li{margin:3px 0}small{font-size:10pt;color:#5b6068}
+  .tip{background:#fbf8f3;border-radius:10px;padding:9px 12px;font-size:12pt;margin-top:12px;line-height:1.35}
+  .help{margin-top:auto;border-top:2px solid #e7e9ec;padding-top:10px;font-size:12.5pt;line-height:1.35}
+  .bar{padding:12px;font-family:Mulish}.bar button{font:700 15px Mulish;padding:10px 18px;border:0;border-radius:99px;background:var(--teal);color:#fff}
+  @media print{.bar{display:none}}
+  </style></head><body><div class="bar">Prints 2 inserts per letter sheet (landscape). Cut down the middle. <button onclick="print()">Print</button></div>
+  <div class="sheet">${one}${one}</div></body></html>`;
+  return new Response(doc, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
