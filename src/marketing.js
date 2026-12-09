@@ -197,7 +197,29 @@ function faqLd(items) {
   return { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: items.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
 }
 
-function page(env, { title, desc, body, banner = "", path = "/", ld = [] }) {
+// Meta Pixel + Google Analytics 4. Nothing loads until the visitor taps "OK" on the cookie banner.
+// Set META_PIXEL_ID and GA4_ID in wrangler.toml; leave both empty to turn tracking (and the banner) off.
+function tracking(env, extra = "") {
+  const px = String(env.META_PIXEL_ID || "").replace(/\D/g, ""), ga = String(env.GA4_ID || "").replace(/[^A-Z0-9-]/gi, "");
+  if (!px && !ga) return "";
+  return `<div id="ck" class="ck" hidden><p>We use cookies to see which ads and pages help people find ${"Tapsakes"}. <a href="/privacy#cookies">Details</a></p><div><button type="button" class="btn alt" data-ck="no">No thanks</button><button type="button" class="btn" data-ck="yes">OK</button></div></div>
+<script>(function(){var PX="${px}",GA="${ga}",K="ts_consent",q=[];
+function get(){try{return localStorage.getItem(K)}catch(e){return null}}function set(v){try{localStorage.setItem(K,v)}catch(e){}}
+window.tsTrack=function(fb,gname,data){q.push([fb,gname,data]);if(window.tsOn)flush()};
+function flush(){while(q.length){var e=q.shift();if(PX&&window.fbq&&e[0])fbq("track",e[0],e[2]?{value:e[2].value,currency:"USD",num_items:e[2].packs}:{});if(GA&&window.gtag&&e[1])gtag("event",e[1],e[2]?{value:e[2].value,currency:"USD",items:[{item_id:"pack10",item_name:"Tapsakes 10-pack",quantity:e[2].packs}]}:{})}}
+function load(){if(window.tsOn)return;window.tsOn=1;
+if(GA){var s=document.createElement("script");s.async=1;s.src="https://www.googletagmanager.com/gtag/js?id="+GA;document.head.appendChild(s);window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};gtag("js",new Date());gtag("config",GA)}
+if(PX){!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");fbq("init",PX);fbq("track","PageView")}
+flush()}
+var b=document.getElementById("ck"),c=get();if(c==="yes")load();else if(c!=="no")b.hidden=false;
+b.addEventListener("click",function(e){var v=e.target.getAttribute("data-ck");if(!v)return;set(v);b.hidden=true;if(v==="yes")load()});
+window.tsCookies=function(){set("");b.hidden=false};
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("[data-buy]");if(a)tsTrack("InitiateCheckout","begin_checkout",{value:+a.getAttribute("data-price"),packs:+a.getAttribute("data-buy")})});
+document.addEventListener("submit",function(e){var f=e.target;if(f.action&&f.action.indexOf("/notify")>-1)tsTrack("Lead","generate_lead")});
+${extra}})();</script>`;
+}
+
+function page(env, { title, desc, body, banner = "", path = "/", ld = [], track = "" }) {
   const app = env.APP_NAME || "Tapsakes";
   const base = `https://${env.CANONICAL_HOST || "tapsakes.com"}`;
   const canonical = base + path;
@@ -220,7 +242,8 @@ ${FONTS}<style>${CSS}${IDEAS_CSS}</style></head><body>
 ${banner}
 ${body}
 <footer><div class="w"><form class="signup" method="post" action="/notify" style="margin:0 0 26px;max-width:560px;flex-basis:100%"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="Email for 10 free story prompts" required aria-label="Email"><button class="btn">Get the prompts</button></form></div><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Tap a keepsake. Hear its story.</div>
-<div><a href="/#ideas">Ideas</a><a href="/help">Help</a><a href="/pack">My pack</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
+<div><a href="/#ideas">Ideas</a><a href="/help">Help</a><a href="/pack">My pack</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.META_PIXEL_ID || env.GA4_ID ? `<a href="#" onclick="tsCookies();return false">Cookie settings</a>` : ""}${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
+${tracking(env, track)}
 ${env.ANALYTICS_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${env.ANALYTICS_TOKEN}"}'></script>` : ""}</body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
@@ -263,7 +286,7 @@ function shopSection(env, interest = "general") {
   ].filter((t) => t.link || !(env.BUY_URL_10));
   const base = parseFloat(env.PRICE_10 || "24.99");
   const live = !!env.BUY_URL_10;
-  const buyBtn = (t) => t.link ? `<a class="btn${t.best ? " orange" : ""}" style="width:100%" href="${esc(t.link)}">${t.packs === 1 ? "Buy 1 pack" : `Buy ${t.packs} packs`} · $${esc(t.price)}</a>` : `<a class="btn" style="width:100%" href="#notify">Get notified when it's ready</a>`;
+  const buyBtn = (t) => t.link ? `<a class="btn${t.best ? " orange" : ""}" style="width:100%" href="${esc(t.link)}" data-buy="${t.packs}" data-price="${esc(t.price)}">${t.packs === 1 ? "Buy 1 pack" : `Buy ${t.packs} packs`} · $${esc(t.price)}</a>` : `<a class="btn" style="width:100%" href="#notify">Get notified when it's ready</a>`;
   const card = (t) => {
     const n = t.packs * 10, save = Math.round(base * t.packs - parseFloat(t.price));
     return `<div class="prod${t.best ? " best" : ""}">${t.best ? `<div class="badge">Most popular</div>` : ""}${packMockup(n)}<h3>${t.packs === 1 ? "1 pack" : `${t.packs} packs`} <span style="font-weight:400;color:var(--muted)">· ${n} stickers</span></h3><div class="price">$${esc(t.price)}</div><div class="per">$${(parseFloat(t.price) / n).toFixed(2)} per story${save > 0 ? ` · <b style="color:#1f7a3a">Save $${save}</b>` : ""}</div>
@@ -306,6 +329,7 @@ function ideasGrid(exclude) {
 
 const IDEAS_CSS = `
 .offer{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;max-width:560px}.offer div{flex:1 1 150px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 14px}.offer b{display:block;font-size:16px;line-height:1.3;color:var(--ink)}.offer span{display:block;font-size:14px;line-height:1.35;color:var(--muted)}.havecode{font-size:15px;color:var(--muted);margin:12px 0 0}.havecode a{color:var(--teal-d);font-weight:700}
+.ck{position:fixed;left:12px;right:12px;bottom:12px;z-index:50;max-width:640px;margin:0 auto;background:#fff;border:2px solid var(--line);border-radius:18px;box-shadow:0 12px 40px rgba(40,30,30,.18);padding:14px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}.ck[hidden]{display:none}.ck p{margin:0;flex:1 1 260px;font-size:15px}.ck div{display:flex;gap:8px}.ck .btn{padding:10px 18px;font-size:15px}
 .quick{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-top:22px;background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px 10px 10px 18px;max-width:470px}
 @media(max-width:600px){.quick{flex-wrap:wrap;padding:14px}.quick label{flex-basis:100%}}
 .quick label{font-weight:800;font-size:15px;line-height:1.25}.quick label span{display:block;font-weight:400;font-size:13px;color:var(--muted)}
@@ -543,7 +567,7 @@ const LEGAL = {
     <h3>What we collect</h3>
     <ul>
       <li><b>Your stories.</b> The audio you record or upload, plus the title and "told by" name you type in.</li>
-      <li><b>Your pack sign-in.</b> When you enter your pack code, we save a small cookie on that phone so you don't have to type it again. We don't use advertising or tracking cookies.</li>
+      <li><b>Your pack sign-in.</b> When you enter your pack code, we save a small cookie on that phone so you don't have to type it again.</li>
       <li><b>Your email,</b> if you join a waitlist or email us.</li>
       <li><b>Order details,</b> like your name and shipping address, when you buy. Payments are handled by our payment processor. We never see or store your full card number.</li>
       <li><b>Basic technical logs</b> kept by our hosting provider to keep the service running and secure, and a simple count of how many times each story is played.</li>
@@ -551,7 +575,9 @@ const LEGAL = {
     <h3>Who can hear your stories</h3>
     <p><b>Anyone who taps the sticker, or has its web link, can listen.</b> That's how ${app} works without an app or account. Please don't record anything you want kept private. Only someone with your pack code can change or remove a story.</p>
     <h3>How we use it</h3>
-    <p>Only to run ${app}: storing and playing your stories, shipping your order, and answering your questions. We don't sell your information or use it for advertising.</p>
+    <p>To run ${app}: storing and playing your stories, shipping your order, and answering your questions. We don't sell your information.</p>
+    <h3 id="cookies">Analytics and ads cookies</h3>
+    <p>On our shop pages (not on story pages), we ask before using Google Analytics and the Meta (Facebook) Pixel. If you tap OK, they set cookies that tell us which pages and ads bring visitors, and let us show Tapsakes ads to people who visited. If you tap No thanks, they don't load. You can change your choice anytime with "Cookie settings" at the bottom of any shop page. Story pages and the recorder never load these tools.</p>
     <h3>Where it's stored</h3>
     <p>Stories and pack information are stored with our cloud hosting provider, Cloudflare, in the United States.</p>
     <h3>Removing your stories</h3>
@@ -606,7 +632,22 @@ export function legalPage(req, env, which) {
     title: `${title} | ${env.APP_NAME || "Tapsakes"}`, desc: `${title} for ${env.APP_NAME || "Tapsakes"} tap-to-play audio stickers.`, path: `/${which}`,
     body: `<section style="padding-top:56px"><div class="w legal" style="max-width:760px">
       <div class="eyebrow">${app}</div><h1 style="font-size:44px">${esc(title)}</h1>
-      <p class="muted" style="color:var(--muted)">Last updated December 8, 2026</p>${body(app, mail)}</div></section>
+      <p class="muted" style="color:var(--muted)">Last updated December 9, 2026</p>${body(app, mail)}</div></section>
       <style>.legal h3{margin:30px 0 8px}.legal ul{padding-left:22px}.legal li{margin:6px 0}.legal p,.legal li{font-size:18px}</style>`,
   });
 }
+
+// Stripe payment links redirect here after payment: /thanks?packs=1|2|3
+export function thanksPage(req, env) {
+  const n = Math.max(1, Math.min(3, parseInt(new URL(req.url).searchParams.get("packs") || "1", 10) || 1));
+  const price = { 1: env.PRICE_10 || "24.99", 2: env.PRICE_20 || "44.99", 3: env.PRICE_30 || "59.99" }[n];
+  const body = `<section><div class="w center" style="max-width:640px">
+  <div class="eyebrow">Order received</div><h1 style="font-size:40px">Thank you!</h1>
+  <p class="lead">Your ${n === 1 ? "pack ships" : `${n} packs ship`} the same or next business day by USPS. Stripe is emailing your receipt now.</p>
+  <p class="lead">While you wait, pick the first few stories you want to capture.</p>
+  <p><a class="btn orange" href="/notify-prompts">See 10 story prompts</a></p>
+</div></section>`;
+  const track = `var k="ts_thanks_"+location.search;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}tsTrack("Purchase","purchase",{value:${parseFloat(price)},packs:${n}});`;
+  return page(env, { title: "Thank you | Tapsakes", desc: "Order received.", body, path: "/thanks", track });
+}
+export function promptsList(env) { return promptsPage(env); }

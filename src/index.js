@@ -1,5 +1,5 @@
 // Tapsakes: tap an NFC sticker on a keepsake, hear the story behind it.
-import { landing, notify, insertSheet, industryPage, legalPage } from "./marketing.js";
+import { landing, notify, insertSheet, industryPage, legalPage, thanksPage, promptsList } from "./marketing.js";
 import { OG_JPG } from "./og.js";
 import { HEART } from "./brand.js";
 import { INDUSTRIES } from "./industries.js";
@@ -50,6 +50,8 @@ async function route(req, env) {
   if (p === "/start") return Response.redirect(new URL("/", req.url).toString(), 301);
   if (p === "/privacy" || p === "/terms" || p === "/shipping") return legalPage(req, env, p.slice(1));
   if (p === "/notify" && m === "POST") return notify(req, env);
+  if (p === "/thanks" && m === "GET") return thanksPage(req, env);
+  if (p === "/notify-prompts" && m === "GET") return promptsList(env);
   if (p === "/insert" && m === "GET") return insertSheet(req, env);
   if ((r0 = p.match(/^\/for\/([a-z-]+)$/)) && m === "GET") { const res = await industryPage(req, env, r0[1]); if (res) return res; }
   if (p === "/help" && m === "GET") return helpPage(req, env);
@@ -60,7 +62,7 @@ async function route(req, env) {
   if ((r0 = p.match(/^\/ideas(?:\/([a-z-]+))?$/)) && (m === "GET" || m === "HEAD")) return Response.redirect(new URL(r0[1] ? `/for/${r0[1] === "baby" ? "baby-books" : r0[1]}` : "/#ideas", req.url).toString(), 301);
   if (p === "/manifest.webmanifest") return manifest(env);
   if (p === "/og.jpg") return icon(OG_JPG, "image/jpeg");
-  if (p === "/robots.txt") return new Response(`User-agent: *\nDisallow: /t/\nDisallow: /p/\nDisallow: /a/\nDisallow: /api/\nDisallow: /pack\nDisallow: /admin\nDisallow: /insert\n\nSitemap: https://${env.CANONICAL_HOST || url.host}/sitemap.xml\n`, { headers: { "Content-Type": "text/plain" } });
+  if (p === "/robots.txt") return new Response(`User-agent: *\nDisallow: /t/\nDisallow: /p/\nDisallow: /a/\nDisallow: /api/\nDisallow: /pack\nDisallow: /admin\nDisallow: /insert\nDisallow: /thanks\n\nSitemap: https://${env.CANONICAL_HOST || url.host}/sitemap.xml\n`, { headers: { "Content-Type": "text/plain" } });
   if (p === "/sitemap.xml") return sitemap(env);
 
   let r;
