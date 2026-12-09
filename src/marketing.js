@@ -248,17 +248,21 @@ ${env.ANALYTICS_TOKEN ? `<script defer src="https://static.cloudflareinsights.co
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
-const joinedBanner = (url) => url.searchParams.has("joined") ? `<div class="w"><div class="ok">Thank you! We'll email you as soon as it's ready.</div></div>` : "";
+const joinedBanner = (url) => url.searchParams.has("joined") ? `<div class="w"><div class="ok">Thank you! You're on the list. We'll email you as soon as packs are ready.</div></div>` : "";
 
 function signupForm(interest, title, sub) {
   return `<div id="notify" style="margin-top:46px" class="center"><h3>${esc(title)}</h3><p class="note" style="margin-top:4px">${esc(sub)}</p>
-  <form class="signup" method="post" action="/notify"><input type="hidden" name="interest" value="${esc(interest)}"><input type="email" name="email" placeholder="you@email.com" required><button class="btn">Notify me</button></form></div>`;
+  <form class="signup" method="post" action="/notify"><input type="hidden" name="interest" value="${esc(interest)}"><input type="email" name="email" placeholder="you@email.com" required><button class="btn">${interest === "launch" ? "Join the list" : "Notify me"}</button></form></div>`;
 }
 
 // Christmas order-by note, shown Nov 1 through the cutoff. CUTOFF_DAY is the last December day to order
 // (11:59 pm Arizona time). Orders ship by the next business day; USPS Ground takes 3 to 7 business days.
 const CUTOFF_DAY = 14;
+// PRELAUNCH = "1" in wrangler.toml: buy buttons become a launch-list signup and the Christmas note is hidden.
+let PRE = false;
+export function setFlags(env) { PRE = String(env.PRELAUNCH || "") === "1"; }
 function holidayCutoff(now = new Date()) {
+  if (PRE) return null;
   const y = now.getUTCFullYear(), end = Date.UTC(y, 11, CUTOFF_DAY + 1, 7); // midnight Arizona (UTC-7)
   if (now.getUTCMonth() < 10 || now.getTime() >= end) return null;
   const d = new Date(Date.UTC(y, 11, CUTOFF_DAY, 12));
@@ -273,7 +277,7 @@ function holidayNote(now = new Date()) {
 function offerStrip(env) {
   const c = holidayCutoff();
   const per = (parseFloat(env.PRICE_30 || "59.99") / 30).toFixed(2);
-  return `<div class="offer"><div><b>10 stories for $${esc(env.PRICE_10 || "24.99")}</b><span>As low as $${per} a story</span></div><div><b>Free shipping</b><span>Ships in 1 business day</span></div>${c ? `<div><b>🎄 Order by ${esc(c.short)}</b><span>for Christmas</span></div>` : ""}</div>
+  return `<div class="offer"><div><b>10 stories for $${esc(env.PRICE_10 || "24.99")}</b><span>As low as $${per} a story</span></div><div><b>Free shipping</b><span>${PRE ? "Launching soon" : "Ships in 1 business day"}</span></div>${c ? `<div><b>🎄 Order by ${esc(c.short)}</b><span>for Christmas</span></div>` : ""}</div>
   <p class="havecode">Already have a pack? <a href="/pack">Enter your code</a></p>`;
 }
 
@@ -285,8 +289,8 @@ function shopSection(env, interest = "general") {
     { packs: 3, price: env.PRICE_30 || "59.99", link: env.BUY_URL_30 || "", best: true },
   ].filter((t) => t.link || !(env.BUY_URL_10));
   const base = parseFloat(env.PRICE_10 || "24.99");
-  const live = !!env.BUY_URL_10;
-  const buyBtn = (t) => t.link ? `<a class="btn${t.best ? " orange" : ""}" style="width:100%" href="${esc(t.link)}" data-buy="${t.packs}" data-price="${esc(t.price)}">${t.packs === 1 ? "Buy 1 pack" : `Buy ${t.packs} packs`} · $${esc(t.price)}</a>` : `<a class="btn" style="width:100%" href="#notify">Get notified when it's ready</a>`;
+  const live = !!env.BUY_URL_10 && !PRE;
+  const buyBtn = (t) => PRE ? `<a class="btn${t.best ? " orange" : ""}" style="width:100%" href="#notify">Join the launch list</a>` : t.link ? `<a class="btn${t.best ? " orange" : ""}" style="width:100%" href="${esc(t.link)}" data-buy="${t.packs}" data-price="${esc(t.price)}">${t.packs === 1 ? "Buy 1 pack" : `Buy ${t.packs} packs`} · $${esc(t.price)}</a>` : `<a class="btn" style="width:100%" href="#notify">Get notified when it's ready</a>`;
   const card = (t) => {
     const n = t.packs * 10, save = Math.round(base * t.packs - parseFloat(t.price));
     return `<div class="prod${t.best ? " best" : ""}">${t.best ? `<div class="badge">Most popular</div>` : ""}${packMockup(n)}<h3>${t.packs === 1 ? "1 pack" : `${t.packs} packs`} <span style="font-weight:400;color:var(--muted)">· ${n} stickers</span></h3><div class="price">$${esc(t.price)}</div><div class="per">$${(parseFloat(t.price) / n).toFixed(2)} per story${save > 0 ? ` · <b style="color:#1f7a3a">Save $${save}</b>` : ""}</div>
@@ -297,7 +301,7 @@ function shopSection(env, interest = "general") {
   <div class="eyebrow">Shop</div><h2>How many stories will you tell?</h2>
   <p class="lead">Most families fill a pack faster than they expect. One sticker per page, photo or keepsake.</p>
   <div class="prods ${tiers.length === 3 ? "three" : tiers.length === 1 ? "one" : ""}" style="text-align:left">${tiers.map(card).join("")}</div>
-  ${live ? `${holidayNote()}<div class="buyfacts"><span>🚚 <b>Free shipping.</b> Ships the same or next business day by USPS, then arrives in 3 to 7 business days.</span><span>🎁 <b>Gifting?</b> Enter their address at checkout and it ships straight to them.</span><span>✅ <b>Sticker not working?</b> We mail a free replacement.</span><span>↩️ Unopened packs can be returned within 30 days. <a href="/shipping">Details</a></span></div>` : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready.")}
+  ${live ? `${holidayNote()}<div class="buyfacts"><span>🚚 <b>Free shipping.</b> Ships the same or next business day by USPS, then arrives in 3 to 7 business days.</span><span>🎁 <b>Gifting?</b> Enter their address at checkout and it ships straight to them.</span><span>✅ <b>Sticker not working?</b> We mail a free replacement.</span><span>↩️ Unopened packs can be returned within 30 days. <a href="/shipping">Details</a></span></div>` : (PRE ? signupForm("launch", "Launching soon", "Join the launch list and we'll email you the day packs are ready to order.") : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready."))}
 </div></section>`;
 }
 
@@ -346,7 +350,7 @@ function gallery(limit = GALLERY.length) {
 export function galleryPage(env) {
   const body = `<section><div class="w center"><div class="eyebrow">Gallery</div><h1 style="font-size:46px">See it on real pages</h1>
   <p class="lead">One small sticker, and the page tells its own story. Tap any page to see it bigger.</p>${gallery()}
-  <p style="margin-top:30px"><a class="btn orange" href="/#shop">Shop packs</a></p></div></section>`;
+  <p style="margin-top:30px"><a class="btn orange" href="/#shop">${PRE ? "Join the launch list" : "Shop packs"}</a></p></div></section>`;
   return page(env, { title: "Gallery: Tapsakes on real scrapbook pages | Tapsakes", desc: "Examples of Tapsakes audio stickers on real scrapbook pages.", body, path: "/gallery" });
 }
 
@@ -418,7 +422,7 @@ export async function landing(req, env) {
     <div class="eyebrow">Tap a keepsake. Hear its story.</div>
     <h1>Hear their voice <b>every time you turn the page</b></h1>
     <p class="lead">Grandma telling the story behind the photo. Dad's toast at the wedding. ${esc(app)} are tiny stickers that play a recorded story when anyone taps them with a phone. No app needed.</p>
-    <div class="actions"><a class="btn orange" href="#shop">Shop packs</a>${demo ? `<button type="button" class="btn alt" onclick="playDemo()">▶ Hear a real story</button>` : `<a class="btn alt" href="#ideas">See ideas</a>`}</div>
+    <div class="actions"><a class="btn orange" href="${PRE ? "#notify" : "#shop"}">${PRE ? "Join the launch list" : "Shop packs"}</a>${demo ? `<button type="button" class="btn alt" onclick="playDemo()">▶ Hear a real story</button>` : `<a class="btn alt" href="#ideas">See ideas</a>`}</div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
     ${offerStrip(env)}
   </div>
@@ -472,7 +476,7 @@ export async function industryPage(req, env, slug) {
     <div class="eyebrow" style="color:${ind.color}">${esc(ind.eyebrow)}</div>
     <h1>${ind.title}</h1>
     <p class="lead">${esc(ind.lead)}</p>
-    <div class="actions">${waitlist ? `<a class="btn orange" href="#notify">Join the list</a><a class="btn alt" href="#shop">Shop indoor packs</a>` : `<a class="btn orange" href="#shop">Shop packs</a><a class="btn alt" href="#uses">See ideas</a>`}</div>
+    <div class="actions">${waitlist ? `<a class="btn orange" href="#notify">Join the list</a><a class="btn alt" href="#shop">Shop indoor packs</a>` : `<a class="btn orange" href="${PRE ? "#notify" : "#shop"}">${PRE ? "Join the launch list" : "Shop packs"}</a><a class="btn alt" href="#uses">See ideas</a>`}</div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
     ${offerStrip(env)}
   </div>

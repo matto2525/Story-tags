@@ -1,5 +1,5 @@
 // Tapsakes: tap an NFC sticker on a keepsake, hear the story behind it.
-import { landing, notify, insertSheet, industryPage, legalPage, thanksPage, promptsList, galleryPage } from "./marketing.js";
+import { landing, notify, insertSheet, industryPage, legalPage, thanksPage, promptsList, galleryPage, setFlags } from "./marketing.js";
 import { OG_JPG } from "./og.js";
 import { HEART } from "./brand.js";
 import { INDUSTRIES } from "./industries.js";
@@ -15,6 +15,7 @@ export default {
     ctx.waitUntil(runBackup(env));
   },
   async fetch(request, env) {
+    setFlags(env);
     try {
       const res = await route(request, env);
       // Keep people's stories, packs and admin out of search engines.
