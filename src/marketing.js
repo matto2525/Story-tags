@@ -223,7 +223,7 @@ function page(env, { title, desc, body, banner = "", path = "/", ld = [], track 
   const app = env.APP_NAME || "Tapsakes";
   const base = `https://${env.CANONICAL_HOST || "tapsakes.com"}`;
   const canonical = base + path;
-  const org = { "@context": "https://schema.org", "@type": "Organization", name: app, url: base, logo: `${base}/icon-512.png`, email: env.SUPPORT_CONTACT || undefined };
+  const org = { "@context": "https://schema.org", "@type": "Organization", name: app, url: base, logo: `${base}/icon-512.png`, email: env.SUPPORT_CONTACT || undefined, sameAs: env.FACEBOOK_URL ? [env.FACEBOOK_URL] : undefined };
   const site = { "@context": "https://schema.org", "@type": "WebSite", name: app, url: base };
   const ldTags = [org, ...(path === "/" ? [site] : []), ...ld].map(jsonLd).join("");
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -242,7 +242,7 @@ ${FONTS}<style>${CSS}${IDEAS_CSS}</style></head><body>
 ${banner}
 ${body}
 <footer><div class="w"><form class="signup" method="post" action="/notify" style="margin:0 0 26px;max-width:560px;flex-basis:100%"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="Email for 10 free story prompts" required aria-label="Email"><button class="btn">Get the prompts</button></form></div><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Tap a keepsake. Hear its story.</div>
-<div><a href="/#ideas">Ideas</a><a href="/help">Help</a><a href="/pack">My pack</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.META_PIXEL_ID || env.GA4_ID ? `<a href="#" onclick="tsCookies();return false">Cookie settings</a>` : ""}${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
+<div><a href="/#ideas">Ideas</a><a href="/help">Help</a><a href="/pack">My pack</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.FACEBOOK_URL ? `<a href="${esc(env.FACEBOOK_URL)}" target="_blank" rel="noopener">Facebook</a>` : ""}${env.META_PIXEL_ID || env.GA4_ID ? `<a href="#" onclick="tsCookies();return false">Cookie settings</a>` : ""}${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
 ${tracking(env, track)}
 ${env.ANALYTICS_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${env.ANALYTICS_TOKEN}"}'></script>` : ""}</body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
