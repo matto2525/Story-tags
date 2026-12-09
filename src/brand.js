@@ -17,4 +17,4 @@ const TPTH = `<g fill="#FFFFFF"><path transform="translate(27.081,162.735) rotat
 export const STICKER_FACE = (size = 64, cls = "stk") =>
   `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 260 260" role="img" aria-label="Tap phone to hear">
 <circle cx="130" cy="130" r="129" fill="${BRAND.gold}"/><circle cx="130" cy="130" r="119" fill="${BRAND.burgundy}"/>
-<svg x="62" y="40" width="136" height="136" viewBox="0 0 120 120" fill="#FFFFFF">${BARS}</svg>${TPTH}</svg>`;
+<svg x="25" y="24" width="210" height="210" viewBox="0 0 120 120" fill="#FFFFFF">${BARS}</svg>${TPTH}</svg>`;
