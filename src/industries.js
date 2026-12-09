@@ -1,10 +1,9 @@
+import { STICKER_FACE } from "./brand.js";
 // Industry pages content + simple illustrations. Each page is built from one entry here.
 
 const STK = (x, y, r = 16) => `<g transform="translate(${x},${y})">
-  <circle r="${r + 6}" fill="none" stroke="#4FB2CF" stroke-width="2.5" opacity=".45"><animate attributeName="r" from="${r}" to="${r * 1.7}" dur="2.2s" repeatCount="indefinite"/><animate attributeName="opacity" from=".6" to="0" dur="2.2s" repeatCount="indefinite"/></circle>
-  <circle r="${r}" fill="#fff" stroke="#dfe4e7" stroke-width="1.5"/>
-  <rect x="${-r * .42}" y="${-r * .42}" width="${r * .38}" height="${r * .38}" rx="${r * .08}" fill="#4FB2CF"/><rect x="${r * .04}" y="${-r * .42}" width="${r * .38}" height="${r * .38}" rx="${r * .08}" fill="#FD8530"/>
-  <rect x="${-r * .42}" y="${r * .04}" width="${r * .38}" height="${r * .38}" rx="${r * .08}" fill="#3DC045"/><rect x="${r * .04}" y="${r * .04}" width="${r * .38}" height="${r * .38}" rx="${r * .08}" fill="#8A3DB9"/>
+  <circle r="${r + 6}" fill="none" stroke="#7B2D3B" stroke-width="2.5" opacity=".45"><animate attributeName="r" from="${r}" to="${r * 1.7}" dur="2.2s" repeatCount="indefinite"/><animate attributeName="opacity" from=".6" to="0" dur="2.2s" repeatCount="indefinite"/></circle>
+  <g transform="translate(${-r},${-r}) scale(${(2 * r) / 260})">${STICKER_FACE(260).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "")}</g>
 </g>`;
 
 const svg = (inner, bg = "#fbf8f3") => `<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true"><rect width="400" height="300" rx="22" fill="${bg}"/>${inner}</svg>`;
@@ -12,9 +11,9 @@ const svg = (inner, bg = "#fbf8f3") => `<svg viewBox="0 0 400 300" xmlns="http:/
 export const ART = {
   scrapbooks: svg(`
     <g transform="rotate(-4 200 150)"><rect x="80" y="38" width="240" height="224" rx="6" fill="#fff" filter="drop-shadow(0 8px 14px rgba(0,0,0,.12))"/>
-    <rect x="98" y="56" width="110" height="92" rx="3" fill="#9cc9dd"/><path d="M98 120 L150 96 L208 128 L208 148 L98 148Z" fill="#b48a5a"/>
-    <rect x="214" y="56" width="88" height="56" rx="3" fill="#f0b27a"/><rect x="214" y="118" width="40" height="30" rx="3" fill="#FD8530"/><rect x="262" y="118" width="40" height="30" rx="3" fill="#4FB2CF"/>
-    <rect x="98" y="154" width="64" height="44" rx="3" fill="#3DC045"/><rect x="168" y="154" width="134" height="88" rx="3" fill="#e9c79c"/><rect x="98" y="204" width="64" height="38" rx="3" fill="#8A3DB9"/></g>
+    <rect x="98" y="56" width="110" height="92" rx="3" fill="#c9a38a"/><path d="M98 120 L150 96 L208 128 L208 148 L98 148Z" fill="#b48a5a"/>
+    <rect x="214" y="56" width="88" height="56" rx="3" fill="#f0b27a"/><rect x="214" y="118" width="40" height="30" rx="3" fill="#A87B3D"/><rect x="262" y="118" width="40" height="30" rx="3" fill="#7B2D3B"/>
+    <rect x="98" y="154" width="64" height="44" rx="3" fill="#5E7A66"/><rect x="168" y="154" width="134" height="88" rx="3" fill="#e9c79c"/><rect x="98" y="204" width="64" height="38" rx="3" fill="#3F5A4A"/></g>
     ${STK(298, 238, 17)}`),
   memorials: svg(`
     <rect x="0" y="236" width="400" height="64" fill="#e9e2d8"/>
@@ -32,10 +31,10 @@ export const ART = {
     <path d="M310 176 V152 M310 176 L328 186" stroke="#5b4a3a" stroke-width="3.5" stroke-linecap="round"/>
     ${STK(165, 196, 18)}`),
   family: svg(`
-    <rect x="62" y="64" width="150" height="190" rx="8" fill="#4FB2CF"/><rect x="62" y="64" width="16" height="190" fill="#2E8FAD"/>
-    <circle cx="146" cy="128" r="30" fill="#f4c542"/><path d="M96 220 Q146 168 196 220Z" fill="#3DC045"/><text x="92" y="98" font-family="Mulish,sans-serif" font-weight="800" font-size="15" fill="#fff">Goodnight, Moon Bear</text>
+    <rect x="62" y="64" width="150" height="190" rx="8" fill="#7B2D3B"/><rect x="62" y="64" width="16" height="190" fill="#5E1F2B"/>
+    <circle cx="146" cy="128" r="30" fill="#f4c542"/><path d="M96 220 Q146 168 196 220Z" fill="#5E7A66"/><text x="92" y="98" font-family="Mulish,sans-serif" font-weight="800" font-size="15" fill="#fff">Goodnight, Moon Bear</text>
     <rect x="232" y="78" width="120" height="150" rx="4" fill="#fff" transform="rotate(5 292 153)"/>
-    <g transform="rotate(5 292 153)"><circle cx="270" cy="118" r="16" fill="none" stroke="#FD8530" stroke-width="5"/><path d="M262 160 l10 -26 l10 26 M290 120 h40 M300 104 l14 28" stroke="#8A3DB9" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M250 200 q40 -30 80 0" stroke="#3DC045" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+    <g transform="rotate(5 292 153)"><circle cx="270" cy="118" r="16" fill="none" stroke="#A87B3D" stroke-width="5"/><path d="M262 160 l10 -26 l10 26 M290 120 h40 M300 104 l14 28" stroke="#3F5A4A" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M250 200 q40 -30 80 0" stroke="#5E7A66" stroke-width="6" fill="none" stroke-linecap="round"/></g>
     ${STK(186, 230, 17)}${STK(326, 214, 15)}`),
   weddings: svg(`
     <rect x="70" y="60" width="260" height="180" rx="10" fill="#fff" filter="drop-shadow(0 8px 14px rgba(0,0,0,.1))"/><rect x="198" y="60" width="4" height="180" fill="#eee7df"/>
@@ -45,7 +44,7 @@ export const ART = {
     ${STK(306, 210, 16)}`, "#fbf3f3"),
   "memory-care": svg(`
     <rect x="58" y="44" width="284" height="212" rx="10" fill="#c9a77c"/><rect x="70" y="56" width="260" height="188" rx="4" fill="#f6efe4"/>
-    <rect x="86" y="72" width="70" height="56" rx="3" fill="#9cc9dd"/><rect x="166" y="72" width="70" height="56" rx="3" fill="#f0b27a"/><rect x="246" y="72" width="68" height="56" rx="3" fill="#c2e3c5"/>
+    <rect x="86" y="72" width="70" height="56" rx="3" fill="#c9a38a"/><rect x="166" y="72" width="70" height="56" rx="3" fill="#f0b27a"/><rect x="246" y="72" width="68" height="56" rx="3" fill="#c2e3c5"/>
     <rect x="86" y="140" width="110" height="80" rx="3" fill="#e9c79c"/><text x="210" y="160" font-family="Caveat,cursive" font-size="24" fill="#5b4a3a">Ruth's family</text>
     <rect x="210" y="174" width="96" height="5" rx="2.5" fill="#dccfbd"/><rect x="210" y="188" width="80" height="5" rx="2.5" fill="#dccfbd"/>
     ${STK(121, 100, 12)}${STK(201, 100, 12)}${STK(280, 100, 12)}${STK(141, 180, 14)}`, "#f3f0fa"),
@@ -54,12 +53,12 @@ export const ART = {
     <circle cx="200" cy="160" r="80" fill="#c8453a"/><path d="M128 140 Q200 120 272 140" stroke="#f4d58a" stroke-width="8" fill="none"/><path d="M124 180 Q200 200 276 180" stroke="#f4d58a" stroke-width="8" fill="none"/>
     <circle cx="170" cy="122" r="12" fill="#e66a5d" opacity=".6"/>
     <text x="200" y="262" text-anchor="middle" font-family="Caveat,cursive" font-size="26" fill="#2f6b3a">Christmas 2026</text>
-    <path d="M40 270 l14 -30 l14 30z M330 274 l16 -36 l16 36z" fill="#3DC045"/>
+    <path d="M40 270 l14 -30 l14 30z M330 274 l16 -36 l16 36z" fill="#5E7A66"/>
     ${STK(200, 162, 20)}`, "#eef5ee"),
   baby: svg(`
     <rect x="96" y="44" width="208" height="214" rx="10" fill="#f6d8c8" filter="drop-shadow(0 8px 14px rgba(0,0,0,.1))"/><rect x="96" y="44" width="18" height="214" rx="6" fill="#ecc0aa"/>
     <text x="136" y="92" font-family="Caveat,cursive" font-size="30" fill="#8a5a62">Baby's first year</text>
-    <rect x="132" y="108" width="80" height="70" rx="4" fill="#fff"/><circle cx="172" cy="138" r="18" fill="#f3c9a8"/><path d="M146 178 q26 -28 52 0" fill="#9cc9dd"/>
+    <rect x="132" y="108" width="80" height="70" rx="4" fill="#fff"/><circle cx="172" cy="138" r="18" fill="#f3c9a8"/><path d="M146 178 q26 -28 52 0" fill="#c9a38a"/>
     <path d="M232 120 c10 -14 30 -14 30 4 c0 14 -30 30 -30 30 c0 0 -30 -16 -30 -30 c0 -18 20 -18 30 -4z" fill="#e86a9a" opacity=".8"/>
     <rect x="132" y="196" width="110" height="6" rx="3" fill="#e8b8a2"/><rect x="132" y="212" width="84" height="6" rx="3" fill="#e8b8a2"/>
     ${STK(262, 210, 17)}`, "#fdf3ee"),
@@ -69,13 +68,13 @@ export const ART = {
     <circle cx="160" cy="98" r="2" fill="#fff"/><circle cx="180" cy="92" r="2" fill="#fff"/><circle cx="200" cy="98" r="2" fill="#fff"/><circle cx="180" cy="108" r="2" fill="#fff"/>
     <rect x="114" y="160" width="68" height="70" rx="3" fill="#d8cdb8"/><circle cx="148" cy="188" r="14" fill="#a89c84"/><path d="M126 230 q22 -26 44 0" fill="#a89c84"/>
     <rect x="216" y="160" width="14" height="22" fill="#2c4a7a"/><rect x="230" y="160" width="14" height="22" fill="#c8453a"/><circle cx="230" cy="198" r="14" fill="#d9b25a"/>
-    <rect x="262" y="160" width="14" height="22" fill="#3DC045"/><circle cx="269" cy="198" r="11" fill="#c9cfd4"/>
+    <rect x="262" y="160" width="14" height="22" fill="#5E7A66"/><circle cx="269" cy="198" r="11" fill="#c9cfd4"/>
     ${STK(286, 226, 15)}`, "#eef1f5"),
 };
 
 export const INDUSTRIES = [
   {
-    slug: "scrapbooks", name: "Scrapbooks & photo albums", color: "#4FB2CF", short: "Let every page tell the story behind the photos.",
+    slug: "scrapbooks", name: "Scrapbooks & photo albums", color: "#7B2D3B", short: "Let every page tell the story behind the photos.",
     eyebrow: "For scrapbookers", title: "Let your pages <b>tell their stories</b>",
     lead: "Photos show what happened. Your voice tells why. Add a Tapsake to a finished page and record the story behind it, so anyone who taps it hears it from you.",
     uses: [["Family albums", "The people, the places, and the stories nobody wrote down."], ["Travel journals", "What it smelled like, what went wrong, and why you'd go back."], ["Heritage pages", "Explain old photos while you still remember who's who."], ["Yearbooks and memory books", "A message for each season, each year, each milestone."]],
@@ -105,7 +104,7 @@ export const INDUSTRIES = [
     product: "stickers",
   },
   {
-    slug: "family", name: "Grandparents & grandkids", color: "#3DC045", short: "Bedtime stories in Grandma's voice, any night of the week.",
+    slug: "family", name: "Grandparents & grandkids", color: "#5E7A66", short: "Bedtime stories in Grandma's voice, any night of the week.",
     eyebrow: "For families near and far", title: "Grandma's voice, <b>any night of the week</b>",
     lead: "Read a picture book aloud once and put a Tapsake inside the cover. Now your grandkids can hear you read it at bedtime, even from across the country.",
     uses: [["Bedtime storybooks", "Record yourself reading the whole book, page turns and all."], ["Kids' artwork", "Let your child explain their masterpiece in their own words."], ["Baby books", "First words, first laughs, and the story of the day they were born."], ["Letters for the future", "A message to open at graduation, a wedding, or their 18th birthday."]],
@@ -125,7 +124,7 @@ export const INDUSTRIES = [
     product: "stickers",
   },
   {
-    slug: "memory-care", name: "Senior living & memory care", color: "#8A3DB9", short: "Familiar voices on photo boards, memory boxes and life-story books.",
+    slug: "memory-care", name: "Senior living & memory care", color: "#3F5A4A", short: "Familiar voices on photo boards, memory boxes and life-story books.",
     eyebrow: "For communities and caregivers", title: "Familiar voices, <b>right where they're needed</b>",
     lead: "Families can record a message, a favorite song or a shared memory, and residents and staff can tap to hear it any time. It needs no batteries, no charging and no device in the room.",
     uses: [["Photo and memory boards", "Each photo tells who's in it and why it matters."], ["Memory boxes by the door", "Help residents and staff recognize a room, with a familiar voice."], ["Life-story books", "Residents share their own stories for family to keep."], ["Activity programs", "Reminiscence sessions where residents record their memories."]],
