@@ -609,6 +609,11 @@ async function streamAudio(req, env, id) {
   const size = head.size;
   const type = head.httpMetadata?.contentType || tag.mime || "audio/mp4";
   const base = { "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600", ETag: head.httpEtag };
+  if (new URL(req.url).searchParams.get("dl") === "1") {
+    const ext = type.includes("wav") ? "wav" : type.includes("webm") ? "webm" : type.includes("mpeg") ? "mp3" : "m4a";
+    const name = (tag.title || "Tapsakes story").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) || "Tapsakes story";
+    base["Content-Disposition"] = `attachment; filename="${name}.${ext}"`;
+  }
 
   const range = req.headers.get("Range");
   const mm = range && range.match(/^bytes=(\d*)-(\d*)$/);
@@ -655,7 +660,7 @@ async function packDashboard(req, env) {
   const colors = ["var(--teal)", "var(--orange)", "var(--green)", "var(--purple)"];
   const items = tags.map((t, i) => `<li><span class="num" style="background:${t.audio_key ? colors[i % 4] : "#c3c9cd"}">${i + 1}</span>
       <div style="flex:1;min-width:0"><a href="/t/${t.id}" style="font-weight:700;text-decoration:none;color:var(--ink)">${esc(t.title || (t.audio_key ? "Untitled story" : "Blank tag"))}</a>
-      <div class="small muted">${t.audio_key ? `${fmtTime(t.duration) ? fmtTime(t.duration) + " · " : ""}${t.plays} play${t.plays === 1 ? "" : "s"}` : "No story yet"} · <a href="/t/${t.id}/record${t.audio_key ? "?edit=1" : ""}">${t.audio_key ? "Change" : "Record"}</a></div></div>
+      <div class="small muted">${t.audio_key ? `${fmtTime(t.duration) ? fmtTime(t.duration) + " · " : ""}${t.plays} play${t.plays === 1 ? "" : "s"}` : "No story yet"} · <a href="/t/${t.id}/record${t.audio_key ? "?edit=1" : ""}">${t.audio_key ? "Change" : "Record"}</a>${t.audio_key ? ` · <a href="/a/${t.id}?dl=1">Save a copy</a>` : ""}</div></div>
       ${t.audio_key ? `<button class="mini" data-src="/a/${t.id}?v=${t.updated_at}" aria-label="Play">▶</button>` : ""}</li>`).join("");
   const grid = Array.from({ length: pack.size }, (_, i) => `<i class="${i < used ? ["t", "o", "g", "p"][i % 4] : ""}"></i>`).join("");
   return html(env, "My pack", `

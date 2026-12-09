@@ -56,6 +56,13 @@ export const ART = {
     <text x="200" y="262" text-anchor="middle" font-family="Caveat,cursive" font-size="26" fill="#2f6b3a">Christmas 2026</text>
     <path d="M40 270 l14 -30 l14 30z M330 274 l16 -36 l16 36z" fill="#3DC045"/>
     ${STK(200, 162, 20)}`, "#eef5ee"),
+  baby: svg(`
+    <rect x="96" y="44" width="208" height="214" rx="10" fill="#f6d8c8" filter="drop-shadow(0 8px 14px rgba(0,0,0,.1))"/><rect x="96" y="44" width="18" height="214" rx="6" fill="#ecc0aa"/>
+    <text x="136" y="92" font-family="Caveat,cursive" font-size="30" fill="#8a5a62">Baby's first year</text>
+    <rect x="132" y="108" width="80" height="70" rx="4" fill="#fff"/><circle cx="172" cy="138" r="18" fill="#f3c9a8"/><path d="M146 178 q26 -28 52 0" fill="#9cc9dd"/>
+    <path d="M232 120 c10 -14 30 -14 30 4 c0 14 -30 30 -30 30 c0 0 -30 -16 -30 -30 c0 -18 20 -18 30 -4z" fill="#e86a9a" opacity=".8"/>
+    <rect x="132" y="196" width="110" height="6" rx="3" fill="#e8b8a2"/><rect x="132" y="212" width="84" height="6" rx="3" fill="#e8b8a2"/>
+    ${STK(262, 210, 17)}`, "#fdf3ee"),
   veterans: svg(`
     <rect x="70" y="40" width="260" height="220" rx="8" fill="#4a3a2c"/><rect x="84" y="54" width="232" height="192" rx="3" fill="#243447"/>
     <path d="M110 70 L250 70 L180 140Z" fill="#c8453a"/><path d="M120 74 L240 74 L180 130Z" fill="#fff" opacity=".9"/><path d="M134 80 L226 80 L180 122Z" fill="#2c4a7a"/>
@@ -135,6 +142,16 @@ export const INDUSTRIES = [
     prompts: ["What happened in our family this year?", "What are you thankful for?", "A message for whoever opens this ornament next year.", "Sing the song you always sing together."],
     note: "Stick the sticker on the back of an ornament or inside a card. Curved surfaces work if the sticker can lie mostly flat.",
     faqs: [["Can the person I give it to listen without an app?", "Yes. They just tap it with their phone and press play."], ["Can I keep adding messages each year?", "Use a new sticker for each year's message, or re-record the same one."]],
+    product: "stickers",
+  },
+  {
+    slug: "baby-books", name: "Baby books & first years", color: "#e8906a", short: "Their first laugh, first words, and the stories you tell them.",
+    eyebrow: "For new parents and grandparents", title: "Their first years, <b>out loud</b>",
+    lead: "A baby book holds the dates and the photos. A Tapsake holds the sound: the first giggle, the lullaby you sang, or a message from Grandpa for when they're grown.",
+    uses: [["Baby books", "First laugh, first word, first time they said your name."], ["Nursery frames", "A lullaby or bedtime blessing they can tap again and again."], ["Messages for later", "A letter in your voice, for them to hear at 18 or on their wedding day."], ["Grandparent welcomes", "Grandma and Grandpa say hello from the very first page."]],
+    prompts: ["Tell the story of the day they were born.", "Sing the song you sing at bedtime.", "What do you hope for them?", "Record their own babbling or first words with your phone, then upload it."],
+    note: "The stickers are thin and flat, so baby books still close. Keep them away from little mouths, like any sticker.",
+    faqs: [["Can I upload a recording I already made?", "Yes. On the recording screen, choose Upload an audio file. The sound from a phone video works too."], ["Can I add more as they grow?", "Yes. Each sticker plays its own story, so use one per milestone. A 20 pack covers a lot of firsts."]],
     product: "stickers",
   },
   {

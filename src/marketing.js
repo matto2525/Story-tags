@@ -176,6 +176,7 @@ const SEO = {
   weddings: ["Audio Stickers for Wedding Albums & Guest Books", "Put your vows, toasts and blessings right on the album page. Guests and family tap with a phone to hear them. Great for audio guest books too."],
   "memory-care": ["Family Voice Messages for Senior Living & Memory Care", "Familiar voices on photo boards, memory boxes and life-story books. Families record, and anyone taps with a phone to listen. No batteries, no app."],
   holidays: ["Voice Message Stickers for Ornaments, Cards & Gifts", "Add a recorded message to a Christmas ornament, card or gift tag. Whoever you give it to taps it with a phone to hear your voice. No app needed."],
+  "baby-books": ["Audio Stickers for Baby Books & Nursery Keepsakes", "Add a first laugh, a lullaby or a message from Grandma to any baby book page. Tap with a phone to hear it. No app, no batteries."],
   veterans: ["Record Veterans' Stories for Shadow Boxes, Flags & Photos", "Let veterans and families tell what the medals and photos mean. Add a tap-to-play sticker to a shadow box or flag case and record the story."],
 };
 
@@ -233,7 +234,7 @@ function shopSection(env, interest = "general") {
   <div class="eyebrow">Shop</div><h2>Choose your pack</h2>
   <p class="lead">Every pack includes stickers, your personal pack card, and a large-print guide. No app, no subscription.</p>
   <div class="prods" style="text-align:left">${card(10, p10, buy10, false)}${card(20, p20, buy20, true)}</div>
-  ${live ? `<p class="note">Secure checkout. Ships from Arizona.</p>` : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready.")}
+  ${live ? `<p class="note"><b>Free shipping.</b> Ships the same or next business day from Arizona, and most orders arrive within a week. Sending a gift? Enter their address at checkout. <a href="/shipping">Shipping &amp; returns</a></p>` : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready.")}
 </div></section>`;
 }
 
@@ -297,6 +298,14 @@ const HOME_FAQ = [
     ["Do the stickers need batteries or charging?", "Never. The phone powers the sticker for the moment it's being tapped, the same way a contactless payment card works."],
     ["What can I stick them on?", "Paper, cardstock, wood, plastic, glass and fabric-covered boards. Metal blocks the signal, so put the sticker on a non-metal spot or a small card instead."],
     ["What if I get a new phone?", "Your stories live online, not on your phone. On a new phone, just type your pack code again."],
+    ["How long will my stories stay online?", "There are no monthly fees, and stories stay up as long as Tapsakes is running. Every story is backed up every night."],
+    ["Can I keep my own copy of a story?", "Yes. On your pack page, tap “Save a copy” next to any story to download the audio file to your phone or computer."],
+    ["What happens if Tapsakes ever shuts down?", "We'd post a notice on this website and email customers with as much warning as we can, so you have time to save a copy of every story."],
+    ["Who can hear my stories?", "Anyone who taps the sticker. Story links are random and hidden from search engines, but they aren't password protected, so don't record anything you need kept private. Only someone with your pack code can change or remove a story."],
+    ["What if a sticker stops working?", "Email us a photo and we'll mail you a free replacement."],
+    ["Can I send a pack as a gift?", "Yes. At checkout, enter their name and address as the shipping address and it goes straight to them."],
+    ["How fast does it ship?", "Orders ship the same or next business day by USPS from Arizona, and most arrive within a week. Shipping is free."],
+    ["What is your return policy?", "Unopened packs can be returned within 30 days. Once a pack's code has been used, the sale is final, but we'll always replace a sticker that doesn't work."],
 ];
 
 export async function landing(req, env) {
@@ -306,8 +315,8 @@ export async function landing(req, env) {
 <header class="hero"><div class="w">
   <div>
     <div class="eyebrow">Tap a keepsake. Hear its story.</div>
-    <h1>Give your memories <b>a voice</b></h1>
-    <p class="lead">${esc(app)} are tiny tap-to-play stickers. Record a story, a message or a memory once. Anyone who taps it with their phone hears it, in your voice, for years to come.</p>
+    <h1>Hear their voice <b>every time you turn the page</b></h1>
+    <p class="lead">Grandma telling the story behind the photo. Dad's toast at the wedding. ${esc(app)} are tiny stickers that play a recorded story when anyone taps them with a phone. No app needed.</p>
     <div class="actions"><a class="btn orange" href="#shop">Shop packs</a><a class="btn alt" href="#ideas">See ideas</a></div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
     <form class="quick" method="post" action="/pack/login"><input type="hidden" name="next" value="/pack"><label for="qc">Have a pack?</label><input id="qc" name="code" placeholder="Enter your code" maxlength="12" autocomplete="off" autocapitalize="characters" required><button type="submit">Go</button></form>
@@ -495,16 +504,16 @@ const LEGAL = {
     <h3>Shipping</h3>
     <ul>
       <li>We ship within the United States from Arizona, by USPS.</li>
-      <li>Orders usually ship within 3 business days.</li>
-      <li>You'll get a tracking number by email when your order ships.</li>
+      <li>Shipping is free. Orders ship the same or next business day, and most arrive within a week.</li>
+      <li>Sending a gift? Enter the recipient's name and address as the shipping address at checkout.</li>
     </ul>
     <h3>Returns</h3>
     <ul>
       <li>Unopened packs can be returned within 30 days of delivery for a full refund of the purchase price. Email ${mail} to start a return.</li>
-      <li>Because each pack has its own private code, opened packs can't be returned, but please reach out if something isn't right.</li>
+      <li>Because each pack has its own private code, the sale is final once the pack's code has been used.</li>
     </ul>
     <h3>Stickers that don't work</h3>
-    <p>If a sticker doesn't open a page when tapped, email ${mail} with your pack code and a short description. We'll send a free replacement.</p>
+    <p>If a sticker doesn't open a page when tapped, email ${mail} with your pack code and a photo of the sticker. We'll mail a free replacement.</p>
     <h3>Lost or damaged packages</h3>
     <p>If your package doesn't arrive or arrives damaged, email ${mail} and we'll make it right.</p>`],
 };
