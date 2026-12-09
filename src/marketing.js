@@ -150,6 +150,10 @@ section{padding:84px 0}
 .pack-card b{display:block;font-size:12px;color:var(--muted)}.pack-card span{font-weight:800;letter-spacing:2px;color:var(--teal-d)}
 .qr-fake{width:42px;height:42px;background:repeating-conic-gradient(#33373d 0 25%,#fff 0 50%) 0 0/10px 10px;border-radius:3px}
 .note{color:var(--muted);font-size:16px;text-align:center;margin-top:22px}
+.plist{font-size:21px;line-height:1.5;margin:28px 0;padding-left:28px}.plist li{margin-bottom:12px}
+.prompts-cta{background:#fff4ea}
+.buyfacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 22px;max-width:820px;margin:26px auto 0;text-align:left;font-size:16px;color:var(--ink)}
+.holiday{display:inline-block;margin:24px auto 0;background:#fff4ea;border:2px solid #ffd7b5;border-radius:99px;padding:8px 18px;font-size:17px}
 /* faq */
 .faq{max-width:780px;margin:36px auto 0}
 details{border-bottom:1px solid var(--line);padding:18px 0}summary{font-weight:800;font-size:19px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px}
@@ -220,6 +224,13 @@ function signupForm(interest, title, sub) {
   <form class="signup" method="post" action="/notify"><input type="hidden" name="interest" value="${esc(interest)}"><input type="email" name="email" placeholder="you@email.com" required><button class="btn">Notify me</button></form></div>`;
 }
 
+// Shows a Christmas order-by note from Nov 1 through the cutoff, then hides itself.
+function holidayNote(now = new Date()) {
+  const y = now.getUTCFullYear(), cutoff = Date.UTC(y, 11, 16, 7); // end of Dec 15, Arizona time
+  if (now.getUTCMonth() < 10 || now.getTime() >= cutoff) return "";
+  return `<p class="holiday">🎄 <b>Order by December 15</b> for Christmas delivery.</p>`;
+}
+
 function shopSection(env, interest = "general") {
   const app = env.APP_NAME || "Tapsakes";
   const p10 = env.PRICE_10 || "24.99", p20 = env.PRICE_20 || "44.99";
@@ -234,7 +245,7 @@ function shopSection(env, interest = "general") {
   <div class="eyebrow">Shop</div><h2>Choose your pack</h2>
   <p class="lead">Every pack includes stickers, your personal pack card, and a large-print guide. No app, no subscription.</p>
   <div class="prods" style="text-align:left">${card(10, p10, buy10, false)}${card(20, p20, buy20, true)}</div>
-  ${live ? `<p class="note"><b>Free shipping.</b> Ships the same or next business day from Arizona, and most orders arrive within a week. Sending a gift? Enter their address at checkout. <a href="/shipping">Shipping &amp; returns</a></p>` : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready.")}
+  ${live ? `${holidayNote()}<div class="buyfacts"><span>🚚 <b>Free shipping.</b> Ships the same or next business day, arrives in about 3 to 7 days.</span><span>🎁 <b>Gifting?</b> Enter their address at checkout and it ships straight to them.</span><span>✅ <b>Sticker not working?</b> We mail a free replacement.</span><span>↩️ Unopened packs can be returned within 30 days. <a href="/shipping">Details</a></span></div>` : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready.")}
 </div></section>`;
 }
 
@@ -267,7 +278,7 @@ function ideasGrid(exclude) {
 const IDEAS_CSS = `
 .quick{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-top:22px;background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px 10px 10px 18px;max-width:470px}
 @media(max-width:600px){.quick{flex-wrap:wrap;padding:14px}.quick label{flex-basis:100%}}
-.quick label{font-weight:800;font-size:17px}
+.quick label{font-weight:800;font-size:15px;line-height:1.25}.quick label span{display:block;font-weight:400;font-size:13px;color:var(--muted)}
 .quick input{flex:1;min-width:0;width:100%;text-overflow:clip;font:800 18px Mulish,sans-serif;letter-spacing:2px;text-transform:uppercase;padding:12px 14px;border:2px solid #cfd4d8;border-radius:12px}
 .quick input::placeholder{letter-spacing:0;text-transform:none;font-weight:400;color:#7a7f87}
 .quick button{font:800 17px Mulish,sans-serif;background:var(--teal);color:#fff;border:0;border-radius:12px;padding:13px 22px;cursor:pointer;min-height:48px}
@@ -319,7 +330,7 @@ export async function landing(req, env) {
     <p class="lead">Grandma telling the story behind the photo. Dad's toast at the wedding. ${esc(app)} are tiny stickers that play a recorded story when anyone taps them with a phone. No app needed.</p>
     <div class="actions"><a class="btn orange" href="#shop">Shop packs</a><a class="btn alt" href="#ideas">See ideas</a></div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
-    <form class="quick" method="post" action="/pack/login"><input type="hidden" name="next" value="/pack"><label for="qc">Have a pack?</label><input id="qc" name="code" placeholder="Enter your code" maxlength="12" autocomplete="off" autocapitalize="characters" required><button type="submit">Go</button></form>
+    <form class="quick" method="post" action="/pack/login"><input type="hidden" name="next" value="/pack"><label for="qc">Already have a pack? <span>Enter your code</span></label><input id="qc" name="code" placeholder="Pack code" maxlength="12" autocomplete="off" autocapitalize="characters" required><button type="submit">Go</button></form>
   </div>
   <div class="hero-collage"><div class="tile t1">${ART.scrapbooks}</div><div class="tile t2">${ART.heirlooms}</div><div class="tile t3">${ART.holidays}</div>${phoneMockup()}</div>
 </div></header>
@@ -346,6 +357,13 @@ ${stepsSection(app)}
 
 ${shopSection(env, "general")}
 
+<section class="prompts-cta"><div class="w center">
+  <div class="eyebrow">Free</div><h2>10 questions to ask Mom or Dad while you still can</h2>
+  <p class="lead">A one-page list of story prompts that actually get good answers. Plus first word on new ideas.</p>
+  <form class="signup" method="post" action="/notify"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="you@email.com" required aria-label="Email"><button class="btn orange">Send me the prompts</button></form>
+  <p class="note" style="font-size:14px">You get the list right away. After that, only occasional ideas. No spam, unsubscribe anytime.</p>
+</div></section>
+
 <section id="faq"><div class="w">
   <div class="center"><div class="eyebrow">Questions</div><h2>Good to know</h2></div>
   ${faqBlock(HOME_FAQ)}
@@ -369,7 +387,7 @@ export async function industryPage(req, env, slug) {
     <p class="lead">${esc(ind.lead)}</p>
     <div class="actions">${waitlist ? `<a class="btn orange" href="#notify">Join the list</a><a class="btn alt" href="#shop">Shop indoor packs</a>` : `<a class="btn orange" href="#shop">Shop packs</a><a class="btn alt" href="#uses">See ideas</a>`}</div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
-    <form class="quick" method="post" action="/pack/login"><input type="hidden" name="next" value="/pack"><label for="qc">Have a pack?</label><input id="qc" name="code" placeholder="Enter your code" maxlength="12" autocomplete="off" autocapitalize="characters" required><button type="submit">Go</button></form>
+    <form class="quick" method="post" action="/pack/login"><input type="hidden" name="next" value="/pack"><label for="qc">Already have a pack? <span>Enter your code</span></label><input id="qc" name="code" placeholder="Pack code" maxlength="12" autocomplete="off" autocapitalize="characters" required><button type="submit">Go</button></form>
   </div>
   <div class="ind-art">${ART[ind.slug]}</div>
 </div></header>
@@ -402,6 +420,31 @@ ${havePack}`;
   return page(env, { title: `${st} | ${app}`, desc: sd, body, banner: joinedBanner(url), path: `/for/${ind.slug}`, ld: [faqLd(faqs)] });
 }
 
+const STORY_PROMPTS = [
+  "What is your earliest memory of your own mom or dad?",
+  "How did you meet, and what did you think at first?",
+  "What was the house you grew up in like?",
+  "What job did you hate, and what did it teach you?",
+  "What is the funniest thing that ever happened to our family?",
+  "What recipe do you make that nobody else gets right? Walk me through it.",
+  "What was the hardest year, and how did you get through it?",
+  "What did you want to be when you were 10?",
+  "What is something you have never told us about being young?",
+  "What do you want the grandkids to know about you?",
+];
+
+function promptsPage(env) {
+  const app = env.APP_NAME || "Tapsakes";
+  const body = `<section><div class="w" style="max-width:720px">
+  <div class="center"><div class="eyebrow">Your free list</div><h1 style="font-size:40px">10 questions to ask Mom or Dad</h1>
+  <p class="lead">Ask one at a time, let them wander, and press record. The best stories usually come after the first answer.</p></div>
+  <ol class="plist">${STORY_PROMPTS.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>
+  <p class="center"><button class="btn alt" onclick="print()">Print this list</button> <a class="btn orange" href="/#shop">Put their answers on a keepsake</a></p>
+  <p class="note">Tip: you can upload a recording you made on your phone, so you don't need a sticker to start asking.</p>
+</div></section>`;
+  return page(env, { title: `10 questions to ask Mom or Dad | ${app}`, desc: "Story prompts that get good answers.", body, path: "/notify" });
+}
+
 export async function notify(req, env) {
   const f = await req.formData();
   const email = String(f.get("email") || "").trim().toLowerCase().slice(0, 200);
@@ -410,6 +453,7 @@ export async function notify(req, env) {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS waitlist (email TEXT NOT NULL, interest TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (email, interest))").run();
     await env.DB.prepare("INSERT OR IGNORE INTO waitlist (email, interest, created_at) VALUES (?, ?, ?)").bind(email, interest, Date.now()).run();
   }
+  if (interest === "prompts") return promptsPage(env);
   const back = bySlug(interest.replace(/^bulk-/, "")) ? `/for/${interest.replace(/^bulk-/, "")}` : "/";
   return new Response(null, { status: 303, headers: { Location: `${back}?joined=1` } });
 }
