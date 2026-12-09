@@ -16,7 +16,7 @@ CANONICAL_HOST = "tapsakes.com"
 ANALYTICS_TOKEN = "a54232fa276a46c1b8476c8eea0b80bc"
 # Ads and analytics (load only after the visitor taps OK on the cookie banner). Leave empty to turn off.
 META_PIXEL_ID = ""
-GA4_ID = ""
+GA4_ID = "G-JRSR7YS3FZ"
 FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61597346583506"
 # Max recording length in seconds
 MAX_SECONDS = "300"
