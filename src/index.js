@@ -59,6 +59,9 @@ async function route(req, env) {
   if (p === "/sitemap.xml") return sitemap(env);
 
   let r;
+  // TagWriter's mirror can add "?uid=<chip serial>"; send those to the chip's own page.
+  if (/^\/t\/[^/]*$/.test(p) && m === "GET" && /^[0-9A-Fa-f]{14}$/.test(url.searchParams.get("uid") || "") && !/^0+$/.test(url.searchParams.get("uid")))
+    return redirect(`/t/${url.searchParams.get("uid").toUpperCase()}`);
   if ((r = p.match(/^\/t\/([^/]+)$/)) && m === "GET") return tagPage(req, env, normTag(r[1]));
   if ((r = p.match(/^\/t\/([^/]+)\/record$/)) && m === "GET") return recordPage(req, env, normTag(r[1]));
   if ((r = p.match(/^\/api\/t\/([^/]+)$/)) && m === "POST") return saveRecording(req, env, normTag(r[1]));
