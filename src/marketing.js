@@ -27,15 +27,26 @@ function pageMockup() {
 }
 
 // Phone mockup showing the listener screen.
-function phoneMockup() {
+function phoneMockup(demo) {
+  const fmt = (d) => { d = Math.round(d || 0); return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, "0")}`; };
+  const play = `<svg class="pl" viewBox="0 0 24 24" width="30" height="30" fill="#fff"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><svg class="pz" viewBox="0 0 24 24" width="28" height="28" fill="#fff"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>`;
   return `<div class="phone"><div class="notch"></div><div class="screen">
     <div class="ps-top">${LOGO}<b>Tapsakes</b></div>
     <div class="ps-tiles">${Array.from({ length: 16 }, (_, i) => `<i class="${["t", "o", "", "g", "p", "", "t", "", "o", "g", "", "p", "t", "", "o", ""][i]}"></i>`).join("")}</div>
-    <div class="ps-title">Wild horses at Salt River</div>
-    <div class="ps-by">Told by Grandma</div>
-    <div class="ps-play"><svg viewBox="0 0 24 24" width="30" height="30" fill="#fff"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></div>
-    <div class="ps-bar"><div></div></div><div class="ps-times"><span>0:42</span><span>2:15</span></div>
-  </div></div>`;
+    <div class="ps-title">${demo ? esc(demo.title || "A sample story") : "Wild horses at Salt River"}</div>
+    <div class="ps-by">${demo ? (demo.author ? `Told by ${esc(demo.author)}` : "Tap play to listen") : "Told by Grandma"}</div>
+    ${demo ? `<button type="button" class="ps-play live" id="demoPlay" aria-label="Play a sample story">${play}</button>` : `<div class="ps-play" aria-hidden="true">${play}</div>`}
+    <div class="ps-bar"><div id="demoBar"${demo ? ` style="width:0"` : ""}></div></div><div class="ps-times"><span id="demoCur">${demo ? "0:00" : "0:42"}</span><span>${demo ? fmt(demo.duration) : "2:15"}</span></div>
+  </div></div>${demo ? `<script>(function(){var b=document.getElementById("demoPlay"),a=new Audio("/a/${esc(demo.id)}"),bar=document.getElementById("demoBar"),cur=document.getElementById("demoCur");a.preload="none";
+function f(s){s=Math.floor(s||0);return Math.floor(s/60)+":"+("0"+s%60).slice(-2)}
+window.playDemo=function(){if(a.paused){a.play();b.classList.add("on")}else{a.pause();b.classList.remove("on")}};b.onclick=window.playDemo;
+a.ontimeupdate=function(){bar.style.width=(a.currentTime/(a.duration||1)*100)+"%";cur.textContent=f(a.currentTime)};a.onended=function(){b.classList.remove("on")};})();</script>` : ""}`;
+}
+
+// The homepage demo plays a real recording on the sticker DEMO_TAG (default DEMOSTORY), once one is recorded.
+async function getDemo(env) {
+  const id = env.DEMO_TAG || "DEMOSTORY";
+  try { return await env.DB.prepare("SELECT id, title, author, duration FROM tags WHERE id = ? AND audio_key IS NOT NULL").bind(id).first(); } catch { return null; }
 }
 
 // Product pack mockup: envelope-style pack with card + stickers.
@@ -104,7 +115,7 @@ section{padding:84px 0}
 .ps-tiles i{aspect-ratio:1;border-radius:3px;background:#eef1f3}.ps-tiles i.t{background:var(--teal)}.ps-tiles i.o{background:var(--orange)}.ps-tiles i.g{background:var(--green)}.ps-tiles i.p{background:var(--purple)}
 .ps-title{font-size:15px;text-align:center;line-height:1.2;font-weight:600}
 .ps-by{font-size:11px;color:var(--muted);margin:4px 0 12px}
-.ps-play{width:64px;height:64px;border-radius:50%;background:var(--teal);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(123,45,59,.45);padding-left:4px}
+.ps-play{width:64px;height:64px;border-radius:50%;background:var(--teal);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(123,45,59,.45);padding-left:4px;border:0}.ps-play.live{cursor:pointer;animation:pulse 2s infinite}.ps-play .pz,.ps-play.on .pl{display:none}.ps-play.on .pz{display:block}.ps-play.on{padding-left:0;animation:none}@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(123,45,59,.5)}70%{box-shadow:0 0 0 16px rgba(123,45,59,0)}100%{box-shadow:0 0 0 0 rgba(123,45,59,0)}}
 .ps-bar{width:100%;height:6px;background:#e9edef;border-radius:9px;margin-top:16px;overflow:hidden}.ps-bar div{width:32%;height:100%;background:var(--teal)}
 .ps-times{width:100%;display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:4px}
 /* steps */
@@ -202,13 +213,13 @@ function page(env, { title, desc, body, banner = "", path = "/", ld = [] }) {
 <meta property="og:image" content="${base}/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${base}/og.jpg">
 ${ldTags}
-<meta name="theme-color" content="#7B2D3B"><link rel="icon" type="image/png" href="/icon-180.png"><link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="theme-color" content="#7B2D3B"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3"><link rel="apple-touch-icon" href="/icon-180.png?v=3">
 ${FONTS}<style>${CSS}${IDEAS_CSS}</style></head><body>
 <nav><div class="w"><a class="brand" href="/">${LOGO}${esc(app)}</a>
   <div class="links"><a href="/#ideas">Ideas</a><a href="/#how">How it works</a><a href="/pack">My pack</a><a class="cta" href="/#shop">Shop</a></div></div></nav>
 ${banner}
 ${body}
-<footer><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Tap a keepsake. Hear its story.</div>
+<footer><div class="w"><form class="signup" method="post" action="/notify" style="margin:0 0 26px;max-width:560px;flex-basis:100%"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="Email for 10 free story prompts" required aria-label="Email"><button class="btn">Get the prompts</button></form></div><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Tap a keepsake. Hear its story.</div>
 <div><a href="/#ideas">Ideas</a><a href="/help">Help</a><a href="/pack">My pack</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
 ${env.ANALYTICS_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${env.ANALYTICS_TOKEN}"}'></script>` : ""}</body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
@@ -221,11 +232,26 @@ function signupForm(interest, title, sub) {
   <form class="signup" method="post" action="/notify"><input type="hidden" name="interest" value="${esc(interest)}"><input type="email" name="email" placeholder="you@email.com" required><button class="btn">Notify me</button></form></div>`;
 }
 
-// Shows a Christmas order-by note from Nov 1 through the cutoff, then hides itself.
+// Christmas order-by note, shown Nov 1 through the cutoff. CUTOFF_DAY is the last December day to order
+// (11:59 pm Arizona time). Orders ship by the next business day; USPS Ground takes 3 to 7 business days.
+const CUTOFF_DAY = 14;
+function holidayCutoff(now = new Date()) {
+  const y = now.getUTCFullYear(), end = Date.UTC(y, 11, CUTOFF_DAY + 1, 7); // midnight Arizona (UTC-7)
+  if (now.getUTCMonth() < 10 || now.getTime() >= end) return null;
+  const d = new Date(Date.UTC(y, 11, CUTOFF_DAY, 12));
+  return { day: d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }), short: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) };
+}
 function holidayNote(now = new Date()) {
-  const y = now.getUTCFullYear(), cutoff = Date.UTC(y, 11, 16, 7); // end of Dec 15, Arizona time
-  if (now.getUTCMonth() < 10 || now.getTime() >= cutoff) return "";
-  return `<p class="holiday">🎄 <b>Order by December 15</b> for Christmas delivery.</p>`;
+  const c = holidayCutoff(now);
+  if (!c) return "";
+  return `<p class="holiday">🎄 <b>For Christmas, order by ${c.day}, 11:59 pm Arizona time.</b> Those orders ship by the next business day.</p>`;
+}
+
+function offerStrip(env) {
+  const c = holidayCutoff();
+  const per = (parseFloat(env.PRICE_30 || "59.99") / 30).toFixed(2);
+  return `<div class="offer"><div><b>10 stories for $${esc(env.PRICE_10 || "24.99")}</b><span>As low as $${per} a story</span></div><div><b>Free shipping</b><span>Ships in 1 business day</span></div>${c ? `<div><b>🎄 Order by ${esc(c.short)}</b><span>for Christmas</span></div>` : ""}</div>
+  <p class="havecode">Already have a pack? <a href="/pack">Enter your code</a></p>`;
 }
 
 function shopSection(env, interest = "general") {
@@ -237,18 +263,18 @@ function shopSection(env, interest = "general") {
   ].filter((t) => t.link || !(env.BUY_URL_10));
   const base = parseFloat(env.PRICE_10 || "24.99");
   const live = !!env.BUY_URL_10;
-  const buyBtn = (t) => t.link ? `<a class="btn${t.best ? " orange" : ""}" style="width:100%" href="${esc(t.link)}">${t.packs === 1 ? "Buy 1 pack" : `Buy ${t.packs} packs`}</a>` : `<a class="btn" style="width:100%" href="#notify">Get notified when it's ready</a>`;
+  const buyBtn = (t) => t.link ? `<a class="btn${t.best ? " orange" : ""}" style="width:100%" href="${esc(t.link)}">${t.packs === 1 ? "Buy 1 pack" : `Buy ${t.packs} packs`} · $${esc(t.price)}</a>` : `<a class="btn" style="width:100%" href="#notify">Get notified when it's ready</a>`;
   const card = (t) => {
     const n = t.packs * 10, save = Math.round(base * t.packs - parseFloat(t.price));
     return `<div class="prod${t.best ? " best" : ""}">${t.best ? `<div class="badge">Most popular</div>` : ""}${packMockup(n)}<h3>${t.packs === 1 ? "1 pack" : `${t.packs} packs`} <span style="font-weight:400;color:var(--muted)">· ${n} stickers</span></h3><div class="price">$${esc(t.price)}</div><div class="per">$${(parseFloat(t.price) / n).toFixed(2)} per story${save > 0 ? ` · <b style="color:#1f7a3a">Save $${save}</b>` : ""}</div>
-      <ul class="incl"><li>${n} ${esc(app)} stickers</li><li>${t.packs === 1 ? "Your private pack code" : "Pack codes you can combine into one"}</li><li>Simple step-by-step card</li><li>Unlimited listening, no monthly fees</li></ul>
+      <ul class="incl"><li>${n} ${esc(app)} stickers</li><li>${t.packs === 1 ? "Your private pack code" : "Pack codes you can combine into one"}</li><li>Simple step-by-step card</li><li>Unlimited listening, no monthly fees</li><li><b>Free shipping</b></li></ul>
       ${buyBtn(t)}</div>`;
   };
   return `<section class="shop" id="shop"><div class="w center">
   <div class="eyebrow">Shop</div><h2>How many stories will you tell?</h2>
   <p class="lead">Most families fill a pack faster than they expect. One sticker per page, photo or keepsake.</p>
   <div class="prods ${tiers.length === 3 ? "three" : tiers.length === 1 ? "one" : ""}" style="text-align:left">${tiers.map(card).join("")}</div>
-  ${live ? `${holidayNote()}<div class="buyfacts"><span>🚚 <b>Free shipping.</b> Ships the same or next business day, arrives in about 3 to 7 days.</span><span>🎁 <b>Gifting?</b> Enter their address at checkout and it ships straight to them.</span><span>✅ <b>Sticker not working?</b> We mail a free replacement.</span><span>↩️ Unopened packs can be returned within 30 days. <a href="/shipping">Details</a></span></div>` : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready.")}
+  ${live ? `${holidayNote()}<div class="buyfacts"><span>🚚 <b>Free shipping.</b> Ships the same or next business day by USPS, then arrives in 3 to 7 business days.</span><span>🎁 <b>Gifting?</b> Enter their address at checkout and it ships straight to them.</span><span>✅ <b>Sticker not working?</b> We mail a free replacement.</span><span>↩️ Unopened packs can be returned within 30 days. <a href="/shipping">Details</a></span></div>` : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready.")}
 </div></section>`;
 }
 
@@ -279,6 +305,7 @@ function ideasGrid(exclude) {
 }
 
 const IDEAS_CSS = `
+.offer{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;max-width:560px}.offer div{flex:1 1 150px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 14px}.offer b{display:block;font-size:16px;line-height:1.3;color:var(--ink)}.offer span{display:block;font-size:14px;line-height:1.35;color:var(--muted)}.havecode{font-size:15px;color:var(--muted);margin:12px 0 0}.havecode a{color:var(--teal-d);font-weight:700}
 .quick{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-top:22px;background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px 10px 10px 18px;max-width:470px}
 @media(max-width:600px){.quick{flex-wrap:wrap;padding:14px}.quick label{flex-basis:100%}}
 .quick label{font-weight:800;font-size:15px;line-height:1.25}.quick label span{display:block;font-weight:400;font-size:13px;color:var(--muted)}
@@ -318,12 +345,20 @@ const HOME_FAQ = [
     ["Who can hear my stories?", "Anyone who taps the sticker. Story links are random and hidden from search engines, but they aren't password protected, so don't record anything you need kept private. Only someone with your pack code can change or remove a story."],
     ["What if a sticker stops working?", "Email us a photo and we'll mail you a free replacement."],
     ["Can I send a pack as a gift?", "Yes. At checkout, enter their name and address as the shipping address and it goes straight to them."],
-    ["How fast does it ship?", "Orders ship the same or next business day by USPS from Arizona, and most arrive within a week. Shipping is free."],
+    ["How fast does it ship?", "Orders ship the same or next business day by USPS from Arizona, then arrive in 3 to 7 business days. Shipping is free."],
     ["What is your return policy?", "Unopened packs can be returned within 30 days. Once a pack's code has been used, the sale is final, but we'll always replace a sticker that doesn't work."],
 ];
 
+const PROMPTS_CTA = `<section class="prompts-cta"><div class="w center">
+  <div class="eyebrow">Free</div><h2>10 questions to ask Mom or Dad while you still can</h2>
+  <p class="lead">A one-page list of story prompts that actually get good answers.</p>
+  <form class="signup" method="post" action="/notify"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="you@email.com" required aria-label="Email"><button class="btn orange">Show me the prompts</button></form>
+  <p class="note" style="font-size:14px">The list opens on the next page, ready to print. After that, only occasional new ideas by email. Unsubscribe anytime.</p>
+</div></section>`;
+
 export async function landing(req, env) {
   const url = new URL(req.url);
+  const demo = await getDemo(env);
   const app = env.APP_NAME || "Tapsakes";
   const body = `
 <header class="hero"><div class="w">
@@ -331,11 +366,11 @@ export async function landing(req, env) {
     <div class="eyebrow">Tap a keepsake. Hear its story.</div>
     <h1>Hear their voice <b>every time you turn the page</b></h1>
     <p class="lead">Grandma telling the story behind the photo. Dad's toast at the wedding. ${esc(app)} are tiny stickers that play a recorded story when anyone taps them with a phone. No app needed.</p>
-    <div class="actions"><a class="btn orange" href="#shop">Shop packs</a><a class="btn alt" href="#ideas">See ideas</a></div>
+    <div class="actions"><a class="btn orange" href="#shop">Shop packs</a>${demo ? `<button type="button" class="btn alt" onclick="playDemo()">▶ Hear a real story</button>` : `<a class="btn alt" href="#ideas">See ideas</a>`}</div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
-    <form class="quick" method="post" action="/pack/login"><input type="hidden" name="next" value="/pack"><label for="qc">Already have a pack? <span>Enter your code</span></label><input id="qc" name="code" placeholder="Pack code" maxlength="12" autocomplete="off" autocapitalize="characters" required><button type="submit">Go</button></form>
+    ${offerStrip(env)}
   </div>
-  <div class="hero-collage"><div class="tile t1">${ART.scrapbooks}</div><div class="tile t2">${ART.heirlooms}</div><div class="tile t3">${ART.holidays}</div>${phoneMockup()}</div>
+  <div class="hero-collage"><div class="tile t1">${ART.scrapbooks}</div><div class="tile t2">${ART.heirlooms}</div><div class="tile t3">${ART.holidays}</div>${phoneMockup(demo)}</div>
 </div></header>
 
 ${stepsSection(app)}
@@ -360,12 +395,7 @@ ${stepsSection(app)}
 
 ${shopSection(env, "general")}
 
-<section class="prompts-cta"><div class="w center">
-  <div class="eyebrow">Free</div><h2>10 questions to ask Mom or Dad while you still can</h2>
-  <p class="lead">A one-page list of story prompts that actually get good answers. Plus first word on new ideas.</p>
-  <form class="signup" method="post" action="/notify"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="you@email.com" required aria-label="Email"><button class="btn orange">Send me the prompts</button></form>
-  <p class="note" style="font-size:14px">You get the list right away. After that, only occasional ideas. No spam, unsubscribe anytime.</p>
-</div></section>
+${PROMPTS_CTA}
 
 <section id="faq"><div class="w">
   <div class="center"><div class="eyebrow">Questions</div><h2>Good to know</h2></div>
@@ -390,7 +420,7 @@ export async function industryPage(req, env, slug) {
     <p class="lead">${esc(ind.lead)}</p>
     <div class="actions">${waitlist ? `<a class="btn orange" href="#notify">Join the list</a><a class="btn alt" href="#shop">Shop indoor packs</a>` : `<a class="btn orange" href="#shop">Shop packs</a><a class="btn alt" href="#uses">See ideas</a>`}</div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
-    <form class="quick" method="post" action="/pack/login"><input type="hidden" name="next" value="/pack"><label for="qc">Already have a pack? <span>Enter your code</span></label><input id="qc" name="code" placeholder="Pack code" maxlength="12" autocomplete="off" autocapitalize="characters" required><button type="submit">Go</button></form>
+    ${offerStrip(env)}
   </div>
   <div class="ind-art">${ART[ind.slug]}</div>
 </div></header>
@@ -411,6 +441,8 @@ export async function industryPage(req, env, slug) {
 ${stepsSection(app)}
 
 ${shopSection(env, ind.slug)}
+
+${PROMPTS_CTA}
 
 <section><div class="w">
   <div class="center"><div class="eyebrow">Questions</div><h2>Good to know</h2></div>
@@ -550,7 +582,8 @@ const LEGAL = {
     <h3>Shipping</h3>
     <ul>
       <li>We ship within the United States from Arizona, by USPS.</li>
-      <li>Shipping is free. Orders ship the same or next business day, and most arrive within a week.</li>
+      <li>Shipping is free. Orders ship the same or next business day (Monday to Friday, Arizona time), then USPS delivers in 3 to 7 business days.</li>
+      ${holidayCutoff() ? `<li><b>Christmas:</b> order by ${holidayCutoff().day}, 11:59 pm Arizona time, for delivery before Christmas. USPS sets delivery times, so we cannot promise a date, but orders placed by then have the full 3 to 7 business days to arrive.</li>` : ""}
       <li>Sending a gift? Enter the recipient's name and address as the shipping address at checkout.</li>
     </ul>
     <h3>Returns</h3>

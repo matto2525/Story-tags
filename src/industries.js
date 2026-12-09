@@ -55,7 +55,7 @@ export const ART = {
     <text x="200" y="262" text-anchor="middle" font-family="Caveat,cursive" font-size="26" fill="#2f6b3a">Christmas 2026</text>
     <path d="M40 270 l14 -30 l14 30z M330 274 l16 -36 l16 36z" fill="#5E7A66"/>
     ${STK(200, 162, 20)}`, "#eef5ee"),
-  baby: svg(`
+  "baby-books": svg(`
     <rect x="96" y="44" width="208" height="214" rx="10" fill="#f6d8c8" filter="drop-shadow(0 8px 14px rgba(0,0,0,.1))"/><rect x="96" y="44" width="18" height="214" rx="6" fill="#ecc0aa"/>
     <text x="136" y="92" font-family="Caveat,cursive" font-size="30" fill="#8a5a62">Baby's first year</text>
     <rect x="132" y="108" width="80" height="70" rx="4" fill="#fff"/><circle cx="172" cy="138" r="18" fill="#f3c9a8"/><path d="M146 178 q26 -28 52 0" fill="#c9a38a"/>

@@ -53,7 +53,11 @@ async function route(req, env) {
   if (p === "/insert" && m === "GET") return insertSheet(req, env);
   if ((r0 = p.match(/^\/for\/([a-z-]+)$/)) && m === "GET") { const res = await industryPage(req, env, r0[1]); if (res) return res; }
   if (p === "/help" && m === "GET") return helpPage(req, env);
-  if (p === "/favicon.ico" || p === "/icon-180.png" || p === "/icon-512.png") return icon(p === "/icon-512.png" ? ICON_512 : ICON_180);
+  if (p === "/favicon.ico" || p === "/favicon-32.png") return icon(FAV_32);
+  if (p === "/favicon.svg") return new Response(FAV_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" } });
+  if (p === "/icon-180.png" || p === "/icon-512.png") return icon(p === "/icon-512.png" ? ICON_512 : ICON_180);
+  // Old or shared /ideas/... links go to the matching /for/... page.
+  if ((r0 = p.match(/^\/ideas(?:\/([a-z-]+))?$/)) && (m === "GET" || m === "HEAD")) return Response.redirect(new URL(r0[1] ? `/for/${r0[1] === "baby" ? "baby-books" : r0[1]}` : "/#ideas", req.url).toString(), 301);
   if (p === "/manifest.webmanifest") return manifest(env);
   if (p === "/og.jpg") return icon(OG_JPG, "image/jpeg");
   if (p === "/robots.txt") return new Response(`User-agent: *\nDisallow: /t/\nDisallow: /p/\nDisallow: /a/\nDisallow: /api/\nDisallow: /pack\nDisallow: /admin\nDisallow: /insert\n\nSitemap: https://${env.CANONICAL_HOST || url.host}/sitemap.xml\n`, { headers: { "Content-Type": "text/plain" } });
@@ -246,8 +250,8 @@ function html(env, title, body, status = 200, extraHead = "") {
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#7B2D3B">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/icon-180.png">
-<link rel="icon" type="image/png" href="/icon-180.png">
+<link rel="apple-touch-icon" href="/icon-180.png?v=3">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3">
 <meta name="apple-mobile-web-app-title" content="${esc(app)}">
 <title>${esc(title)} · ${esc(app)}</title>
 <meta name="description" content="${esc(app)} tap-to-play audio stickers. Record a story once, and anyone who taps it with a phone hears it. No app needed.">
@@ -1136,3 +1140,6 @@ function adminEncode(req, env) {
       </script>`);
   })();
 }
+
+const FAV_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#7B2D3B"/><g fill="#F6EFE3"><rect x="11.1" y="22" width="4.6" height="16.0" rx="2.3"/><rect x="17.3" y="15" width="4.6" height="27.5" rx="2.3"/><rect x="23.5" y="13" width="4.6" height="34.0" rx="2.3"/><rect x="29.7" y="18" width="4.6" height="33.5" rx="2.3"/><rect x="35.9" y="13" width="4.6" height="34.0" rx="2.3"/><rect x="42.1" y="15" width="4.6" height="27.5" rx="2.3"/><rect x="48.3" y="22" width="4.6" height="16.0" rx="2.3"/></g></svg>`;
+const FAV_32 = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADTklEQVR4AexVW0iTYRh+/n8qlgcssFAwTYOwNbSi8BCFZIUaRZdeWFGgdKLEC8tBaWREQlcRFUFlFBTY6cKyujULtAw1QrvQDouJ6WzqmJv/3/d+c3POz/2bOq/62ft97+F5n/fh+w+T4XVVp2TGGfXZNcb1OU1GQ47ZaMhVF8YYF3EybprhNRIeAVWG3ILxmKguyPI5SNIuQFqBBbsYF3EybppBs9zUXECVPnu3BDQyS3QXQrXTDGaNbhHyGcPWZZDkO6Ea6If3dvW67OWyTlEPShIS/ABDUmKnkOiQ5AMyJDUrJBMCIWWzZYYLSkBmUR5SNxtY2/Qf5TIKtk9PakdZMnvik/3hdGFh2LhvJ1ZlpGPlmmQUVZZhf/Vp6MLDPW2Eodyes0c5hrDUQ3kPSORIUrIsynvnUjbpUVBxBHuNxxAZHcVLkTFR0IXpuE+LLiIclCOfMISlHuqlnD/TFBAZE8373TsPJpfSe3UovVs3GU1tS2LdPS7BU5WZnqaAmS2uTEJ6GuJXJyE+NQmJzHdlg1+FAoiw/MUt5JUVz8pot456ajbriMf3dfJPlIC4iNO3RrFQwNptW7A0Lhb6HTmEmZfp83M5V1rWBiGPUIBt2MrBznEH3+ez2EfGePv4mI3vvotQgC8olPF/AcITUBSFn7o6ufNgjouqqrxTVVw7D7wWoYBvLZ8w0PcLrU+avKBzc1sbXnGu7uY2IYFQwOCP37hZUoG2Z2+ETcEkiYO4LCazsE0owBtp7umFw2ZH3+cv3mm//s/Obt5j7unzi6OipgC6FdeLT6HBeJXwAdmjyiugHurVatAUQAQjgxYoExOgneIx9qFyOpzkcnPaHRgdGgY9cH/7B6ZhOcDPEpAAd/+f7yY8KL+I+uPnoXq9IeTfP1mDh6w2ZOpHMFdQAoi4t60TJMT9iaUc+ZTr/dhFYVAms2MTP54aNHQ73l6rBxkdvwZcWKbZdALtwmoAyQ+PG0EWAHQ2SLsMCXMWgPlebLasOJQbjMfCbLF/FpotX/76vpc90ocXezqgHqLZMg2u7Wx5yv4qCpmZKA6l0QxmhbUd757THC6AnEsdzS8jrKN6KMoFqOprpjC4F5pIBOZKqf2ck3HTDJrlygP/AAAA//9WcJvCAAAABklEQVQDAMSzSH4HSMtAAAAAAElFTkSuQmCC";
