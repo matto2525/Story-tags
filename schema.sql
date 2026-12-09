@@ -5,7 +5,8 @@ CREATE TABLE IF NOT EXISTS packs (
   size        INTEGER NOT NULL,      -- 10 or 20
   batch       TEXT,                  -- label for a print/production run
   created_at  INTEGER NOT NULL,
-  merged_into TEXT                   -- set when this code was added into another pack
+  merged_into TEXT,                  -- set when this code was added into another pack
+  serial      TEXT                   -- printed pack serial, e.g. TS-000001
 );
 
 CREATE TABLE IF NOT EXISTS tags (

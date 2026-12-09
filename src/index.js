@@ -933,9 +933,9 @@ function codeLabels(packs, batch, origin, app) {
 async function adminPacksCsv(req, env) {
   const url = new URL(req.url);
   if (!(await adminOk(req, env, url))) return denied(env);
-  const { results } = await env.DB.prepare("SELECT p.code, p.size, p.batch, p.created_at, (SELECT COUNT(*) FROM tags t WHERE t.pack_code=p.code) AS used FROM packs p ORDER BY created_at, code").all();
-  const rows = [["pack_code", "size", "batch", "used", "qr_url", "created"]].concat(
-    results.map((r) => [fmtPack(r.code), r.size, r.batch || "", r.used, `${url.origin}/p/${r.code}`, new Date(r.created_at).toISOString()]));
+  const { results } = await env.DB.prepare("SELECT p.code, p.size, p.batch, p.serial, p.created_at, (SELECT COUNT(*) FROM tags t WHERE t.pack_code=p.code) AS used FROM packs p ORDER BY created_at, code").all();
+  const rows = [["serial_number", "pack_code", "size", "batch", "used", "qr_url", "created"]].concat(
+    results.map((r) => [r.serial || "", fmtPack(r.code), r.size, r.batch || "", r.used, `${url.origin}/p/${r.code}`, new Date(r.created_at).toISOString()]));
   return csv(rows, "pack-codes.csv");
 }
 
