@@ -81,7 +81,7 @@ export const INDUSTRIES = [
     uses: [["Family albums", "The people, the places, and the stories nobody wrote down."], ["Travel journals", "What it smelled like, what went wrong, and why you'd go back."], ["Heritage pages", "Explain old photos while you still remember who's who."], ["Yearbooks and memory books", "A message for each season, each year, each milestone."]],
     prompts: ["Who is in this photo, and how are they related to you?", "What happened just before or just after it was taken?", "What were you feeling that day?", "What do you want the person tapping this to know?"],
     note: "Use the regular Tapsakes stickers. They're thin and flat, so pages still close and stack.",
-    faqs: [["Will it make my album bulky?", "No. Each sticker is a thin, flat circle, and it fits in a corner of a page."], ["Can I put one on every page?", "Yes. A 20 pack covers 20 pages, and each one plays its own story."]],
+    faqs: [["Will it make my album bulky?", "No. Each sticker is a thin, flat circle, and it fits in a corner of a page."], ["Can I put one on every page?", "Yes. Each sticker plays its own story. A pack covers 10 pages, and you can get as many packs as you need."]],
     product: "stickers",
   },
   {
@@ -120,7 +120,7 @@ export const INDUSTRIES = [
     lead: "The photos capture how it looked. Tapsakes capture how it sounded: the vows, the toasts, Dad's blessing, and the guests' wishes.",
     uses: [["Wedding albums", "Your vows and the best toast, right next to the photos."], ["Audio guest books", "Guests record a short wish for the couple."], ["Anniversary books", "The story of how you met, told by both of you."], ["Milestone birthdays and retirements", "Messages from friends and family, one per page."]],
     prompts: ["Read your vows again, or upload the audio from the ceremony video.", "Tell the story of how you met.", "Ask each parent to record a blessing.", "What advice would you give a couple on their wedding day?"],
-    note: "Regular Tapsakes stickers work in albums and guest books. Use a 20 pack for a guest book.",
+    note: "Regular Tapsakes stickers work in albums and guest books. For a guest book, get 2 or 3 packs.",
     faqs: [["Can I use audio from our wedding video?", "Yes. Save the audio from the video on your phone or computer, then choose Upload an audio file."], ["Can guests record at the reception?", "Yes. Set up a page with a sticker and your pack code, and guests can take turns."]],
     product: "stickers",
   },
@@ -151,7 +151,7 @@ export const INDUSTRIES = [
     uses: [["Baby books", "First laugh, first word, first time they said your name."], ["Nursery frames", "A lullaby or bedtime blessing they can tap again and again."], ["Messages for later", "A letter in your voice, for them to hear at 18 or on their wedding day."], ["Grandparent welcomes", "Grandma and Grandpa say hello from the very first page."]],
     prompts: ["Tell the story of the day they were born.", "Sing the song you sing at bedtime.", "What do you hope for them?", "Record their own babbling or first words with your phone, then upload it."],
     note: "The stickers are thin and flat, so baby books still close. Keep them away from little mouths, like any sticker.",
-    faqs: [["Can I upload a recording I already made?", "Yes. On the recording screen, choose Upload an audio file. The sound from a phone video works too."], ["Can I add more as they grow?", "Yes. Each sticker plays its own story, so use one per milestone. A 20 pack covers a lot of firsts."]],
+    faqs: [["Can I upload a recording I already made?", "Yes. On the recording screen, choose Upload an audio file. The sound from a phone video works too."], ["Can I add more as they grow?", "Yes. Each sticker plays its own story, so use one per milestone. Get a couple of packs and you have a lot of firsts covered."]],
     product: "stickers",
   },
   {
