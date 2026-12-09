@@ -218,6 +218,7 @@ input:focus,select:focus{outline:none;border-color:var(--teal)}
 .rec.on span{border-radius:6px;width:30px;height:30px}
 .timer{font-size:34px;font-weight:400;letter-spacing:1px}
 .row{display:flex;gap:10px}.row>*{flex:1}
+.prompts{margin:6px 0 14px;padding-left:22px;font-size:18px;line-height:1.45}.prompts li{margin-bottom:8px}
 .list{list-style:none;padding:0;margin:0}
 .list li{display:flex;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid var(--line)}
 .list li:last-child{border:0}
@@ -333,10 +334,13 @@ async function tagPage(req, env, id) {
 
   return html(env, "New tag", `
     ${mosaicTiles(24, seedFrom(id))}
-    <div class="center"><h1>This tag is ready for a story</h1>
-    <p class="muted">Type the code from the card in your pack. You only do this once on this phone.</p></div>
-    <div class="card">${packForm(`/t/${id}/record`)}</div>
-    <p class="center small muted">Tip: you can also point your phone's camera at the square code on the card instead of typing.</p>
+    <div class="center"><h1>This sticker is ready for a story</h1>
+    <p class="lead" style="margin:6px 0 0">First, type your pack code. You only do this once on this phone.</p></div>
+    <div class="card">
+      <p style="margin-top:0"><b>Where is my code?</b> On the card that came with your stickers, in the box that says <b>Your pack code</b>. It looks like <b>ABCD-EFGH</b>.</p>
+      ${packForm(`/t/${id}/record`)}
+    </div>
+    <p class="center small muted">Easier: open your phone's camera and point it at the square code next to your pack code. It signs you in, then tap this sticker again.</p>
     <p class="center small muted">Just tapped someone's page and expected a story? It hasn't been recorded yet.</p>`);
 }
 
@@ -432,6 +436,25 @@ function helpPage(req, env) {
 
 /* ---------------- record ---------------- */
 
+const STORY_IDEAS = [
+  "Who is in this picture, and how do you know them?",
+  "What was happening the day this was taken?",
+  "What do you remember most about that day: a sound, a smell, a feeling?",
+  "Why did you keep this? What does it mean to you?",
+  "Tell a funny thing that happened around this time.",
+  "What do you want the person holding this to know?",
+  "Where did this come from, and who had it before you?",
+  "What was life like for you back then?",
+  "What would you say to the person in this photo today?",
+  "What's a saying or a lesson you learned from them?",
+  "What did their voice or laugh sound like? Describe them.",
+  "What's one thing about this that nobody else knows?",
+  "If you could go back to this moment, what would you do again?",
+  "Sing the song or say the words that go with this memory.",
+  "What did you have to work hard for, and was it worth it?",
+  "Tell the story you always get asked to tell.",
+];
+
 async function recordPage(req, env, id) {
   if (!TAG_ID_RE.test(id)) return redirect("/");
   const pack = await sessionPack(req, env);
@@ -446,18 +469,27 @@ async function recordPage(req, env, id) {
 
   const body = `
   <div class="center"><h1>${tag ? "Record a new version" : "Tell the story"}</h1>
-  <p class="muted">What's the story behind this? Who's in it, and why does it matter? Talk like you're telling someone you love, sitting right next to you.</p></div>
+  <p class="muted">Three quick steps: name it, record it, save it. Talk like you're telling someone you love, sitting right next to you.</p></div>
+
+  <div class="card" id="ideas">
+    <h2 style="margin-top:0">Not sure what to say?</h2>
+    <p class="small muted" style="margin-top:0">Pick one of these and just start talking. One to three minutes is perfect.</p>
+    <ul class="prompts" id="promptList"></ul>
+    <button class="btn ghost block" type="button" id="morePrompts">Show me different ideas</button>
+  </div>
 
   <div class="card">
     <h2>Step 1: Give it a name</h2>
-    <label for="title">Title</label>
+    <p class="small muted" style="margin-top:0">This shows at the top when someone taps the sticker.</p>
+    <label for="title">Name of this story</label>
     <input type="text" id="title" maxlength="80" placeholder="e.g. Grandpa's first fishing trip" value="${esc(tag?.title || "")}">
-    <label for="author">Told by</label>
+    <label for="author">Who is telling it? <span class="muted small" style="font-weight:400">(optional)</span></label>
     <input type="text" id="author" maxlength="60" placeholder="e.g. Grandma Rose" value="${esc(tag?.author || "")}">
   </div>
 
   <div class="card center" id="recCard">
     <h2>Step 2: Record your story</h2>
+    <p class="small" style="margin-top:0">Tap the orange button, talk, then tap it again when you're done.</p>
     ${tag?.audio_key ? `<button class="btn ghost block" id="trimOld" type="button" style="margin-bottom:14px">Just trim the current recording</button>` : ""}
     <p class="small muted" id="micNote">When you tap the orange button, your phone may ask to use the microphone. Tap <b>Allow</b>.</p>
     ${mosaicTiles(32, 11, "live")}
@@ -493,6 +525,10 @@ async function recordPage(req, env, id) {
   ${tag ? `<form method="post" action="/api/t/${id}/remove" onsubmit="return confirm('Remove this story? The tag will be blank again.')" class="center" style="margin-top:20px"><button class="btn danger" type="submit">Remove this story</button></form>` : ""}
 
   <script>
+  const PROMPTS=${JSON.stringify(STORY_IDEAS)};
+  (function(){let order=PROMPTS.map((_,i)=>i).sort(()=>Math.random()-.5),at=0;
+    const show=()=>{const l=document.getElementById('promptList');l.innerHTML='';for(let k=0;k<3;k++){const li=document.createElement('li');li.textContent=PROMPTS[order[at%order.length]];at++;l.appendChild(li)}};
+    show();document.getElementById('morePrompts').onclick=show})();
   const MAX=${max}, ID=${JSON.stringify(id)};
   const $=s=>document.getElementById(s);
   const tiles=[...document.querySelectorAll('.mosaic.live i')], cols=['t','o','g','p'];
