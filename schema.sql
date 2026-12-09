@@ -4,7 +4,8 @@ CREATE TABLE IF NOT EXISTS packs (
   code        TEXT PRIMARY KEY,      -- secret pack code printed on the insert card (stored without dash)
   size        INTEGER NOT NULL,      -- 10 or 20
   batch       TEXT,                  -- label for a print/production run
-  created_at  INTEGER NOT NULL
+  created_at  INTEGER NOT NULL,
+  merged_into TEXT                   -- set when this code was added into another pack
 );
 
 CREATE TABLE IF NOT EXISTS tags (

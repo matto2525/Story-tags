@@ -45,7 +45,7 @@ function phoneMockup() {
 // Product pack mockup: envelope-style pack with card + stickers.
 function packMockup(n) {
   const stickers = Array.from({ length: n }, () => STICKER(n > 10 ? 22 : 30)).join("");
-  return `<div class="pack"><div class="pack-head">${LOGO}<b>Tapsakes</b><span>${n} pack</span></div>
+  return `<div class="pack"><div class="pack-head">${LOGO}<b>Tapsakes</b><span>${n} stickers</span></div>
     <div class="pack-sheet" style="grid-template-columns:repeat(${n > 10 ? 10 : 5},1fr)">${stickers}</div>
     <div class="pack-card"><div><b>Your pack code</b><span>ABCD-EFGH</span></div><div class="qr-fake"></div></div></div>`;
 }
@@ -138,6 +138,7 @@ section{padding:84px 0}
 .prods{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:44px;max-width:900px;margin-left:auto;margin-right:auto}
 @media(max-width:760px){.prods{grid-template-columns:1fr}}
 .prods.one{grid-template-columns:1fr;max-width:440px}
+.prods.three{grid-template-columns:repeat(3,1fr);max-width:1060px;align-items:start}@media(max-width:900px){.prods.three{grid-template-columns:1fr;max-width:440px}}
 .prod{background:#fff;border:2px solid var(--line);border-radius:22px;padding:28px;position:relative;display:flex;flex-direction:column}
 .prod.best{border-color:var(--teal)}
 .badge{position:absolute;top:-14px;right:22px;background:var(--orange);color:#fff;font-weight:800;font-size:14px;padding:6px 14px;border-radius:99px}
@@ -234,18 +235,24 @@ function holidayNote(now = new Date()) {
 
 function shopSection(env, interest = "general") {
   const app = env.APP_NAME || "Tapsakes";
-  const p10 = env.PRICE_10 || "24.99", p20 = env.PRICE_20 || "44.99";
-  const buy10 = env.BUY_URL_10 || "", buy20 = env.BUY_URL_20 || "";
-  const per = (p, n) => (parseFloat(p) / n).toFixed(2);
-  const live = buy10;
-  const buyBtn = (link, label) => link ? `<a class="btn" style="width:100%" href="${esc(link)}">${label}</a>` : `<a class="btn" style="width:100%" href="#notify">Get notified when it's ready</a>`;
-  const card = (n, p, link, best) => `<div class="prod${best ? " best" : ""}">${best ? `<div class="badge">Best value</div>` : ""}${packMockup(n)}<h3>${n} Pack</h3><div class="price">$${esc(p)}</div><div class="per">$${per(p, n)} per story</div>
-      <ul class="incl"><li>${n} ${esc(app)} stickers</li><li>Your private pack code</li><li>Simple step-by-step card</li><li>Unlimited listening, no monthly fees</li></ul>
-      ${buyBtn(link, `Buy the ${n} Pack`)}</div>`;
+  const tiers = [
+    { packs: 1, price: env.PRICE_10 || "24.99", link: env.BUY_URL_10 || "" },
+    { packs: 2, price: env.PRICE_20 || "44.99", link: env.BUY_URL_20 || "" },
+    { packs: 3, price: env.PRICE_30 || "59.99", link: env.BUY_URL_30 || "", best: true },
+  ].filter((t) => t.link || !(env.BUY_URL_10));
+  const base = parseFloat(env.PRICE_10 || "24.99");
+  const live = !!env.BUY_URL_10;
+  const buyBtn = (t) => t.link ? `<a class="btn${t.best ? " orange" : ""}" style="width:100%" href="${esc(t.link)}">${t.packs === 1 ? "Buy 1 pack" : `Buy ${t.packs} packs`}</a>` : `<a class="btn" style="width:100%" href="#notify">Get notified when it's ready</a>`;
+  const card = (t) => {
+    const n = t.packs * 10, save = Math.round(base * t.packs - parseFloat(t.price));
+    return `<div class="prod${t.best ? " best" : ""}">${t.best ? `<div class="badge">Most popular</div>` : ""}${packMockup(n)}<h3>${t.packs === 1 ? "1 pack" : `${t.packs} packs`} <span style="font-weight:400;color:var(--muted)">· ${n} stickers</span></h3><div class="price">$${esc(t.price)}</div><div class="per">$${(parseFloat(t.price) / n).toFixed(2)} per story${save > 0 ? ` · <b style="color:#1f7a3a">Save $${save}</b>` : ""}</div>
+      <ul class="incl"><li>${n} ${esc(app)} stickers</li><li>${t.packs === 1 ? "Your private pack code" : "Pack codes you can combine into one"}</li><li>Simple step-by-step card</li><li>Unlimited listening, no monthly fees</li></ul>
+      ${buyBtn(t)}</div>`;
+  };
   return `<section class="shop" id="shop"><div class="w center">
-  <div class="eyebrow">Shop</div><h2>Get your ${esc(app)}</h2>
-  <p class="lead">Each pack has 10 stickers and your own pack code. No app, no subscription. Need more? Choose 2 or 3 packs at checkout.</p>
-  <div class="prods one" style="text-align:left">${card(10, p10, buy10, false)}</div>
+  <div class="eyebrow">Shop</div><h2>How many stories will you tell?</h2>
+  <p class="lead">Most families fill a pack faster than they expect. One sticker per page, photo or keepsake.</p>
+  <div class="prods ${tiers.length === 3 ? "three" : tiers.length === 1 ? "one" : ""}" style="text-align:left">${tiers.map(card).join("")}</div>
   ${live ? `${holidayNote()}<div class="buyfacts"><span>🚚 <b>Free shipping.</b> Ships the same or next business day, arrives in about 3 to 7 days.</span><span>🎁 <b>Gifting?</b> Enter their address at checkout and it ships straight to them.</span><span>✅ <b>Sticker not working?</b> We mail a free replacement.</span><span>↩️ Unopened packs can be returned within 30 days. <a href="/shipping">Details</a></span></div>` : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready.")}
 </div></section>`;
 }

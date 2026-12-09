@@ -69,6 +69,7 @@ async function route(req, env) {
   if ((r = p.match(/^\/p\/([^/]+)$/)) && m === "GET") return packLink(req, env, r[1]);
   if (p === "/pack" && m === "GET") return packDashboard(req, env);
   if (p === "/pack/login" && m === "POST") return packLogin(req, env);
+  if (p === "/pack/add" && m === "POST") return packAdd(req, env);
   if (p === "/pack/logout") return redirect("/", clearCookie());
 
   if (p === "/admin" && m === "GET") return adminHome(req, env);
@@ -120,7 +121,30 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, 
 
 async function getPack(env, code) {
   if (!code) return null;
-  return env.DB.prepare("SELECT * FROM packs WHERE code = ?").bind(normPack(code)).first();
+  let p = await env.DB.prepare("SELECT * FROM packs WHERE code = ?").bind(normPack(code)).first();
+  // A code that was added into another pack opens that pack instead.
+  for (let i = 0; p && p.merged_into && i < 5; i++) p = await env.DB.prepare("SELECT * FROM packs WHERE code = ?").bind(p.merged_into).first();
+  return p;
+}
+
+// "Add another pack code": moves a second pack's stories and story count into the signed-in pack.
+async function packAdd(req, env) {
+  const pack = await sessionPack(req, env);
+  if (!pack) return redirect("/pack");
+  const form = await req.formData();
+  const code = normPack(form.get("code"));
+  const raw = code ? await env.DB.prepare("SELECT * FROM packs WHERE code = ?").bind(code).first() : null;
+  let msg;
+  if (!raw) msg = "We couldn't find that code. Check the card and try again.";
+  else if (raw.code === pack.code || raw.merged_into) msg = "That code is already part of this pack.";
+  if (msg) return redirect(`/pack?add=${encodeURIComponent(msg)}`);
+  await env.DB.batch([
+    env.DB.prepare("UPDATE tags SET pack_code = ? WHERE pack_code = ?").bind(pack.code, raw.code),
+    env.DB.prepare("UPDATE packs SET merged_into = ? WHERE merged_into = ?").bind(pack.code, raw.code),
+    env.DB.prepare("UPDATE packs SET size = size + ? WHERE code = ?").bind(raw.size, pack.code),
+    env.DB.prepare("UPDATE packs SET merged_into = ? WHERE code = ?").bind(pack.code, raw.code),
+  ]);
+  return redirect(`/pack?added=${raw.size}`);
 }
 async function sessionPack(req, env) {
   return getPack(env, getCookie(req, COOKIE));
@@ -657,6 +681,7 @@ async function packDashboard(req, env) {
   if (!pack) return html(env, "My pack", `<div class="card"><h1>Enter your pack code</h1><p class="muted">It's printed on the card inside your pack.</p>${packForm("/pack")}</div>`);
   const { results: tags } = await env.DB.prepare("SELECT * FROM tags WHERE pack_code = ? ORDER BY created_at ASC").bind(pack.code).all();
   const used = tags.length, left = pack.size - used;
+  const qs = new URL(req.url).searchParams, added = parseInt(qs.get("added") || "0", 10) || 0, addErr = (qs.get("add") || "").slice(0, 120);
   const colors = ["var(--teal)", "var(--orange)", "var(--green)", "var(--purple)"];
   const items = tags.map((t, i) => `<li><span class="num" style="background:${t.audio_key ? colors[i % 4] : "#c3c9cd"}">${i + 1}</span>
       <div style="flex:1;min-width:0"><a href="/t/${t.id}" style="font-weight:700;text-decoration:none;color:var(--ink)">${esc(t.title || (t.audio_key ? "Untitled story" : "Blank tag"))}</a>
@@ -671,6 +696,10 @@ async function packDashboard(req, env) {
       ${used ? `<ul class="list">${items}</ul>` : `<p class="muted center">No stories yet. Stick a tag on a page and tap it with your phone to record its story.</p>`}
     </div>
     ${left > 0 ? `<div class="card"><h2>Add a story</h2><p class="muted small">Tap a new tag with your phone. It will open the recorder automatically.</p></div>` : ""}
+    <div class="card" id="addpack"><h2>Have another pack?</h2>
+      ${added ? `<p style="color:#1f7a3a;font-weight:700">Done! ${added} more stories were added to this pack.</p>` : ""}${addErr ? `<p style="color:#b3261e;font-weight:700">${esc(addErr)}</p>` : ""}
+      <p class="muted small">Type the code from your other pack card to keep all your stickers together under this code.</p>
+      <form method="post" action="/pack/add" class="row"><input name="code" placeholder="ABCD-EFGH" maxlength="12" autocomplete="off" autocapitalize="characters" required aria-label="Other pack code"><button class="btn">Add</button></form></div>
     <div class="card" id="install"><h2>Put this on your home screen</h2>
       <p class="small muted">Get back to your stories with one tap, like an app. Nothing to download.</p>
       <div id="howIos"><ol class="steps"><li><div>Tap the <b>Share</b> button (a square with an arrow pointing up) at the bottom of Safari.</div></li><li><div>Scroll down and tap <b>Add to Home Screen</b>.</div></li><li><div>Tap <b>Add</b>.</div></li></ol></div>
@@ -966,7 +995,7 @@ async function ensureOrders(env) {
 }
 
 async function nextFreePack(env, size) {
-  return env.DB.prepare(`SELECT code FROM packs p WHERE size = ? AND COALESCE(batch,'') NOT IN ('Test packs','qa-test','Demo')
+  return env.DB.prepare(`SELECT code FROM packs p WHERE size = ? AND merged_into IS NULL AND COALESCE(batch,'') NOT IN ('Test packs','qa-test','Demo')
     AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code = p.code)
     AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code = p.code)
     ORDER BY created_at, code LIMIT 1`).bind(size).first();

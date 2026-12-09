@@ -24,6 +24,8 @@ PRICE_10 = "24.99"
 PRICE_20 = "44.99"
 BUY_URL_10 = "https://buy.stripe.com/6oU3cv9Alc4Df2t00kcwg02"
 BUY_URL_20 = "https://buy.stripe.com/8x23cvbIt7On6vX14ocwg01"
+PRICE_30 = "59.99"
+BUY_URL_30 = ""
 
 [[d1_databases]]
 binding = "DB"
