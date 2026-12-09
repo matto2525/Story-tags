@@ -50,3 +50,7 @@ crons = ["17 9 * * *"]
 
 # Set the admin password as a secret (never commit it):
 #   npx wrangler secret put ADMIN_TOKEN
+
+# Static files (gallery images). Served before the worker when the path matches a file.
+[assets]
+directory = "./public"

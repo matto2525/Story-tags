@@ -236,9 +236,9 @@ function page(env, { title, desc, body, banner = "", path = "/", ld = [], track 
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${base}/og.jpg">
 ${ldTags}
 <meta name="theme-color" content="#7B2D3B"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3"><link rel="apple-touch-icon" href="/icon-180.png?v=3">
-${FONTS}<style>${CSS}${IDEAS_CSS}</style></head><body>
+${FONTS}<style>${CSS}${IDEAS_CSS}${GALLERY_CSS}</style></head><body>
 <nav><div class="w"><a class="brand" href="/">${LOGO}${esc(app)}</a>
-  <div class="links"><a href="/#ideas">Ideas</a><a href="/#how">How it works</a><a href="/pack">My pack</a><a class="cta" href="/#shop">Shop</a></div></div></nav>
+  <div class="links"><a href="/gallery">Gallery</a><a href="/#ideas">Ideas</a><a href="/#how">How it works</a><a href="/pack">My pack</a><a class="cta" href="/#shop">Shop</a></div></div></nav>
 ${banner}
 ${body}
 <footer><div class="w"><form class="signup" method="post" action="/notify" style="margin:0 0 26px;max-width:560px;flex-basis:100%"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="Email for 10 free story prompts" required aria-label="Email"><button class="btn">Get the prompts</button></form></div><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Tap a keepsake. Hear its story.</div>
@@ -322,6 +322,34 @@ function stepsSection(app) {
   </div></div></section>`;
 }
 
+// Example pages (Mosaic Moments layouts, used with permission) with a Tapsake added. Images live in /public/gallery.
+const GALLERY = [
+  ["thanksgiving", "Thanksgiving 2021", "Dad's famous strawberry crepes, in his words"],
+  ["blessing-day", "Blessing Day", "A message from Mom and Dad on her big day"],
+  ["first-christmas", "First Christmas", "Grandma tells the story of the morning"],
+  ["seasons", "Grateful for Seasons", "Why fall is her favorite, told in her voice"],
+  ["snow-puppy", "Snow Puppy", "The day Sadie saw snow for the first time"],
+  ["wedding", "Together", "The day I said I do, told by the bride"],
+];
+const GALLERY_CSS = `.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:34px;text-align:left}@media(max-width:820px){.gal{grid-template-columns:repeat(2,1fr);gap:12px}}
+.gal button{all:unset;cursor:zoom-in;display:block;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 8px 24px rgba(60,40,30,.08)}.gal button:focus-visible{outline:3px solid var(--teal)}
+.gal img{display:block;width:100%;height:auto;aspect-ratio:1}.gal b{display:block;padding:12px 14px 0;font-size:17px}.gal span{display:block;padding:2px 14px 14px;font-size:14px;color:var(--muted)}
+.credit{font-size:14px;color:var(--muted);margin-top:18px}.credit a{color:var(--teal-d)}
+dialog.lb{border:0;padding:0;border-radius:18px;max-width:min(92vw,820px);background:#fff}dialog.lb::backdrop{background:rgba(30,20,20,.7)}dialog.lb img{display:block;width:100%;height:auto}dialog.lb p{margin:0;padding:12px 16px;font-size:16px}dialog.lb button{position:absolute;top:8px;right:8px;border:0;background:#fff;border-radius:99px;width:40px;height:40px;font-size:22px;cursor:pointer}`;
+function gallery(limit = GALLERY.length) {
+  return `<div class="gal">${GALLERY.slice(0, limit).map(([k, t, d]) => `<button type="button" data-full="/gallery/${k}.jpg" data-cap="${esc(t)}: ${esc(d)}"><img src="/gallery/${k}-sm.jpg" alt="${esc(t)} scrapbook page with a Tapsakes sticker" loading="lazy" width="520" height="520"><b>${esc(t)}</b><span>${esc(d)}</span></button>`).join("")}</div>
+  <p class="credit">Example pages by <a href="https://www.mosaicmoments.com/" target="_blank" rel="noopener">Mosaic Moments</a>, shown with a Tapsakes sticker added.</p>
+  <dialog class="lb" id="lb"><button type="button" aria-label="Close" onclick="this.closest('dialog').close()">×</button><img alt=""><p></p></dialog>
+  <script>(function(){var d=document.getElementById("lb");document.querySelectorAll(".gal button").forEach(function(b){b.onclick=function(){d.querySelector("img").src=b.dataset.full;d.querySelector("p").textContent=b.dataset.cap;d.showModal()}});d.onclick=function(e){if(e.target===d)d.close()}})();</script>`;
+}
+
+export function galleryPage(env) {
+  const body = `<section><div class="w center"><div class="eyebrow">Gallery</div><h1 style="font-size:46px">See it on real pages</h1>
+  <p class="lead">One small sticker, and the page tells its own story. Tap any page to see it bigger.</p>${gallery()}
+  <p style="margin-top:30px"><a class="btn orange" href="/#shop">Shop packs</a></p></div></section>`;
+  return page(env, { title: "Gallery: Tapsakes on real scrapbook pages | Tapsakes", desc: "Examples of Tapsakes audio stickers on real scrapbook pages.", body, path: "/gallery" });
+}
+
 function ideasGrid(exclude) {
   return `<div class="ideas-grid">${INDUSTRIES.filter((i) => i.slug !== exclude).map((i) => `
     <a class="idea" href="/for/${i.slug}"><div class="idea-art">${ART[i.slug]}</div><div class="idea-body"><h3>${esc(i.name)}</h3><p>${esc(i.short)}</p><span class="more" style="color:${i.color}">See ideas →</span></div></a>`).join("")}</div>`;
@@ -398,6 +426,8 @@ export async function landing(req, env) {
 </div></header>
 
 ${stepsSection(app)}
+
+<section id="gallery"><div class="w center"><div class="eyebrow">Gallery</div><h2>See it on real pages</h2><p class="lead">One small sticker, and the page tells its own story.</p>${gallery()}</div></section>
 
 <section class="feat" id="ideas"><div class="w center">
   <div class="eyebrow">Ideas</div><h2>Anything with a story can tell it</h2>

@@ -1,5 +1,5 @@
 // Tapsakes: tap an NFC sticker on a keepsake, hear the story behind it.
-import { landing, notify, insertSheet, industryPage, legalPage, thanksPage, promptsList } from "./marketing.js";
+import { landing, notify, insertSheet, industryPage, legalPage, thanksPage, promptsList, galleryPage } from "./marketing.js";
 import { OG_JPG } from "./og.js";
 import { HEART } from "./brand.js";
 import { INDUSTRIES } from "./industries.js";
@@ -51,6 +51,7 @@ async function route(req, env) {
   if (p === "/privacy" || p === "/terms" || p === "/shipping") return legalPage(req, env, p.slice(1));
   if (p === "/notify" && m === "POST") return notify(req, env);
   if (p === "/thanks" && m === "GET") return thanksPage(req, env);
+  if (p === "/gallery" && m === "GET") return galleryPage(env);
   if (p === "/notify-prompts" && m === "GET") return promptsList(env);
   if (p === "/insert" && m === "GET") return insertSheet(req, env);
   if ((r0 = p.match(/^\/for\/([a-z-]+)$/)) && m === "GET") { const res = await industryPage(req, env, r0[1]); if (res) return res; }
@@ -979,7 +980,7 @@ function icon(b64, type = "image/png") {
 }
 function sitemap(env) {
   const base = `https://${env.CANONICAL_HOST || "tapsakes.com"}`;
-  const paths = ["/", ...INDUSTRIES.map((i) => `/for/${i.slug}`), "/help", "/privacy", "/terms", "/shipping"];
+  const paths = ["/", "/gallery", ...INDUSTRIES.map((i) => `/for/${i.slug}`), "/help", "/privacy", "/terms", "/shipping"];
   const day = "2026-12-08";
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${base}${p}</loc><lastmod>${day}</lastmod><priority>${p === "/" ? "1.0" : p.startsWith("/for/") ? "0.8" : "0.4"}</priority></url>`).join("\n")}\n</urlset>\n`;
   return new Response(xml, { headers: { "Content-Type": "application/xml" } });
