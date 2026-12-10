@@ -781,7 +781,8 @@ async function adminOk(req, env, url) {
     return !!row && row.value === (await sha256(tok));
   } catch { return false; }
 }
-const denied = (env) => html(env, "Admin", `<div class="card center"><h1>Admin</h1><p class="muted">Add ?token=YOUR_ADMIN_TOKEN to the address.</p></div>`, 401);
+const denied = (env) => html(env, "Admin", `<div class="card center"><h1>Admin</h1><p class="muted">Enter your admin password.</p>
+  <form method="get" action="/admin"><input type="password" name="token" autocomplete="current-password" required style="width:100%;font:18px Mulish,sans-serif;padding:12px;border:2px solid #cfd4d8;border-radius:10px"><div style="height:12px"></div><button class="btn block">Sign in</button></form></div>`, 401);
 
 async function adminHome(req, env) {
   const url = new URL(req.url);
