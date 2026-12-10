@@ -89,6 +89,7 @@ async function route(req, env) {
   if (p === "/admin/cards" && m === "GET") return adminCards(req, env);
   if (p === "/admin/orders" && m === "GET") return adminOrders(req, env);
   if (p === "/admin/orders" && m === "POST") return adminOrderAction(req, env);
+  if (p === "/api/stripe/webhook" && m === "POST") return stripeWebhook(req, env);
   if (p === "/admin/encode" && m === "GET") return adminEncode(req, env);
   if (p === "/admin/backup" && m === "POST") { const u = new URL(req.url); if (!(await adminOk(req, env, u))) return denied(env); const r = await runBackup(env); return redirect(`/admin?token=${encodeURIComponent(u.searchParams.get("token"))}&backup=${r.copied}`); }
   if (p === "/admin/packs.csv" && m === "GET") return adminPacksCsv(req, env);
@@ -1026,7 +1027,7 @@ async function runBackup(env) {
   for (const t of ["packs", "tags", "orders", "waitlist", "settings"]) {
     try { dump[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results; } catch { dump[t] = null; }
   }
-  if (dump.settings) dump.settings = dump.settings.filter((r) => r.key !== "admin_token_sha256");
+  if (dump.settings) dump.settings = dump.settings.filter((r) => r.key !== "admin_token_sha256" && r.key !== "stripe_whsec");
   const day = new Date().toISOString().slice(0, 10);
   await env.BACKUP.put(`db/${day}.json`, JSON.stringify(dump), { httpMetadata: { contentType: "application/json" } });
   const when = new Date().toLocaleString("en-US", { timeZone: "America/Phoenix" }) + " (Arizona time)";
@@ -1039,6 +1040,57 @@ async function ensureOrders(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL, name TEXT, email TEXT, address TEXT,
     size INTEGER NOT NULL, pack_code TEXT, status TEXT NOT NULL DEFAULT 'new', tracking TEXT, notes TEXT, shipped_at INTEGER)`).run();
+  try { await env.DB.prepare("ALTER TABLE orders ADD COLUMN stripe_id TEXT").run(); } catch {}
+}
+
+/* ---------------- Stripe: paid checkouts become orders automatically ----------------
+   Stripe sends checkout.session.completed to /api/stripe/webhook. The signing secret (whsec_...) comes from
+   the STRIPE_WEBHOOK_SECRET secret or, if that isn't set, from the admin Orders page (saved in settings). */
+async function stripeSecret(env) { return env.STRIPE_WEBHOOK_SECRET || (await getSetting(env, "stripe_whsec")) || ""; }
+
+async function stripeVerify(body, header, secret) {
+  if (!secret || !header) return false;
+  const parts = Object.fromEntries(header.split(",").map((x) => x.split("=")).filter((x) => x.length === 2 && x[0] !== "v1"));
+  const sigs = header.split(",").filter((x) => x.startsWith("v1=")).map((x) => x.slice(3));
+  const t = parseInt(parts.t, 10);
+  if (!t || !sigs.length || Math.abs(Date.now() / 1000 - t) > 600) return false;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${t}.${body}`)));
+  const hex = [...mac].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return sigs.some((sig) => sig.length === hex.length && [...sig].reduce((d, c, i) => d | (c.charCodeAt(0) ^ hex.charCodeAt(i)), 0) === 0);
+}
+
+function packsForAmount(env, cents) {
+  const tiers = [[1, env.PRICE_10 || "24.99"], [2, env.PRICE_20 || "44.99"], [3, env.PRICE_30 || "59.99"]];
+  for (const [n, price] of tiers) if (Math.round(parseFloat(price) * 100) === cents) return n;
+  return 1;
+}
+
+async function stripeWebhook(req, env) {
+  const body = await req.text();
+  if (!(await stripeVerify(body, req.headers.get("Stripe-Signature"), await stripeSecret(env)))) return new Response("bad signature", { status: 400 });
+  let ev; try { ev = JSON.parse(body); } catch { return new Response("bad json", { status: 400 }); }
+  await setSetting(env, "stripe_last_event", `${ev.type} at ${new Date().toISOString()}`);
+  if (ev.type !== "checkout.session.completed") return new Response("ignored");
+  const ss = ev.data && ev.data.object || {};
+  if (ss.payment_status && ss.payment_status !== "paid") return new Response("not paid");
+  await ensureOrders(env);
+  if (await env.DB.prepare("SELECT 1 FROM orders WHERE stripe_id = ? LIMIT 1").bind(ss.id).first()) return new Response("duplicate");
+  const cd = ss.customer_details || {};
+  const ship = (ss.collected_information && ss.collected_information.shipping_details) || ss.shipping_details || {};
+  const a = ship.address || cd.address || {};
+  const name = ship.name || cd.name || "";
+  const address = [name, a.line1, a.line2, [a.city, a.state, a.postal_code].filter(Boolean).join(" "), a.country && a.country !== "US" ? a.country : ""].filter(Boolean).join("\n");
+  const gift = (ss.custom_fields || []).map((f) => (f.text && f.text.value) || "").filter(Boolean).join(" / ");
+  const n = packsForAmount(env, ss.amount_subtotal);
+  const paid = ((ss.amount_total || 0) / 100).toFixed(2);
+  for (let i = 1; i <= n; i++) {
+    const pack = await nextFreePack(env, 10);
+    const notes = [`Stripe: $${paid} paid`, n > 1 ? `pack ${i} of ${n}` : "", cd.phone ? `Phone ${cd.phone}` : "", gift ? `Gift message: ${gift}` : ""].filter(Boolean).join(" · ");
+    await env.DB.prepare("INSERT INTO orders (created_at, name, email, address, size, pack_code, notes, stripe_id) VALUES (?,?,?,?,?,?,?,?)")
+      .bind(now(), name.slice(0, 120), String(cd.email || "").slice(0, 200), address.slice(0, 500), 10, pack ? pack.code : null, notes.slice(0, 300), ss.id).run();
+  }
+  return new Response("ok");
 }
 
 async function nextFreePack(env, size) {
@@ -1074,6 +1126,10 @@ async function adminOrders(req, env) {
   return html(env, "Orders", `
     <h1>Orders</h1>
     <p class="muted small">Unused pack codes ready to ship: <b>${free10}</b> ten-packs, <b>${free20}</b> twenty-packs. <a href="/admin?token=${tok}">Back to admin</a></p>
+    <div class="card"><h2>Stripe auto-import</h2>
+      ${(await stripeSecret(env)) ? `<p class="small ok">Connected. Paid orders appear here by themselves.${(await getSetting(env, "stripe_last_event")) ? ` Last message from Stripe: ${esc(await getSetting(env, "stripe_last_event"))}.` : " No messages from Stripe yet."}</p>` : `<p class="small muted">Not connected yet. In Stripe, add a webhook to <b>https://tapsakes.com/api/stripe/webhook</b> for the event <b>checkout.session.completed</b>, then paste its signing secret here.</p>`}
+      <form method="post" action="/admin/orders?token=${tok}" class="row" style="align-items:center"><input type="hidden" name="action" value="whsec">
+        <input type="password" name="whsec" placeholder="whsec_..." autocomplete="off"><button class="btn" style="flex:0 0 auto">Save</button></form></div>
     <div class="card"><h2>Add an order</h2>
       <p class="small muted">Use this for any sale: website, in person, Venmo, or a Stripe email. A pack code is assigned automatically.</p>
       <form method="post" action="/admin/orders?token=${tok}">
@@ -1102,6 +1158,9 @@ async function adminOrderAction(req, env) {
     const pack = await nextFreePack(env, size);
     await env.DB.prepare("INSERT INTO orders (created_at, name, email, address, size, pack_code, notes) VALUES (?,?,?,?,?,?,?)")
       .bind(now(), String(f.get("name") || "").slice(0, 120), String(f.get("email") || "").slice(0, 200), String(f.get("address") || "").slice(0, 500), size, pack ? pack.code : null, String(f.get("notes") || "").slice(0, 300)).run();
+  } else if (f.get("action") === "whsec") {
+    const v = String(f.get("whsec") || "").trim();
+    if (/^whsec_[A-Za-z0-9]+$/.test(v)) await setSetting(env, "stripe_whsec", v);
   } else if (f.get("action") === "ship") {
     await env.DB.prepare("UPDATE orders SET status='shipped', shipped_at=?, tracking=? WHERE id=?")
       .bind(now(), String(f.get("tracking") || "").slice(0, 80), parseInt(f.get("id"), 10)).run();
