@@ -80,6 +80,8 @@ async function route(req, env) {
 
   if ((r = p.match(/^\/p\/([^/]+)$/)) && m === "GET") return packLink(req, env, r[1]);
   if (p === "/pack" && m === "GET") return packDashboard(req, env);
+  // Card QR codes point here: the same link on every card. People type their pack code on the next page.
+  if (p === "/start") return redirect("/pack");
   if (p === "/pack/login" && m === "POST") return packLogin(req, env);
   if (p === "/pack/add" && m === "POST") return packAdd(req, env);
   if (p === "/pack/logout") return redirect("/", clearCookie());
@@ -883,7 +885,7 @@ async function adminCards(req, env) {
         </ol>
         <div class="pc-code">${fmtPack(p.code)}</div>
       </div>
-      <div class="pc-r"><div class="qr" data-url="${esc(origin)}/p/${p.code}"></div><div class="pc-scan">or scan to start</div></div>
+      <div class="pc-r"><div class="qr" data-url="${esc(origin)}/start"></div><div class="pc-scan">scan, then type your code</div></div>
     </div>`).join("");
   const page = `<!doctype html><html><head><meta charset="utf-8"><title>Pack cards · ${esc(batch)}</title>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Mulish:wght@300;400;700;900&display=swap" rel="stylesheet">
@@ -916,7 +918,7 @@ async function adminCards(req, env) {
 // Avery 5160 / 8160 address labels: 30 per letter sheet, 2.625in x 1in.
 function codeLabels(packs, batch, origin, app) {
   const labels = packs.map((p) => `
-    <div class="lb"><div class="qr" data-url="${esc(origin)}/p/${p.code}"></div>
+    <div class="lb"><div class="qr" data-url="${esc(origin)}/start"></div>
       <div class="tx"><div class="br">${app} · ${p.size} stories</div><div class="cd">${fmtPack(p.code)}</div><div class="sm">Your pack code</div></div></div>`).join("");
   const page = `<!doctype html><html><head><meta charset="utf-8"><title>Code labels · ${esc(batch)}</title>
   <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;800&display=swap" rel="stylesheet">
@@ -944,8 +946,8 @@ async function adminPacksCsv(req, env) {
   const url = new URL(req.url);
   if (!(await adminOk(req, env, url))) return denied(env);
   const { results } = await env.DB.prepare("SELECT p.code, p.size, p.batch, p.serial, p.created_at, (SELECT COUNT(*) FROM tags t WHERE t.pack_code=p.code) AS used FROM packs p ORDER BY created_at, code").all();
-  const rows = [["serial_number", "pack_code", "size", "batch", "used", "qr_url", "created"]].concat(
-    results.map((r) => [r.serial || "", fmtPack(r.code), r.size, r.batch || "", r.used, `${url.origin}/p/${r.code}`, new Date(r.created_at).toISOString()]));
+  const rows = [["serial_number", "pack_code", "size", "batch", "used", "qr_url_same_on_every_card", "created"]].concat(
+    results.map((r) => [r.serial || "", fmtPack(r.code), r.size, r.batch || "", r.used, `${url.origin}/start`, new Date(r.created_at).toISOString()]));
   return csv(rows, "pack-codes.csv");
 }
 
