@@ -48,7 +48,8 @@ async function route(req, env) {
   // Flyer QR codes point here. Shows the home page (counted as /f in analytics);
   // change this line to send flyer scans somewhere else without reprinting.
   if (p === "/f" && m === "GET") return landing(req, env);
-  if (p === "/start") return Response.redirect(new URL("/", req.url).toString(), 301);
+  // Card QR codes point here: the same link on every card. People type their pack code on the next page.
+  if (p === "/start") return Response.redirect(new URL("/pack", req.url).toString(), 302);
   if (p === "/privacy" || p === "/terms" || p === "/shipping") return legalPage(req, env, p.slice(1));
   if (p === "/notify" && m === "POST") return notify(req, env);
   if (p === "/thanks" && m === "GET") return thanksPage(req, env);
@@ -80,8 +81,6 @@ async function route(req, env) {
 
   if ((r = p.match(/^\/p\/([^/]+)$/)) && m === "GET") return packLink(req, env, r[1]);
   if (p === "/pack" && m === "GET") return packDashboard(req, env);
-  // Card QR codes point here: the same link on every card. People type their pack code on the next page.
-  if (p === "/start") return redirect("/pack");
   if (p === "/pack/login" && m === "POST") return packLogin(req, env);
   if (p === "/pack/add" && m === "POST") return packAdd(req, env);
   if (p === "/pack/logout") return redirect("/", clearCookie());
