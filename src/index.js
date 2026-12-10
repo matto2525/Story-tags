@@ -1,5 +1,5 @@
 // Tapsakes: tap an NFC sticker on a keepsake, hear the story behind it.
-import { landing, notify, insertSheet, industryPage, legalPage, thanksPage, promptsList, galleryPage, setFlags } from "./marketing.js";
+import { landing, notify, insertSheet, industryPage, legalPage, thanksPage, promptsList, galleryPage, setFlags, bulkPage, bulkQuote } from "./marketing.js";
 import { OG_JPG } from "./og.js";
 import { HEART } from "./brand.js";
 import { INDUSTRIES } from "./industries.js";
@@ -54,6 +54,8 @@ async function route(req, env) {
   if (p === "/notify" && m === "POST") return notify(req, env);
   if (p === "/thanks" && m === "GET") return thanksPage(req, env);
   if (p === "/gallery" && m === "GET") return galleryPage(env);
+  if (p === "/bulk" && m === "GET") return bulkPage(req, env);
+  if (p === "/bulk" && m === "POST") return bulkQuote(req, env);
   if (p === "/notify-prompts" && m === "GET") return promptsList(env);
   if (p === "/insert" && m === "GET") return insertSheet(req, env);
   if ((r0 = p.match(/^\/for\/([a-z-]+)$/)) && m === "GET") { const res = await industryPage(req, env, r0[1]); if (res) return res; }
@@ -77,6 +79,7 @@ async function route(req, env) {
   if ((r = p.match(/^\/api\/t\/([^/]+)$/)) && m === "POST") return saveRecording(req, env, normTag(r[1]));
   if ((r = p.match(/^\/api\/t\/([^/]+)\/play$/)) && m === "POST") return countPlay(env, normTag(r[1]));
   if ((r = p.match(/^\/api\/t\/([^/]+)\/remove$/)) && m === "POST") return removeRecording(req, env, normTag(r[1]));
+  if ((r = p.match(/^\/api\/t\/([^/]+)\/copy$/)) && m === "POST") return copyStory(req, env, normTag(r[1]));
   if ((r = p.match(/^\/a\/([^/]+)$/)) && (m === "GET" || m === "HEAD")) return streamAudio(req, env, normTag(r[1]));
 
   if ((r = p.match(/^\/p\/([^/]+)$/)) && m === "GET") return packLink(req, env, r[1]);
@@ -96,6 +99,8 @@ async function route(req, env) {
   if (p === "/admin/packs.csv" && m === "GET") return adminPacksCsv(req, env);
   if (p === "/admin/tag-urls.csv" && m === "GET") return adminTagUrlsCsv(req, env);
   if (p === "/admin/waitlist.csv" && m === "GET") return adminWaitlistCsv(req, env);
+  if (p === "/admin/bulk" && m === "POST") return adminCreateBulk(req, env);
+  if (p === "/admin/bulk-requests.csv" && m === "GET") return adminBulkCsv(req, env);
 
   return html(env, "Not found", `<div class="card center"><h1>Page not found</h1><p><a href="/">Go home</a></p></div>`, 404);
 }
@@ -476,10 +481,16 @@ async function recordPage(req, env, id) {
   // recorder address. Owners reach the recorder only through an explicit "change" link (?edit=1).
   if (tag?.audio_key && !new URL(req.url).searchParams.has("edit")) return redirect(`/t/${id}`);
   const max = parseInt(env.MAX_SECONDS || "300", 10);
+  const { results: mine } = await env.DB.prepare("SELECT id, title, author, audio_key, duration FROM tags WHERE pack_code = ? AND audio_key IS NOT NULL AND id != ? ORDER BY updated_at DESC").bind(pack.code, id).all();
+  const seen = new Set(), reuse = mine.filter((t) => !seen.has(t.audio_key) && seen.add(t.audio_key)).slice(0, 12);
 
   const body = `
   <div class="center"><h1>${tag ? "Record a new version" : "Tell the story"}</h1>
   <p class="muted">Three quick steps: name it, record it, save it. Talk like you're telling someone you love, sitting right next to you.</p></div>
+  ${reuse.length ? `<div class="card" id="reuse"><h2 style="margin-top:0">Same story as another sticker?</h2>
+    <p class="small muted" style="margin-top:0">Put a story you already recorded on this sticker too. No need to record it again.</p>
+    ${reuse.map((t) => `<form method="post" action="/api/t/${id}/copy" style="margin:0 0 10px"><input type="hidden" name="from" value="${esc(t.id)}"><button class="btn ghost block" style="text-align:left">Use "${esc(t.title || "Untitled story")}"${t.duration ? ` · ${fmtTime(t.duration)}` : ""}</button></form>`).join("")}
+    <p class="small muted" style="margin-bottom:0">Or record a new story below.</p></div>` : ""}
 
   <div class="card" id="ideas">
     <h2 style="margin-top:0">Not sure what to say?</h2>
@@ -651,7 +662,7 @@ async function saveRecording(req, env, id) {
   if (tag) {
     await env.DB.prepare("UPDATE tags SET title=?, author=?, audio_key=?, mime=?, bytes=?, duration=?, updated_at=? WHERE id=?")
       .bind(title, author, key, mime, file.size, duration, t, id).run();
-    if (tag.audio_key && tag.audio_key !== key) await env.AUDIO.delete(tag.audio_key);
+    if (tag.audio_key && tag.audio_key !== key) await dropAudio(env, tag.audio_key, id);
   } else {
     await env.DB.prepare("INSERT INTO tags (id, pack_code, title, author, audio_key, mime, bytes, duration, plays, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,0,?,?)")
       .bind(id, pack.code, title, author, key, mime, file.size, duration, t, t).run();
@@ -659,11 +670,42 @@ async function saveRecording(req, env, id) {
   return json({ ok: true, url: `/t/${id}` });
 }
 
+// One recording can play on several stickers ("same story on every sticker"). Only delete the
+// audio file when no other sticker still uses it.
+async function dropAudio(env, key, exceptId) {
+  const o = await env.DB.prepare("SELECT COUNT(*) AS n FROM tags WHERE audio_key = ? AND id != ?").bind(key, exceptId).first();
+  if (!o || !o.n) await env.AUDIO.delete(key);
+}
+
+// Put a story the pack already recorded onto this sticker too.
+async function copyStory(req, env, id) {
+  if (/^0+$/.test(id) || !TAG_ID_RE.test(id)) return redirect("/");
+  const pack = await sessionPack(req, env);
+  if (!pack) return redirect(`/t/${id}`);
+  const f = await req.formData();
+  const src = await getTag(env, normTag(String(f.get("from") || "")));
+  if (!src || src.pack_code !== pack.code || !src.audio_key) return redirect(`/t/${id}/record`);
+  const tag = await getTag(env, id);
+  if (tag && tag.pack_code !== pack.code) return redirect(`/t/${id}`);
+  if (!tag && (await packUsed(env, pack.code)) >= pack.size) return redirect(`/t/${id}`);
+  const t = now();
+  if (tag) {
+    const old = tag.audio_key;
+    await env.DB.prepare("UPDATE tags SET title=?, author=?, audio_key=?, mime=?, bytes=?, duration=?, updated_at=? WHERE id=?")
+      .bind(src.title, src.author, src.audio_key, src.mime, src.bytes, src.duration, t, id).run();
+    if (old && old !== src.audio_key) await dropAudio(env, old, id);
+  } else {
+    await env.DB.prepare("INSERT INTO tags (id, pack_code, title, author, audio_key, mime, bytes, duration, plays, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,0,?,?)")
+      .bind(id, pack.code, src.title, src.author, src.audio_key, src.mime, src.bytes, src.duration, t, t).run();
+  }
+  return redirect(`/t/${id}?saved=1`);
+}
+
 async function removeRecording(req, env, id) {
   const pack = await sessionPack(req, env);
   const tag = await getTag(env, id);
   if (!pack || !tag || tag.pack_code !== pack.code) return redirect(`/t/${id}`);
-  if (tag.audio_key) await env.AUDIO.delete(tag.audio_key);
+  if (tag.audio_key) await dropAudio(env, tag.audio_key, id);
   // Keep the tag in the pack (it still counts as used) but blank its audio.
   await env.DB.prepare("UPDATE tags SET audio_key=NULL, title=NULL, author=NULL, duration=NULL, bytes=NULL, updated_at=? WHERE id=?").bind(now(), id).run();
   return redirect("/pack");
@@ -740,7 +782,7 @@ async function packDashboard(req, env) {
   return html(env, "My pack", `
     <div class="center"><h1>My ${esc(env.APP_NAME || "Tapsakes")}</h1><p class="muted">Pack ${esc(fmtPack(pack.code))}</p></div>
     <div class="mosaic" style="grid-template-columns:repeat(10,1fr);max-width:300px">${grid}</div>
-    <p class="center"><b>${used}</b> of ${pack.size} tags used · <b>${left}</b> left</p>
+    ${/^Bulk/.test(pack.batch || "") ? `<p class="center"><b>One story on every sticker.</b> ${esc((pack.batch.match(/x(\d+)$/) || [])[1] ? Number(pack.batch.match(/x(\d+)$/)[1]).toLocaleString("en-US") + " stickers play" : "Your stickers play")} this story. Change it anytime and they all update.</p>` : `<p class="center"><b>${used}</b> of ${pack.size} tags used · <b>${left}</b> left</p>`}
     <div class="card">
       ${used ? `<ul class="list">${items}</ul>` : `<p class="muted center">No stories yet. Stick a tag on a page and tap it with your phone to record its story.</p>`}
     </div>
@@ -799,6 +841,8 @@ async function adminHome(req, env) {
   const { results: wl } = await env.DB.prepare("SELECT interest, COUNT(*) AS n FROM waitlist GROUP BY interest ORDER BY n DESC").all();
   const { results: batches } = await env.DB.prepare("SELECT batch, size, COUNT(*) AS n, MIN(created_at) AS at FROM packs GROUP BY batch, size ORDER BY at DESC LIMIT 50").all();
   const origin = url.origin;
+  await ensureBulk(env);
+  const { results: bulkReqs } = await env.DB.prepare("SELECT * FROM bulk_requests ORDER BY created_at DESC LIMIT 20").all();
   return html(env, "Admin", `
     <h1>Admin</h1>
     <div class="card"><table>
@@ -818,6 +862,16 @@ async function adminHome(req, env) {
 
     <div class="card"><h2>Waitlist signups</h2>
       ${wl.length ? `<table>${wl.map((w) => `<tr><td>${esc(w.interest)}</td><td><b>${w.n}</b></td></tr>`).join("")}</table><p class="small" style="margin-top:10px"><a href="/admin/waitlist.csv?token=${tok}">Download emails (CSV)</a></p>` : `<p class="muted">No signups yet.</p>`}</div>
+
+    <div class="card"><h2>Bulk requests</h2>
+      ${bulkReqs.length ? `<table><tr><th>When</th><th>Who</th><th>Qty</th></tr>${bulkReqs.map((b) => `<tr><td>${esc(fmtDate(b.created_at))}</td><td>${esc(b.name || "")}<br><a href="mailto:${esc(b.email)}">${esc(b.email)}</a><div class="small muted">${esc(b.use || "")}${b.needed ? ` · needed by ${esc(b.needed)}` : ""}${b.notes ? ` · ${esc(b.notes)}` : ""}</div></td><td><b>${esc(b.qty)}</b></td></tr>`).join("")}</table>
+      <p class="small" style="margin-top:10px"><a href="/admin/bulk-requests.csv?token=${tok}">Download all (CSV)</a></p>` : `<p class="muted">No bulk requests yet.</p>`}
+      <h3 style="margin-top:20px">Set up a one-story bulk order</h3>
+      <p class="small muted">After they pay. Makes one pack code and one sticker URL that every sticker in the order shares.</p>
+      <form method="post" action="/admin/bulk?token=${tok}">
+        <div class="row"><div><label>Customer or project</label><input type="text" name="name" maxlength="60" placeholder="e.g. J. Smith book launch" required></div>
+        <div><label>Stickers</label><input type="number" name="qty" min="1" max="100000" value="500"></div></div>
+        <div style="height:14px"></div><button class="btn block">Create bulk order</button></form></div>
 
     <div class="card"><h2>Make pack codes</h2>
       <p class="muted small">Each pack gets a secret code and a printable insert card with a QR code.</p>
@@ -984,13 +1038,57 @@ function icon(b64, type = "image/png") {
 }
 function sitemap(env) {
   const base = `https://${env.CANONICAL_HOST || "tapsakes.com"}`;
-  const paths = ["/", "/gallery", ...INDUSTRIES.map((i) => `/for/${i.slug}`), "/help", "/privacy", "/terms", "/shipping"];
+  const paths = ["/", "/gallery", "/bulk", ...INDUSTRIES.map((i) => `/for/${i.slug}`), "/help", "/privacy", "/terms", "/shipping"];
   const day = "2026-12-08";
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${base}${p}</loc><lastmod>${day}</lastmod><priority>${p === "/" ? "1.0" : p.startsWith("/for/") ? "0.8" : "0.4"}</priority></url>`).join("\n")}\n</urlset>\n`;
   return new Response(xml, { headers: { "Content-Type": "application/xml" } });
 }
 const ICON_180 = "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";
 const ICON_512 = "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";
+
+/* ---------------- bulk (one story on many stickers) ---------------- */
+// A bulk order is a pack with one sticker id. Every sticker in the order is written with the same
+// URL (/t/<id>), so they all play the one recording, and changing it updates every sticker at once.
+async function ensureBulk(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS bulk_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL,
+    name TEXT, email TEXT, qty TEXT, use TEXT, needed TEXT, notes TEXT)`).run();
+}
+
+async function adminCreateBulk(req, env) {
+  const url = new URL(req.url);
+  if (!(await adminOk(req, env, url))) return denied(env);
+  const f = await req.formData();
+  const name = String(f.get("name") || "").trim().slice(0, 60) || "Bulk order";
+  const qty = Math.min(100000, Math.max(1, parseInt(f.get("qty") || "100", 10) || 100));
+  const code = randCode(8), id = "B" + randCode(9), t = now();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO packs (code, size, batch, created_at, serial) VALUES (?,?,?,?,?)").bind(code, 1, `Bulk: ${name} x${qty}`, t, `BULK-${id.slice(1)}`),
+    env.DB.prepare("INSERT INTO tags (id, pack_code, title, plays, created_at, updated_at) VALUES (?,?,?,0,?,?)").bind(id, code, name, t, t),
+  ]);
+  const o = url.origin, tok = encodeURIComponent(url.searchParams.get("token"));
+  return html(env, "Bulk order", `<h1>Bulk order made</h1>
+    <div class="card"><table>
+      <tr><td>Customer</td><td><b>${esc(name)}</b></td></tr>
+      <tr><td>Stickers</td><td><b>${qty.toLocaleString("en-US")}</b></td></tr>
+      <tr><td>Pack code</td><td><b>${fmtPack(code)}</b></td></tr>
+    </table></div>
+    <div class="card"><h2>1. Send the customer this link</h2>
+      <p class="small muted">It signs them in so they can record or upload their one story. They can change it anytime.</p>
+      <p><code>${esc(o)}/p/${code}</code></p>
+      <p class="small muted">Then they tap the story on their page (or open <code>${esc(o)}/t/${id}/record</code>).</p></div>
+    <div class="card"><h2>2. Write every sticker with this same URL</h2>
+      <p><code>${esc(o)}/t/${id}</code></p>
+      <p class="small muted">Plain URL, no UID mirror. In NXP TagWriter, save it as a dataset and use "write multiple" for the whole run, or give it to the factory to encode on every tag.</p></div>
+    <p><a href="/admin?token=${tok}">Back to admin</a></p>`);
+}
+
+async function adminBulkCsv(req, env) {
+  const url = new URL(req.url);
+  if (!(await adminOk(req, env, url))) return denied(env);
+  await ensureBulk(env);
+  const { results } = await env.DB.prepare("SELECT * FROM bulk_requests ORDER BY created_at").all();
+  return csv([["created", "name", "email", "quantity", "use", "needed_by", "notes"]].concat(results.map((r) => [new Date(r.created_at).toISOString(), r.name, r.email, r.qty, r.use, r.needed, r.notes])), "bulk-requests.csv");
+}
 
 async function adminWaitlistCsv(req, env) {
   const url = new URL(req.url);

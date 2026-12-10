@@ -238,11 +238,11 @@ ${ldTags}
 <meta name="theme-color" content="#7B2D3B"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3"><link rel="apple-touch-icon" href="/icon-180.png?v=3">
 ${FONTS}<style>${CSS}${IDEAS_CSS}${GALLERY_CSS}</style></head><body>
 <nav><div class="w"><a class="brand" href="/">${LOGO}${esc(app)}</a>
-  <div class="links"><a href="/gallery">Gallery</a><a href="/#ideas">Ideas</a><a href="/#how">How it works</a><a href="/pack">My pack</a><a class="cta" href="/#shop">Shop</a></div></div></nav>
+  <div class="links"><a href="/gallery">Gallery</a><a href="/#ideas">Ideas</a><a href="/bulk">Bulk</a><a href="/#how">How it works</a><a href="/pack">My pack</a><a class="cta" href="/#shop">Shop</a></div></div></nav>
 ${banner}
 ${body}
 <footer><div class="w"><form class="signup" method="post" action="/notify" style="margin:0 0 26px;max-width:560px;flex-basis:100%"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="Email for 10 free story prompts" required aria-label="Email"><button class="btn">Get the prompts</button></form></div><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Tap a keepsake. Hear its story.</div>
-<div><a href="/#ideas">Ideas</a><a href="/help">Help</a><a href="/pack">My pack</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.FACEBOOK_URL ? `<a href="${esc(env.FACEBOOK_URL)}" target="_blank" rel="noopener">Facebook</a>` : ""}${env.META_PIXEL_ID || env.GA4_ID ? `<a href="#" onclick="tsCookies();return false">Cookie settings</a>` : ""}${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
+<div><a href="/#ideas">Ideas</a><a href="/bulk">Bulk orders</a><a href="/help">Help</a><a href="/pack">My pack</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.FACEBOOK_URL ? `<a href="${esc(env.FACEBOOK_URL)}" target="_blank" rel="noopener">Facebook</a>` : ""}${env.META_PIXEL_ID || env.GA4_ID ? `<a href="#" onclick="tsCookies();return false">Cookie settings</a>` : ""}${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
 ${tracking(env, track)}
 ${env.ANALYTICS_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${env.ANALYTICS_TOKEN}"}'></script>` : ""}</body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
@@ -294,13 +294,14 @@ function shopSection(env, interest = "general") {
   const card = (t) => {
     const n = t.packs * 10, save = Math.round(base * t.packs - parseFloat(t.price));
     return `<div class="prod${t.best ? " best" : ""}">${t.best ? `<div class="badge">Most popular</div>` : ""}${packMockup(n)}<h3>${t.packs === 1 ? "1 pack" : `${t.packs} packs`} <span style="font-weight:400;color:var(--muted)">· ${n} stickers</span></h3><div class="price">$${esc(t.price)}</div><div class="per">$${(parseFloat(t.price) / n).toFixed(2)} per story${save > 0 ? ` · <b style="color:#1f7a3a">Save $${save}</b>` : ""}</div>
-      <ul class="incl"><li>${n} ${esc(app)} stickers</li><li>${t.packs === 1 ? "Your private pack code" : "Pack codes you can combine into one"}</li><li>Simple step-by-step card</li><li>Unlimited listening, no monthly fees</li><li><b>Free shipping</b></li></ul>
+      <ul class="incl"><li>${n} ${esc(app)} stickers</li><li>${t.packs === 1 ? "Your private pack code" : "Pack codes you can combine into one"}</li><li>10 different stories, or one story on all of them</li><li>Simple step-by-step card</li><li>Unlimited listening, no monthly fees</li><li><b>Free shipping</b></li></ul>
       ${buyBtn(t)}</div>`;
   };
   return `<section class="shop" id="shop"><div class="w center">
   <div class="eyebrow">Shop</div><h2>How many stories will you tell?</h2>
   <p class="lead">Most families fill a pack faster than they expect. One sticker per page, photo or keepsake.</p>
   <div class="prods ${tiers.length === 3 ? "three" : tiers.length === 1 ? "one" : ""}" style="text-align:left">${tiers.map(card).join("")}</div>
+  <div class="callout" style="max-width:760px;margin-left:auto;margin-right:auto"><b>Need 100 or more stickers that all play one message?</b> Authors, events, businesses and memorials. Bulk pricing from $0.75 a sticker. <a href="/bulk">See bulk orders</a></div>
   ${live ? `${holidayNote()}<div class="buyfacts"><span>🚚 <b>Free shipping.</b> Ships the same or next business day by USPS, then arrives in 3 to 7 business days.</span><span>🎁 <b>Gifting?</b> Enter their address at checkout and it ships straight to them.</span><span>✅ <b>Sticker not working?</b> We mail a free replacement.</span><span>↩️ Unopened packs can be returned within 30 days. <a href="/shipping">Details</a></span></div>` : (PRE ? signupForm("launch", "Launching soon", "Join the launch list and we'll email you the day packs are ready to order.") : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready."))}
 </div></section>`;
 }
@@ -685,3 +686,143 @@ export function thanksPage(req, env) {
   return page(env, { title: "Thank you | Tapsakes", desc: "Order received.", body, path: "/thanks", track });
 }
 export function promptsList(env) { return promptsPage(env); }
+
+
+/* ---------------- Bulk: one voice, many stickers ---------------- */
+const BULK_TIERS = [
+  { qty: 100, each: 1.00 },
+  { qty: 250, each: 0.95 },
+  { qty: 500, each: 0.90, best: true },
+  { qty: 1000, each: 0.85 },
+  { qty: 2000, each: 0.75 },
+];
+const money = (n) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const BULK_CSS = `.btiers{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-top:40px}
+@media(max-width:980px){.btiers{grid-template-columns:repeat(2,1fr)}}@media(max-width:520px){.btiers{grid-template-columns:1fr}}
+.btier{background:#fff;border:2px solid var(--line);border-radius:20px;padding:22px 18px;position:relative;text-align:center}
+.btier.best{border-color:var(--burgundy,#7B2D3B)}
+.btier .q{font-family:Fraunces,serif;font-size:34px;font-weight:700;color:var(--ink)}.btier .q span{display:block;font-family:Mulish,sans-serif;font-size:15px;font-weight:600;color:var(--muted)}
+.btier .e{font-size:26px;font-weight:800;color:#7B2D3B;margin-top:12px}.btier .e span{font-size:15px;font-weight:600;color:var(--muted)}
+.btier .t{color:var(--muted);margin-top:4px;font-size:16px}
+.btier .badge{position:absolute;top:-13px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;padding:4px 10px}
+.bex{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:24px;padding:32px;margin-top:20px;text-align:left}
+@media(max-width:820px){.bex{grid-template-columns:1fr}}
+.bex table{width:100%;border-collapse:collapse;font-size:18px}.bex td{padding:10px 0;border-bottom:1px solid var(--line)}.bex td:last-child{text-align:right;font-weight:700}
+.bex tr.tot td{border-bottom:0;font-size:22px;color:#7B2D3B}
+.buses{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:34px;text-align:left}@media(max-width:900px){.buses{grid-template-columns:1fr 1fr}}@media(max-width:520px){.buses{grid-template-columns:1fr}}
+.buses.two-ways{grid-template-columns:1fr 1fr;max-width:900px;margin-left:auto;margin-right:auto}@media(max-width:620px){.buses.two-ways{grid-template-columns:1fr}}
+.buse{background:#fff;border-radius:18px;padding:22px;border:1px solid var(--line)}.buse b{display:block;font-size:19px;margin-bottom:6px}.buse p{margin:0;color:var(--muted);font-size:16px}
+.bform{max-width:620px;margin:30px auto 0;text-align:left;background:#fff;border:2px solid var(--line);border-radius:22px;padding:28px}
+.bform label{display:block;font-weight:700;margin:14px 0 6px}.bform input,.bform select,.bform textarea{width:100%;font:inherit;font-size:17px;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:#fff;box-sizing:border-box}
+.bform textarea{min-height:96px}.bform .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:520px){.bform .two{grid-template-columns:1fr}}`;
+
+const BULK_FAQ = [
+  ["Do I record a separate story for each sticker?", "No. You record or upload one story, and every sticker in your order plays it."],
+  ["Can I use a recording I already have?", "Yes. Upload an audio file from a studio session, an audiobook clip, or a voice memo from your phone. Up to 5 minutes."],
+  ["Can I change the recording later?", "Yes. Record a new version anytime and every sticker updates at once, even ones already given out."],
+  ["Do listeners need an app or an account?", "No. They hold their phone on the sticker and it plays in the phone's web browser. iPhone and Android."],
+  ["How do the stickers come?", "On their backing, packed in a box, ready to peel and stick inside a book cover, on a card, a program or a product."],
+  ["Can different groups hear different messages?", "Yes, as a custom order. For example, one message for VIP copies and another for everyone else."],
+];
+
+export function bulkPage(req, env) {
+  const url = new URL(req.url);
+  const app = env.APP_NAME || "Tapsakes";
+  const sent = url.searchParams.has("sent");
+  const tiers = BULK_TIERS.map((t) => `<div class="btier${t.best ? " best" : ""}">${t.best ? `<div class="badge">Popular</div>` : ""}<div class="q">${t.qty.toLocaleString("en-US")}<span>stickers</span></div><div class="e">$${t.each.toFixed(2)}<span> each</span></div><div class="t">${money(t.qty * t.each)} total</div></div>`).join("");
+  const ex = BULK_TIERS.find((t) => t.qty === 500);
+  const regular = Math.round((ex.qty / 30) * parseFloat(env.PRICE_30 || "59.99"));
+  const body = `
+  <section><div class="w center">
+    <div class="eyebrow">Bulk orders</div>
+    <h1 style="font-size:48px;max-width:860px;margin-left:auto;margin-right:auto">One voice. Hundreds of stickers.</h1>
+    <p class="lead" style="max-width:720px;margin-left:auto;margin-right:auto">Record your message once and we put it on every sticker. An author reading the first page, a thank-you from the couple, a founder's welcome. Anyone who taps hears you.</p>
+    <p style="margin-top:22px"><a class="btn orange" href="#quote">Get bulk pricing</a></p>
+  </div></section>
+
+  <section style="padding-top:0"><div class="w center">
+    <h2>Two ways to buy</h2>
+    <div class="buses two-ways">
+      <div class="buse"><b>Individual packs: 10, 20 or 30 stickers</b><p>For families and personal keepsakes. Give every sticker its own story, or put the same story on all of them. From $2.00 a sticker. <a href="/#shop">See packs</a></p></div>
+      <div class="buse" style="border-color:#7B2D3B"><b>Bulk: 100 to 2,000+ stickers, one story</b><p>For authors, events, businesses and groups. One recording plays on every sticker. From $0.75 a sticker.</p></div>
+    </div>
+  </div></section>
+
+  <section style="padding-top:0"><div class="w center">
+    <div class="eyebrow">Bulk pricing</div><h2>The more you order, the less each one costs</h2>
+    <p class="lead">Regular packs work out to $2.00 to $2.50 a sticker. Bulk orders start at $1.00 and drop to $0.75.</p>
+    <div class="btiers">${tiers}</div>
+    <p class="note" style="margin-top:16px">Prices include one recording on every sticker, changes anytime, unlimited listening and free US shipping.</p>
+  </div></section>
+
+  <section style="padding-top:0"><div class="w center">
+    <div class="eyebrow">Example</div><h2>An author's book launch</h2>
+    <div class="bex">
+      <div><p style="font-size:19px;margin-top:0">An author is giving signed copies to the first 500 readers. She records herself reading the prologue and a short thank-you, once. Every copy gets a sticker inside the front cover.</p>
+      <p style="font-size:19px">Readers tap the sticker and hear her voice. If she wants to add a note when the sequel comes out, she records a new version and all 500 stickers play it.</p></div>
+      <table>
+        <tr><td>Stickers</td><td>500</td></tr>
+        <tr><td>Bulk price each</td><td>$${ex.each.toFixed(2)}</td></tr>
+        <tr><td>Recordings needed</td><td>1</td></tr>
+        <tr><td>Same stickers in regular packs</td><td style="text-decoration:line-through;color:var(--muted)">about ${money(regular)}</td></tr>
+        <tr class="tot"><td>Bulk total</td><td>${money(ex.qty * ex.each)}</td></tr>
+      </table>
+    </div>
+  </div></section>
+
+  <section style="padding-top:0"><div class="w center">
+    <h2>How bulk orders work</h2>
+    <div class="buses">
+      <div class="buse"><b>1. Pick a size</b><p>Choose a quantity below and tell us about your project.</p></div>
+      <div class="buse"><b>2. Record it once</b><p>Record on your phone, or upload a file you already have. Up to 5 minutes.</p></div>
+      <div class="buse"><b>3. We ship them ready</b><p>Every sticker is set to play your one story, boxed and ready to stick.</p></div>
+      <div class="buse"><b>4. Update anytime</b><p>Record a new version and every sticker plays it, even ones already given out.</p></div>
+    </div>
+  </div></section>
+
+  <section style="padding-top:0"><div class="w center">
+    <h2>Who it's for</h2>
+    <div class="buses">
+      <div class="buse"><b>📚 Authors</b><p>Read the first page or a personal note, inside every signed copy.</p></div>
+      <div class="buse"><b>💍 Weddings and events</b><p>A thank-you in your own voices on every favor or program.</p></div>
+      <div class="buse"><b>🏪 Businesses</b><p>The story behind your product, on every box or bottle.</p></div>
+      <div class="buse"><b>🕊️ Memorials and churches</b><p>A tribute or message on every program, card or keepsake.</p></div>
+    </div>
+  </div></section>
+
+  <section style="padding-top:0"><div class="w center">
+    <div class="callout" style="max-width:820px;margin:0 auto;text-align:left"><h3 style="margin-top:0">Custom orders</h3>
+    <p style="margin:0">Need more than 2,000, a sticker printed with your own logo or book cover, or different messages for different groups? Tell us what you have in mind below and we'll send a custom quote.</p></div>
+  </div></section>
+
+  <section id="quote" style="padding-top:0"><div class="w center">
+    <h2>Get bulk pricing</h2>
+    ${sent ? `<div class="ok" style="max-width:620px;margin:20px auto 0">Thank you! We got your request and will email you back with a quote.</div>` : `
+    <p class="lead">Tell us a little about your project and we'll email you a quote and an order link.</p>
+    <form class="bform" method="post" action="/bulk">
+      <div class="two"><div><label for="bn">Your name</label><input id="bn" name="name" maxlength="80" required></div>
+      <div><label for="be">Email</label><input id="be" type="email" name="email" maxlength="200" required></div></div>
+      <div class="two"><div><label for="bq">How many stickers?</label><select id="bq" name="qty">${BULK_TIERS.map((t) => `<option value="${t.qty}"${t.best ? " selected" : ""}>${t.qty.toLocaleString("en-US")} · ${money(t.qty * t.each)}</option>`).join("")}<option value="custom">More than 2,000 or custom</option></select></div>
+      <div><label for="bd">Needed by <span class="muted" style="font-weight:400">(optional)</span></label><input id="bd" type="date" name="needed"></div></div>
+      <label for="bu">What is it for?</label><select id="bu" name="use"><option>Book or author</option><option>Wedding or event</option><option>Business or product</option><option>Memorial or church</option><option>School or group</option><option>Something else</option></select>
+      <label for="bx">Anything else we should know? <span class="muted" style="font-weight:400">(optional)</span></label><textarea id="bx" name="notes" maxlength="1000" placeholder="e.g. 500 signed copies, launching March 1"></textarea>
+      <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+      <div style="height:18px"></div><button class="btn orange" style="width:100%">Send my request</button>
+    </form>`}
+    ${faqBlock(BULK_FAQ)}
+  </div></section>`;
+  return page(env, { title: `Bulk audio stickers: one recording on every sticker | ${app}`, desc: "Record one message and put it on 100 to 2,000+ tap-to-hear stickers. For authors, events, businesses and memorials. From $0.75 a sticker.", body: `<style>${BULK_CSS}</style>` + body, path: "/bulk", ld: [faqLd(BULK_FAQ)], track: sent ? `tsTrack("Lead","generate_lead");` : "" });
+}
+
+export async function bulkQuote(req, env) {
+  const f = await req.formData();
+  if (String(f.get("website") || "")) return new Response(null, { status: 303, headers: { Location: "/bulk?sent=1#quote" } });
+  const g = (k, n) => String(f.get(k) || "").trim().slice(0, n);
+  const email = g("email", 200).toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return new Response(null, { status: 303, headers: { Location: "/bulk#quote" } });
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS bulk_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL,
+    name TEXT, email TEXT, qty TEXT, use TEXT, needed TEXT, notes TEXT)`).run();
+  await env.DB.prepare("INSERT INTO bulk_requests (created_at, name, email, qty, use, needed, notes) VALUES (?,?,?,?,?,?,?)")
+    .bind(Date.now(), g("name", 80), email, g("qty", 20), g("use", 40), g("needed", 20), g("notes", 1000)).run();
+  return new Response(null, { status: 303, headers: { Location: "/bulk?sent=1#quote" } });
+}
