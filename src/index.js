@@ -92,6 +92,7 @@ async function route(req, env) {
   if (p === "/admin/packs" && m === "POST") return adminCreatePacks(req, env);
   if (p === "/admin/cards" && m === "GET") return adminCards(req, env);
   if (p === "/admin/orders" && m === "GET") return adminOrders(req, env);
+  if (p === "/admin/stats" && m === "GET") return adminStats(req, env);
   if (p === "/admin/orders" && m === "POST") return adminOrderAction(req, env);
   if (p === "/api/stripe/webhook" && m === "POST") return stripeWebhook(req, env);
   if (p === "/admin/encode" && m === "GET") return adminEncode(req, env);
@@ -712,7 +713,11 @@ async function removeRecording(req, env, id) {
 }
 
 async function countPlay(env, id) {
-  if (TAG_ID_RE.test(id)) await env.DB.prepare("UPDATE tags SET plays = plays + 1 WHERE id = ?").bind(id).run();
+  if (TAG_ID_RE.test(id)) {
+    await env.DB.prepare("UPDATE tags SET plays = plays + 1 WHERE id = ?").bind(id).run();
+    try { await env.DB.prepare("INSERT INTO daily_stats (day, metric, n) VALUES (?, 'play', 1) ON CONFLICT(day, metric) DO UPDATE SET n = n + 1").bind(azDay(Date.now())).run(); }
+    catch { await ensureDaily(env); }
+  }
   return new Response(null, { status: 204 });
 }
 
@@ -854,6 +859,7 @@ async function adminHome(req, env) {
     </table></div>
 
     <div class="card"><h2>Tools</h2>
+      <a class="btn block" href="/admin/stats?token=${tok}">Stats</a><div style="height:10px"></div>
       <a class="btn block" href="/admin/orders?token=${tok}">Orders</a>
       <div style="height:10px"></div><a class="btn ghost block" href="/admin/encode?token=${tok}">Write tags (NFC Tools helper)</a>
       <p class="small muted" style="margin-top:14px">Backups run automatically every night. ${(await getSetting(env, "last_backup")) ? `Last backup: ${esc(await getSetting(env, "last_backup"))}.` : "No backup has run yet."}</p>
@@ -1141,6 +1147,7 @@ async function ensureOrders(env) {
     id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL, name TEXT, email TEXT, address TEXT,
     size INTEGER NOT NULL, pack_code TEXT, status TEXT NOT NULL DEFAULT 'new', tracking TEXT, notes TEXT, shipped_at INTEGER)`).run();
   try { await env.DB.prepare("ALTER TABLE orders ADD COLUMN stripe_id TEXT").run(); } catch {}
+  try { await env.DB.prepare("ALTER TABLE orders ADD COLUMN amount_cents INTEGER").run(); } catch {}
 }
 
 /* ---------------- Stripe: paid checkouts become orders automatically ----------------
@@ -1184,11 +1191,13 @@ async function stripeWebhook(req, env) {
   const gift = (ss.custom_fields || []).map((f) => (f.text && f.text.value) || "").filter(Boolean).join(" / ");
   const n = packsForAmount(env, ss.amount_subtotal);
   const paid = ((ss.amount_total || 0) / 100).toFixed(2);
+  const total = ss.amount_total || 0, share = Math.floor(total / n);
   for (let i = 1; i <= n; i++) {
+    const cents = i === 1 ? total - share * (n - 1) : share;
     const pack = await nextFreePack(env, 10);
     const notes = [`Stripe: $${paid} paid`, n > 1 ? `pack ${i} of ${n}` : "", cd.phone ? `Phone ${cd.phone}` : "", gift ? `Gift message: ${gift}` : ""].filter(Boolean).join(" · ");
-    await env.DB.prepare("INSERT INTO orders (created_at, name, email, address, size, pack_code, notes, stripe_id) VALUES (?,?,?,?,?,?,?,?)")
-      .bind(now(), name.slice(0, 120), String(cd.email || "").slice(0, 200), address.slice(0, 500), 10, pack ? pack.code : null, notes.slice(0, 300), ss.id).run();
+    await env.DB.prepare("INSERT INTO orders (created_at, name, email, address, size, pack_code, notes, stripe_id, amount_cents) VALUES (?,?,?,?,?,?,?,?,?)")
+      .bind(now(), name.slice(0, 120), String(cd.email || "").slice(0, 200), address.slice(0, 500), 10, pack ? pack.code : null, notes.slice(0, 300), ss.id, cents).run();
   }
   return new Response("ok");
 }
@@ -1238,6 +1247,7 @@ async function adminOrders(req, env) {
         <label>Name</label><input type="text" name="name" required>
         <label>Email</label><input type="text" name="email" inputmode="email">
         <label>Shipping address</label><textarea name="address" rows="3" style="width:100%;font:18px Mulish,sans-serif;padding:12px;border:2px solid #cfd4d8;border-radius:10px"></textarea>
+        <label>Amount paid ($)</label><input type="text" name="paid" inputmode="decimal" placeholder="e.g. 24.99">
         <label>Notes</label><input type="text" name="notes" placeholder="e.g. paid by Venmo">
         <div style="height:12px"></div><button class="btn block">Add order</button>
       </form></div>
@@ -1256,8 +1266,9 @@ async function adminOrderAction(req, env) {
   if (f.get("action") === "add") {
     const size = [5, 10, 20].includes(parseInt(f.get("size"), 10)) ? parseInt(f.get("size"), 10) : 10;
     const pack = await nextFreePack(env, size);
-    await env.DB.prepare("INSERT INTO orders (created_at, name, email, address, size, pack_code, notes) VALUES (?,?,?,?,?,?,?)")
-      .bind(now(), String(f.get("name") || "").slice(0, 120), String(f.get("email") || "").slice(0, 200), String(f.get("address") || "").slice(0, 500), size, pack ? pack.code : null, String(f.get("notes") || "").slice(0, 300)).run();
+    const paid = Math.round(parseFloat(String(f.get("paid") || "").replace(/[$,\s]/g, "")) * 100);
+    await env.DB.prepare("INSERT INTO orders (created_at, name, email, address, size, pack_code, notes, amount_cents) VALUES (?,?,?,?,?,?,?,?)")
+      .bind(now(), String(f.get("name") || "").slice(0, 120), String(f.get("email") || "").slice(0, 200), String(f.get("address") || "").slice(0, 500), size, pack ? pack.code : null, String(f.get("notes") || "").slice(0, 300), Number.isFinite(paid) && paid > 0 ? paid : null).run();
   } else if (f.get("action") === "whsec") {
     const v = String(f.get("whsec") || "").trim();
     if (/^whsec_[A-Za-z0-9]+$/.test(v)) await setSetting(env, "stripe_whsec", v);
@@ -1306,3 +1317,124 @@ function adminEncode(req, env) {
 
 const FAV_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#7B2D3B"/><g fill="#F6EFE3"><rect x="11.1" y="22" width="4.6" height="16.0" rx="2.3"/><rect x="17.3" y="15" width="4.6" height="27.5" rx="2.3"/><rect x="23.5" y="13" width="4.6" height="34.0" rx="2.3"/><rect x="29.7" y="18" width="4.6" height="33.5" rx="2.3"/><rect x="35.9" y="13" width="4.6" height="34.0" rx="2.3"/><rect x="42.1" y="15" width="4.6" height="27.5" rx="2.3"/><rect x="48.3" y="22" width="4.6" height="16.0" rx="2.3"/></g></svg>`;
 const FAV_32 = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADTklEQVR4AexVW0iTYRh+/n8qlgcssFAwTYOwNbSi8BCFZIUaRZdeWFGgdKLEC8tBaWREQlcRFUFlFBTY6cKyujULtAw1QrvQDouJ6WzqmJv/3/d+c3POz/2bOq/62ft97+F5n/fh+w+T4XVVp2TGGfXZNcb1OU1GQ47ZaMhVF8YYF3EybprhNRIeAVWG3ILxmKguyPI5SNIuQFqBBbsYF3EybppBs9zUXECVPnu3BDQyS3QXQrXTDGaNbhHyGcPWZZDkO6Ea6If3dvW67OWyTlEPShIS/ABDUmKnkOiQ5AMyJDUrJBMCIWWzZYYLSkBmUR5SNxtY2/Qf5TIKtk9PakdZMnvik/3hdGFh2LhvJ1ZlpGPlmmQUVZZhf/Vp6MLDPW2Eodyes0c5hrDUQ3kPSORIUrIsynvnUjbpUVBxBHuNxxAZHcVLkTFR0IXpuE+LLiIclCOfMISlHuqlnD/TFBAZE8373TsPJpfSe3UovVs3GU1tS2LdPS7BU5WZnqaAmS2uTEJ6GuJXJyE+NQmJzHdlg1+FAoiw/MUt5JUVz8pot456ajbriMf3dfJPlIC4iNO3RrFQwNptW7A0Lhb6HTmEmZfp83M5V1rWBiGPUIBt2MrBznEH3+ez2EfGePv4mI3vvotQgC8olPF/AcITUBSFn7o6ufNgjouqqrxTVVw7D7wWoYBvLZ8w0PcLrU+avKBzc1sbXnGu7uY2IYFQwOCP37hZUoG2Z2+ETcEkiYO4LCazsE0owBtp7umFw2ZH3+cv3mm//s/Obt5j7unzi6OipgC6FdeLT6HBeJXwAdmjyiugHurVatAUQAQjgxYoExOgneIx9qFyOpzkcnPaHRgdGgY9cH/7B6ZhOcDPEpAAd/+f7yY8KL+I+uPnoXq9IeTfP1mDh6w2ZOpHMFdQAoi4t60TJMT9iaUc+ZTr/dhFYVAms2MTP54aNHQ73l6rBxkdvwZcWKbZdALtwmoAyQ+PG0EWAHQ2SLsMCXMWgPlebLasOJQbjMfCbLF/FpotX/76vpc90ocXezqgHqLZMg2u7Wx5yv4qCpmZKA6l0QxmhbUd757THC6AnEsdzS8jrKN6KMoFqOprpjC4F5pIBOZKqf2ck3HTDJrlygP/AAAA//9WcJvCAAAABklEQVQDAMSzSH4HSMtAAAAAAElFTkSuQmCC";
+
+/* ---------------- admin stats ---------------- */
+// Days are counted in Arizona time (UTC-7 all year, no daylight saving).
+const AZ_MS = 7 * 3600 * 1000;
+function azDay(ms) { return new Date(ms - AZ_MS).toISOString().slice(0, 10); }
+const AZ_DAY_SQL = (col) => `date((${col} - ${AZ_MS}) / 1000, 'unixepoch')`;
+async function ensureDaily(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS daily_stats (day TEXT NOT NULL, metric TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, metric))").run();
+}
+const TEST_BATCHES = `('Test packs','qa-test','Demo')`;
+const usd = (c) => "$" + ((c || 0) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// One-series bar chart for the last N days. Single series, so no legend; the card title names it.
+function dayBars(days, map, opts = {}) {
+  const vals = days.map((d) => map[d] || 0), max = Math.max(1, ...vals), W = 600, H = 120, gap = 2;
+  const bw = (W - gap * (days.length - 1)) / days.length;
+  const fmt = opts.money ? usd : (v) => v.toLocaleString("en-US");
+  const bars = vals.map((v, i) => {
+    const h = v ? Math.max(3, (v / max) * (H - 4)) : 0, x = i * (bw + gap);
+    const label = `${new Date(days[i] + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}: ${fmt(v)}`;
+    return `<g class="bar"><rect x="${x.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" fill="transparent"><title>${label}</title></rect>${h ? `<path d="M${x.toFixed(1)},${H} v-${(h - 3).toFixed(1)} q0,-3 3,-3 h${(bw - 6).toFixed(1)} q3,0 3,3 v${(h - 3).toFixed(1)} z" fill="#7B2D3B"><title>${label}</title></path>` : ""}</g>`;
+  }).join("");
+  const first = new Date(days[0] + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return `<svg viewBox="0 -18 ${W} ${H + 40}" width="100%" role="img" aria-label="${esc(opts.name || "")} per day, last ${days.length} days" style="display:block">
+    <line x1="0" y1="${H + 0.5}" x2="${W}" y2="${H + 0.5}" stroke="#e5ddd0"/>${bars}
+    <text x="0" y="${H + 17}" font-size="12" fill="#6b625b">${first}</text><text x="${W}" y="${H + 17}" font-size="12" fill="#6b625b" text-anchor="end">Today</text>
+    <text x="${W}" y="-6" font-size="12" fill="#6b625b" text-anchor="end">Best day: ${fmt(Math.max(...vals))}</text></svg>`;
+}
+
+async function adminStats(req, env) {
+  const url = new URL(req.url);
+  if (!(await adminOk(req, env, url))) return denied(env);
+  const tok = encodeURIComponent(url.searchParams.get("token"));
+  await ensureOrders(env); await ensureBulk(env); await ensureDaily(env);
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS waitlist (email TEXT NOT NULL, interest TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (email, interest))").run();
+  const N = 30, nowMs = Date.now(), since = nowMs - N * 86400000;
+  const days = [...Array(N)].map((_, i) => azDay(nowMs - (N - 1 - i) * 86400000));
+  const DB = env.DB;
+  const k = await DB.prepare(`SELECT
+      (SELECT COUNT(*) FROM orders) AS orders,
+      (SELECT COUNT(DISTINCT COALESCE(stripe_id, 'm' || id)) FROM orders) AS checkouts,
+      (SELECT COUNT(*) FROM orders WHERE status != 'shipped') AS open,
+      (SELECT COALESCE(SUM(amount_cents),0) FROM orders) AS rev,
+      (SELECT COUNT(*) FROM orders WHERE created_at >= ?1) AS orders30,
+      (SELECT COALESCE(SUM(amount_cents),0) FROM orders WHERE created_at >= ?1) AS rev30,
+      (SELECT COUNT(DISTINCT email) FROM waitlist) AS emails,
+      (SELECT COUNT(DISTINCT email) FROM waitlist WHERE created_at >= ?1) AS emails30,
+      (SELECT COUNT(*) FROM bulk_requests) AS bulk,
+      (SELECT COUNT(DISTINCT t.pack_code) FROM tags t JOIN packs p ON p.code = t.pack_code WHERE t.audio_key IS NOT NULL AND COALESCE(p.batch,'') NOT IN ${TEST_BATCHES}) AS activated,
+      (SELECT COUNT(*) FROM tags t JOIN packs p ON p.code = t.pack_code WHERE t.audio_key IS NOT NULL AND COALESCE(p.batch,'') NOT IN ${TEST_BATCHES}) AS stories,
+      (SELECT COALESCE(SUM(plays),0) FROM tags) AS plays,
+      (SELECT COALESCE(SUM(n),0) FROM daily_stats WHERE metric='play' AND day >= ?2) AS plays30,
+      (SELECT COALESCE(SUM(bytes),0) FROM tags WHERE audio_key IS NOT NULL) AS bytes`).bind(since, days[0]).first();
+  const series = async (sql) => Object.fromEntries((await DB.prepare(sql).bind(since).all()).results.map((r) => [r.d, r.n]));
+  const ordersBy = await series(`SELECT ${AZ_DAY_SQL("created_at")} d, COUNT(*) n FROM orders WHERE created_at >= ? GROUP BY d`);
+  const revBy = await series(`SELECT ${AZ_DAY_SQL("created_at")} d, COALESCE(SUM(amount_cents),0) n FROM orders WHERE created_at >= ? GROUP BY d`);
+  const emailsBy = await series(`SELECT ${AZ_DAY_SQL("created_at")} d, COUNT(DISTINCT email) n FROM waitlist WHERE created_at >= ? GROUP BY d`);
+  const storiesBy = await series(`SELECT ${AZ_DAY_SQL("t.created_at")} d, COUNT(*) n FROM tags t JOIN packs p ON p.code = t.pack_code WHERE t.created_at >= ? AND t.audio_key IS NOT NULL AND COALESCE(p.batch,'') NOT IN ${TEST_BATCHES} GROUP BY d`);
+  const playsBy = Object.fromEntries((await DB.prepare("SELECT day d, n FROM daily_stats WHERE metric='play' AND day >= ?").bind(days[0]).all()).results.map((r) => [r.d, r.n]));
+  // Funnel: packs that went out on an order, how many got a story, how many got 3 or more.
+  const fun = await DB.prepare(`SELECT COUNT(*) AS sold,
+      SUM(CASE WHEN (SELECT COUNT(*) FROM tags t WHERE t.pack_code = o.pack_code AND t.audio_key IS NOT NULL) > 0 THEN 1 ELSE 0 END) AS used,
+      SUM(CASE WHEN (SELECT COUNT(*) FROM tags t WHERE t.pack_code = o.pack_code AND t.audio_key IS NOT NULL) >= 3 THEN 1 ELSE 0 END) AS used3
+    FROM orders o WHERE o.pack_code IS NOT NULL`).first();
+  const { results: inv } = await DB.prepare(`SELECT COALESCE(p.batch,'(none)') AS batch, p.size, COUNT(*) AS made,
+      SUM(CASE WHEN EXISTS (SELECT 1 FROM orders o WHERE o.pack_code = p.code) THEN 1 ELSE 0 END) AS sold,
+      SUM(CASE WHEN EXISTS (SELECT 1 FROM tags t WHERE t.pack_code = p.code) THEN 1 ELSE 0 END) AS used,
+      SUM(CASE WHEN p.merged_into IS NULL AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code = p.code) AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code = p.code) THEN 1 ELSE 0 END) AS free,
+      MIN(p.created_at) AS at
+    FROM packs p GROUP BY p.batch, p.size ORDER BY at DESC`).all();
+  const { results: top } = await DB.prepare(`SELECT t.title, t.plays, p.serial, p.batch FROM tags t JOIN packs p ON p.code = t.pack_code WHERE t.audio_key IS NOT NULL AND t.plays > 0 ORDER BY t.plays DESC LIMIT 10`).all();
+  const { results: recent } = await DB.prepare("SELECT id, created_at, name, size, amount_cents, status FROM orders ORDER BY created_at DESC LIMIT 8").all();
+  const { results: interests } = await DB.prepare("SELECT interest, COUNT(*) n FROM waitlist GROUP BY interest ORDER BY n DESC LIMIT 12").all();
+
+  const tile = (label, big, sub) => `<div style="background:#fff;border:1px solid #e5ddd0;border-radius:14px;padding:14px 16px"><div class="small muted">${label}</div><div style="font-size:28px;font-weight:800;line-height:1.2;margin-top:2px">${big}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "0%");
+  const sum = (m) => days.reduce((a, d) => a + (m[d] || 0), 0);
+  const chart = (title, m, o = {}) => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2 style="margin:0">${title}</h2><span class="muted">${o.money ? usd(sum(m)) : sum(m).toLocaleString("en-US")} in ${N} days</span></div><div style="height:10px"></div>${dayBars(days, m, { ...o, name: title })}</div>`;
+  const mb = (k.bytes / 1048576).toFixed(1);
+  return html(env, "Stats", `<style>.bar:hover path{fill:#5a1f2a}.stg{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(min-width:700px){.stg{grid-template-columns:repeat(4,1fr)}}</style>
+    <p class="small"><a href="/admin?token=${tok}">Admin</a> · <a href="/admin/orders?token=${tok}">Orders</a></p>
+    <h1>Stats</h1>
+    <p class="small muted">Last ${N} days in Arizona time. Test, demo and QA packs are left out of stories and activations.</p>
+    <div class="stg">
+      ${tile("Revenue", usd(k.rev), `${usd(k.rev30)} last ${N} days`)}
+      ${tile("Packs sold", k.orders.toLocaleString("en-US"), `${k.orders30} last ${N} days · ${k.checkouts} orders`)}
+      ${tile("To ship", k.open, k.open ? `<a href="/admin/orders?token=${tok}">Open orders</a>` : "All caught up")}
+      ${tile("Avg per order", usd(k.checkouts ? k.rev / k.checkouts : 0), "")}
+      ${tile("Launch list", k.emails.toLocaleString("en-US"), `${k.emails30} new last ${N} days`)}
+      ${tile("Bulk requests", k.bulk, "")}
+      ${tile("Packs activated", k.activated, `${k.stories} stories recorded`)}
+      ${tile("Plays", k.plays.toLocaleString("en-US"), `${k.plays30.toLocaleString("en-US")} last ${N} days · ${mb} MB stored`)}
+    </div>
+    ${chart("Revenue", revBy, { money: true })}
+    ${chart("Packs sold", ordersBy)}
+    ${chart("Launch list signups", emailsBy)}
+    ${chart("Stories recorded", storiesBy)}
+    ${chart("Plays", playsBy)}
+    <p class="small muted">Plays per day are counted from Dec 10, 2026 on. The all-time total includes earlier plays.</p>
+
+    <div class="card"><h2>Do customers use it?</h2>
+      <table>
+        <tr><td>Packs sent out on orders</td><td><b>${fun.sold || 0}</b></td></tr>
+        <tr><td>Recorded at least 1 story</td><td><b>${fun.used || 0}</b> <span class="muted">(${pct(fun.used || 0, fun.sold)})</span></td></tr>
+        <tr><td>Recorded 3 or more</td><td><b>${fun.used3 || 0}</b> <span class="muted">(${pct(fun.used3 || 0, fun.sold)})</span></td></tr>
+      </table></div>
+
+    <div class="card"><h2>Recent orders</h2>
+      ${recent.length ? `<table><tr><th>#</th><th>When</th><th>Who</th><th>Paid</th><th></th></tr>${recent.map((o) => `<tr><td>${o.id}</td><td>${esc(fmtDate(o.created_at))}</td><td>${esc(o.name || "")}</td><td>${o.amount_cents ? usd(o.amount_cents) : '<span class="muted">n/a</span>'}</td><td class="small">${o.status === "shipped" ? "Shipped" : "<b>To ship</b>"}</td></tr>`).join("")}</table>` : `<p class="muted">No orders yet.</p>`}</div>
+
+    <div class="card"><h2>Pack inventory</h2>
+      <table><tr><th>Batch</th><th>Made</th><th>Sold</th><th>In use</th><th>Free</th></tr>
+      ${inv.map((b) => `<tr><td>${esc(b.batch)} <span class="small muted">${b.size}-pack</span></td><td>${b.made.toLocaleString("en-US")}</td><td>${b.sold}</td><td>${b.used}</td><td><b>${b.free.toLocaleString("en-US")}</b></td></tr>`).join("")}</table>
+      <p class="small muted">Free = not on an order and never used. New orders take the oldest free 10-pack outside test batches.</p></div>
+
+    <div class="card"><h2>Most played stories</h2>
+      ${top.length ? `<table><tr><th>Story</th><th>Pack</th><th>Plays</th></tr>${top.map((t) => `<tr><td>${esc(t.title || "Untitled")}</td><td class="small">${esc(t.serial || t.batch || "")}</td><td><b>${t.plays}</b></td></tr>`).join("")}</table>` : `<p class="muted">No plays yet.</p>`}</div>
+
+    <div class="card"><h2>Where signups came from</h2>
+      ${interests.length ? `<table>${interests.map((w) => `<tr><td>${esc(w.interest)}</td><td><b>${w.n}</b></td></tr>`).join("")}</table>` : `<p class="muted">No signups yet.</p>`}</div>`);
+}
