@@ -54,7 +54,7 @@ function packMockup(n) {
   const stickers = Array.from({ length: n }, () => STICKER(n > 10 ? 22 : 30)).join("");
   return `<div class="pack"><div class="pack-head">${LOGO}<b>Tapsakes</b><span>${n} stickers</span></div>
     <div class="pack-sheet" style="grid-template-columns:repeat(${n > 10 ? 10 : 5},1fr)">${stickers}</div>
-    <div class="pack-card"><div><b>Your pack code</b><span>ABCD-EFGH</span></div><div class="qr-fake"></div></div></div>`;
+    <div class="pack-card"><div><b>Tap any sticker to start</b><span>No codes to type</span></div><div class="qr-fake"></div></div></div>`;
 }
 
 const CSS = `
@@ -238,11 +238,11 @@ ${ldTags}
 <meta name="theme-color" content="#7B2D3B"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3"><link rel="apple-touch-icon" href="/icon-180.png?v=3">
 ${FONTS}<style>${CSS}${IDEAS_CSS}${GALLERY_CSS}</style></head><body>
 <nav><div class="w"><a class="brand" href="/">${LOGO}${esc(app)}</a>
-  <div class="links"><a href="/gallery">Gallery</a><a href="/#ideas">Ideas</a><a href="/bulk">Bulk</a><a href="/#how">How it works</a><a href="/pack">My pack</a><a class="cta" href="/#shop">Shop</a></div></div></nav>
+  <div class="links"><a href="/gallery">Gallery</a><a href="/#ideas">Ideas</a><a href="/bulk">Bulk</a><a href="/#how">How it works</a><a href="/my">My stories</a><a class="cta" href="/#shop">Shop</a></div></div></nav>
 ${banner}
 ${body}
 <footer><div class="w"><form class="signup" method="post" action="/notify" style="margin:0 0 26px;max-width:560px;flex-basis:100%"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="Email for 10 free story prompts" required aria-label="Email"><button class="btn">Get the prompts</button></form></div><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Tap a keepsake. Hear its story.</div>
-<div><a href="/#ideas">Ideas</a><a href="/bulk">Bulk orders</a><a href="/help">Help</a><a href="/pack">My pack</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.FACEBOOK_URL ? `<a href="${esc(env.FACEBOOK_URL)}" target="_blank" rel="noopener">Facebook</a>` : ""}${env.META_PIXEL_ID || env.GA4_ID ? `<a href="#" onclick="tsCookies();return false">Cookie settings</a>` : ""}${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
+<div><a href="/#ideas">Ideas</a><a href="/bulk">Bulk orders</a><a href="/help">Help</a><a href="/my">My stories</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.FACEBOOK_URL ? `<a href="${esc(env.FACEBOOK_URL)}" target="_blank" rel="noopener">Facebook</a>` : ""}${env.META_PIXEL_ID || env.GA4_ID ? `<a href="#" onclick="tsCookies();return false">Cookie settings</a>` : ""}${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
 ${tracking(env, track)}
 ${env.ANALYTICS_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${env.ANALYTICS_TOKEN}"}'></script>` : ""}</body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
@@ -278,7 +278,7 @@ function offerStrip(env) {
   const c = holidayCutoff();
   const per = (parseFloat(env.PRICE_30 || "59.99") / 30).toFixed(2);
   return `<div class="offer"><div><b>10 stories for $${esc(env.PRICE_10 || "24.99")}</b><span>As low as $${per} a story</span></div><div><b>Free shipping</b><span>${PRE ? "Launching soon" : "Ships in 1 business day"}</span></div>${c ? `<div><b>🎄 Order by ${esc(c.short)}</b><span>for Christmas</span></div>` : ""}</div>
-  <p class="havecode">Already have a pack? <a href="/pack">Enter your code</a></p>`;
+  <p class="havecode">Already saved stories? <a href="/my">See my stories</a></p>`;
 }
 
 function shopSection(env, interest = "general") {
@@ -294,7 +294,7 @@ function shopSection(env, interest = "general") {
   const card = (t) => {
     const n = t.packs * 10, save = Math.round(base * t.packs - parseFloat(t.price));
     return `<div class="prod${t.best ? " best" : ""}">${t.best ? `<div class="badge">Most popular</div>` : ""}${packMockup(n)}<h3>${t.packs === 1 ? "1 pack" : `${t.packs} packs`} <span style="font-weight:400;color:var(--muted)">· ${n} stickers</span></h3><div class="price">$${esc(t.price)}</div><div class="per">$${(parseFloat(t.price) / n).toFixed(2)} per story${save > 0 ? ` · <b style="color:#1f7a3a">Save $${save}</b>` : ""}</div>
-      <ul class="incl"><li>${n} ${esc(app)} stickers</li><li>${t.packs === 1 ? "Your private pack code" : "Pack codes you can combine into one"}</li><li>10 different stories, or one story on all of them</li><li>Simple step-by-step card</li><li>Unlimited listening, no monthly fees</li><li><b>Free shipping</b></li></ul>
+      <ul class="incl"><li>${n} ${esc(app)} stickers</li><li>No codes to type. Tap a sticker and record</li><li>One story per sticker, saved for good</li><li>Simple step-by-step card</li><li>Unlimited listening, no monthly fees</li><li><b>Free shipping</b></li></ul>
       ${buyBtn(t)}</div>`;
   };
   return `<section class="shop" id="shop"><div class="w center">
@@ -392,14 +392,15 @@ const HOME_FAQ = [
     ["Do the people listening need an app?", "No. They hold their phone on the sticker and the story opens in their web browser. They press play. That's it."],
     ["Which phones work?", "iPhone XS and newer, and most Android phones from the last several years. Older iPhones (7, 8, X) work too by turning on the tag reader in Control Center. Our guide shows how."],
     ["How long can a story be?", "Up to 5 minutes per sticker. Most of the best stories are one to three minutes."],
-    ["Can I change a story later?", "Yes, until you lock it. Tap your sticker and choose “Change this story.” Once you tap Lock, it can’t be recorded over unless you unlock it with your pack code."],
+    ["Can I change a story later?", "No. Once you save a story, it’s permanent, so no one can ever record over it by accident. Before you save, listen back, trim it and re-record as many times as you like."],
     ["Do the stickers need batteries or charging?", "Never. The phone powers the sticker for the moment it's being tapped, the same way a contactless payment card works."],
     ["What can I stick them on?", "Paper, cardstock, wood, plastic, glass and fabric-covered boards. Metal blocks the signal, so put the sticker on a non-metal spot or a small card instead."],
-    ["What if I get a new phone?", "Your stories live online, not on your phone. On a new phone, just type your pack code again."],
+    ["What if I get a new phone?", "Your stories are saved to your email, not your phone. On any phone, go to tapsakes.com/my and sign in with a code we email you."],
+    ["Can I give stickers as a gift?", "Yes. Each sticker stands on its own. Whoever saves the first story on a sticker owns it, so you can hand blank stickers to anyone."],
     ["How long will my stories stay online?", "There are no monthly fees, and stories stay up as long as Tapsakes is running. Every story is backed up every night."],
-    ["Can I keep my own copy of a story?", "Yes. On your pack page, tap “Save a copy” next to any story to download the audio file to your phone or computer."],
+    ["Can I keep my own copy of a story?", "Yes. On your My stories page, tap “Save a copy” next to any story to download the audio file to your phone or computer."],
     ["What happens if Tapsakes ever shuts down?", "We'd post a notice on this website and email customers with as much warning as we can, so you have time to save a copy of every story."],
-    ["Who can hear my stories?", "Anyone who taps the sticker. Story links are random and hidden from search engines, but they aren't password protected, so don't record anything you need kept private. Only someone with your pack code can change or remove a story."],
+    ["Who can hear my stories?", "Anyone who taps the sticker. Story links are random and hidden from search engines, but they aren't password protected, so don't record anything you need kept private. Saved stories can't be changed by anyone, including you."],
     ["What if a sticker stops working?", "Email us a photo and we'll mail you a free replacement."],
     ["Can I send a pack as a gift?", "Yes. At checkout, enter their name and address as the shipping address and it goes straight to them."],
     ["How fast does it ship?", "Orders ship the same or next business day by USPS from Arizona, then arrive in 3 to 7 business days. Shipping is free."],
@@ -445,9 +446,9 @@ ${stepsSection(app)}
   <div class="feats" style="text-align:left">
     <div class="f"><div class="ic" style="background:#e3f3f8">📱</div><h3>No app, ever</h3><p>Stories open right in the phone's web browser. Nothing to download, nothing to update.</p></div>
     <div class="f"><div class="ic" style="background:#fff0e5">🔎</div><h3>Big and clear</h3><p>Large text and big buttons, with a printed step-by-step guide in every pack.</p></div>
-    <div class="f"><div class="ic" style="background:#e6f7e8">✂️</div><h3>Lock it in</h3><p>Trim the quiet parts, then lock the story so no one can record over it by accident.</p></div>
+    <div class="f"><div class="ic" style="background:#e6f7e8">✂️</div><h3>Saved for good</h3><p>Listen, trim the quiet parts and re-record until it’s right. Once saved, no one can record over it.</p></div>
     <div class="f"><div class="ic" style="background:#f1e7f7">🎙️</div><h3>Use recordings you already have</h3><p>Upload a saved voicemail or the sound from a video, not just new recordings.</p></div>
-    <div class="f"><div class="ic" style="background:#e3f3f8">🔒</div><h3>Only you can change it</h3><p>Your pack code keeps your stories yours. Listeners can hear them but never change them.</p></div>
+    <div class="f"><div class="ic" style="background:#e3f3f8">🔒</div><h3>Yours, by email</h3><p>No codes or passwords. Your stories save to your email, and listeners can hear them but never change them.</p></div>
     <div class="f"><div class="ic" style="background:#fff0e5">🔋</div><h3>Nothing to charge</h3><p>The phone powers the sticker for a moment when it taps, like a contactless card.</p></div>
   </div>
 </div></section>
@@ -602,13 +603,13 @@ const LEGAL = {
     <h3>What we collect</h3>
     <ul>
       <li><b>Your stories.</b> The audio you record or upload, plus the title and "told by" name you type in.</li>
-      <li><b>Your pack sign-in.</b> When you enter your pack code, we save a small cookie on that phone so you don't have to type it again.</li>
+      <li><b>Your email and sign-in.</b> When you save a story, we ask for your email and send a code to confirm it. That email is your account, so you can find your stories on any phone. We save a small cookie on your phone so you stay signed in. Older packs use a pack code instead of an email.</li>
       <li><b>Your email,</b> if you join a waitlist, email us, or add a lost-card backup email to your pack. A backup email is only used to send you your pack code if you ask for it.</li>
       <li><b>Order details,</b> like your name and shipping address, when you buy. Payments are handled by our payment processor. We never see or store your full card number.</li>
       <li><b>Basic technical logs</b> kept by our hosting provider to keep the service running and secure, and a simple count of how many times each story is played.</li>
     </ul>
     <h3>Who can hear your stories</h3>
-    <p><b>Anyone who taps the sticker, or has its web link, can listen.</b> That's how ${app} works without an app or account. Please don't record anything you want kept private. Only someone with your pack code can change or remove a story.</p>
+    <p><b>Anyone who taps the sticker, or has its web link, can listen.</b> That's how ${app} works without an app. Please don't record anything you want kept private. Saved stories can't be changed by anyone.</p>
     <h3>How we use it</h3>
     <p>To run ${app}: storing and playing your stories, shipping your order, and answering your questions. We don't sell your information.</p>
     <h3 id="cookies">Analytics and ads cookies</h3>
@@ -616,7 +617,7 @@ const LEGAL = {
     <h3>Where it's stored</h3>
     <p>Stories and pack information are stored with our cloud hosting provider, Cloudflare, in the United States.</p>
     <h3>Removing your stories</h3>
-    <p>You can remove any story yourself: tap the sticker, choose “Change this story,” then “Remove this story.” To delete everything in your pack, email ${mail} from the address you ordered with, and include your pack code.</p>
+    <p>To delete a story or your account, email ${mail} from the email address your stories are saved to, and tell us which stories. (Older packs with a pack code: you can remove a story yourself by tapping the sticker and choosing “Change this story,” then “Remove this story.”)</p>
     <h3>Children</h3>
     <p>${app} is meant to be purchased and used by adults. Recordings may include children's voices when an adult chooses to include them. If you believe a child has given us information without a parent's permission, email ${mail} and we'll delete it.</p>
     <h3>Questions</h3>
@@ -627,8 +628,8 @@ const LEGAL = {
     <p>You own what you record. You give us permission to store your recordings and play them for anyone who taps your stickers or visits their links. That's the service you're buying.</p>
     <h3>What you can record</h3>
     <p>You're responsible for what you upload. Only record or upload audio you have the right to share, and get permission from the people you record when you can. Don't upload anything illegal, hateful, threatening, or sexually explicit. We may remove content that breaks these rules.</p>
-    <h3>Your pack code</h3>
-    <p>Your pack code is the key to changing your stories. Keep your pack card somewhere safe and don't share the code with people you don't want making changes.</p>
+    <h3>Owning a sticker</h3>
+    <p>Each sticker holds one story. Whoever first saves a story on a sticker owns it, and it's linked to their email. Saved stories are permanent and can't be recorded over or replaced. If you give someone a blank sticker, it becomes theirs when they save a story on it. Keep your email account secure, since it's how you sign in to see your stories.</p>
     <h3>Keeping stories available</h3>
     <p>We work hard to keep your stories playing for years to come, but no online service can promise it will never go down or change. If we ever plan to shut ${app} down, we'll post a notice on this website and email customers we have addresses for, with as much advance notice as we reasonably can.</p>
     <h3>Phones and stickers</h3>
@@ -650,10 +651,10 @@ const LEGAL = {
     <h3>Returns</h3>
     <ul>
       <li>Unopened packs can be returned within 30 days of delivery for a full refund of the purchase price. Email ${mail} to start a return.</li>
-      <li>Because each pack has its own private code, the sale is final once the pack's code has been used.</li>
+      <li>Once a story has been saved on any sticker in a pack, the sale is final.</li>
     </ul>
     <h3>Stickers that don't work</h3>
-    <p>If a sticker doesn't open a page when tapped, email ${mail} with your pack code and a photo of the sticker. We'll mail a free replacement.</p>
+    <p>If a sticker doesn't open a page when tapped, email ${mail} with a photo of the sticker and the email your stories are saved to. We'll mail a free replacement.</p>
     <h3>Lost or damaged packages</h3>
     <p>If your package doesn't arrive or arrives damaged, email ${mail} and we'll make it right.</p>`],
 };

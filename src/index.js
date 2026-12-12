@@ -91,6 +91,11 @@ async function route(req, env) {
   if (p === "/pack/add" && m === "POST") return packAdd(req, env);
   if (p === "/pack/logout") return redirect("/", clearCookie());
   if (p === "/pack/email" && m === "POST") return packSaveEmail(req, env);
+  if (p === "/login" && m === "GET") return loginPage(req, env);
+  if (p === "/logout") return redirect("/", clearUserCookie());
+  if (p === "/my" && m === "GET") return myStories(req, env);
+  if (p === "/api/login/start" && m === "POST") return loginStart(req, env);
+  if (p === "/api/login/verify" && m === "POST") return loginVerify(req, env);
   if (p === "/pack/recover" && m === "GET") return recoverPage(req, env);
   if (p === "/pack/recover" && m === "POST") return recoverSend(req, env);
 
@@ -108,6 +113,8 @@ async function route(req, env) {
   if (p === "/admin/waitlist.csv" && m === "GET") return adminWaitlistCsv(req, env);
   if (p === "/admin/bulk" && m === "POST") return adminCreateBulk(req, env);
   if (p === "/admin/recovery" && m === "POST") return adminRecoveryDone(req, env);
+  if (p === "/admin/codes" && m === "POST") return adminMakeCodes(req, env);
+  if (p === "/admin/codes.csv" && m === "GET") return adminCodesCsv(req, env);
   if (p === "/admin/bulk-requests.csv" && m === "GET") return adminBulkCsv(req, env);
 
   return html(env, "Not found", `<div class="card center"><h1>Page not found</h1><p><a href="/">Go home</a></p></div>`, 404);
@@ -145,6 +152,187 @@ function redirect(to, cookie) {
   return new Response(null, { status: 303, headers: h });
 }
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
+
+/* ---------------- tag codes + email accounts ----------------
+   New tags (Dec 2026 on): each tag holds its own random 18-character code, written and locked at the factory.
+   No pack codes. Whoever first saves a recording on a tag owns it, through a verified email.
+   Saved recordings are permanent. Older pack-code tags keep working the old way. */
+const CODE_ABC = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // no 0, 1, I, L, O
+const CODE_LEN = 18;
+const CODE_RE = new RegExp(`^[${CODE_ABC}]{${CODE_LEN}}$`);
+const ACCT_PACK = "_ACCOUNTS_"; // placeholder pack row for account stories (can never be typed as a pack code)
+const USER_COOKIE = "ts_user";
+let acctReady = false;
+async function ensureAccounts(env) {
+  if (acctReady) return;
+  try { await env.DB.prepare("ALTER TABLE tags ADD COLUMN user_id INTEGER").run(); } catch {}
+  try { await env.DB.prepare("ALTER TABLE tags ADD COLUMN locked INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS tag_codes (code TEXT PRIMARY KEY, batch TEXT, created_at INTEGER NOT NULL, claimed_at INTEGER, user_id INTEGER)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS tag_codes_batch ON tag_codes (batch)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS tags_user ON tags (user_id)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at INTEGER NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS email_codes (email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, sent_at INTEGER NOT NULL)"),
+    env.DB.prepare("INSERT OR IGNORE INTO packs (code, size, batch, created_at) VALUES (?, 0, '_accounts', ?)").bind(ACCT_PACK, now()),
+  ]);
+  acctReady = true;
+}
+function randomCode(len = CODE_LEN) {
+  let out = "";
+  while (out.length < len) {
+    for (const b of crypto.getRandomValues(new Uint8Array(len * 2))) {
+      if (b < 248 && out.length < len) out += CODE_ABC[b % 31]; // 248 = 31 * 8, keeps every letter equally likely
+    }
+  }
+  return out;
+}
+async function getTagCode(env, id) {
+  if (!CODE_RE.test(id)) return null;
+  await ensureAccounts(env);
+  return env.DB.prepare("SELECT * FROM tag_codes WHERE code = ?").bind(id).first();
+}
+const userCookie = (tok) => `${USER_COOKIE}=${tok}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`;
+const clearUserCookie = () => `${USER_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+async function sessionUser(req, env) {
+  const tok = getCookie(req, USER_COOKIE);
+  if (!tok || !/^[a-f0-9]{64}$/.test(tok)) return null;
+  await ensureAccounts(env);
+  return env.DB.prepare("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?").bind(await sha256(tok)).first();
+}
+const cleanEmail = (v) => String(v || "").trim().toLowerCase().slice(0, 120);
+
+// Step 1 of sign-in: email a 6-digit code.
+async function loginStart(req, env) {
+  const f = await req.formData();
+  const email = cleanEmail(f.get("email"));
+  if (!EMAIL_RE.test(email)) return json({ error: "That doesn't look like an email address." }, 400);
+  if (await guardBlocked(req, env, "login_send", 6)) return json({ error: "Too many tries. Please wait 15 minutes and try again." }, 429);
+  await guardNote(req, env, "login_send");
+  await ensureAccounts(env);
+  const old = await env.DB.prepare("SELECT sent_at FROM email_codes WHERE email = ?").bind(email).first();
+  if (old && now() - old.sent_at < 30000) return json({ error: "We just sent a code. Please wait 30 seconds before asking for another." }, 429);
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000, code = String(n).padStart(6, "0");
+  await env.DB.prepare("INSERT OR REPLACE INTO email_codes (email, code_hash, expires, tries, sent_at) VALUES (?,?,?,0,?)")
+    .bind(email, await sha256(email + "|" + code), now() + 15 * 60000, now()).run();
+  const sent = await sendMail(env, email, `${code} is your Tapsakes code`,
+    `Your Tapsakes code is ${code}\n\nType it on the page you have open. It works for 15 minutes.\n\nIf you didn't ask for this, you can ignore this email.\n\nTapsakes`);
+  if (!sent && env.DEV_LOGIN_CODES === "1") return json({ ok: true, dev_code: code }); // local testing only
+  if (!sent) return json({ error: "We couldn't send the email right now. Please try again in a few minutes." }, 503);
+  return json({ ok: true });
+}
+// Step 2: check the code, create the account if new, sign this phone in.
+async function loginVerify(req, env) {
+  const f = await req.formData();
+  const email = cleanEmail(f.get("email")), code = String(f.get("code") || "").replace(/\D/g, "");
+  if (await guardBlocked(req, env, "login_verify", 12)) return json({ error: "Too many tries. Please wait 15 minutes and try again." }, 429);
+  await ensureAccounts(env);
+  const row = await env.DB.prepare("SELECT * FROM email_codes WHERE email = ?").bind(email).first();
+  if (!row || row.expires < now()) return json({ error: "That code has expired. Tap Send a new code." }, 400);
+  if (row.tries >= 5) return json({ error: "Too many wrong codes. Tap Send a new code." }, 400);
+  if ((await sha256(email + "|" + code)) !== row.code_hash) {
+    await guardNote(req, env, "login_verify");
+    await env.DB.prepare("UPDATE email_codes SET tries = tries + 1 WHERE email = ?").bind(email).run();
+    return json({ error: "That code isn't right. Check the email and try again." }, 400);
+  }
+  await env.DB.prepare("DELETE FROM email_codes WHERE email = ?").bind(email).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO users (email, created_at) VALUES (?,?)").bind(email, now()).run();
+  const user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+  const tok = [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  await env.DB.prepare("INSERT INTO sessions (token_hash, user_id, created_at) VALUES (?,?,?)").bind(await sha256(tok), user.id, now()).run();
+  return new Response(JSON.stringify({ ok: true }), { headers: { "Content-Type": "application/json", "Set-Cookie": userCookie(tok) } });
+}
+
+// Shared email-code widget: used on the sign-in page and when saving a first story.
+function emailStepHtml(heading, note) {
+  return `<div id="emailStep">
+    ${heading ? `<h2 style="margin-top:0">${heading}</h2>` : ""}
+    <p class="small muted" style="margin-top:0">${note}</p>
+    <div id="es1"><label for="esEmail">Your email</label><input type="email" id="esEmail" autocomplete="email" maxlength="120" placeholder="you@example.com">
+      <div style="height:12px"></div><button class="btn block" type="button" id="esSend">Email me a code</button></div>
+    <div id="es2" class="hidden"><p class="small">We sent a 6-digit code to <b id="esShow"></b>. Check your spam folder if you don't see it.</p>
+      <label for="esCode">Code</label><input type="text" id="esCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" style="letter-spacing:4px;font-size:22px">
+      <div style="height:12px"></div><button class="btn block" type="button" id="esVerify">Continue</button>
+      <p class="center small"><a href="#" id="esResend">Send a new code</a> · <a href="#" id="esChange">Use a different email</a></p></div>
+    <div id="esErr" class="err hidden"></div></div>`;
+}
+const EMAIL_STEP_JS = `
+  function emailStep(onDone){const g=s=>document.getElementById(s),err=m=>{g('esErr').textContent=m;g('esErr').classList.toggle('hidden',!m)};
+    async function post(u,d){const fd=new FormData();for(const k in d)fd.append(k,d[k]);const r=await fetch(u,{method:'POST',body:fd,credentials:'same-origin'});let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||'Something went wrong. Please try again.');return j}
+    async function send(){err('');const e=g('esEmail').value.trim();if(!e){err('Type your email first.');return}g('esSend').disabled=true;
+      try{const j=await post('/api/login/start',{email:e});g('esShow').textContent=e;g('es1').classList.add('hidden');g('es2').classList.remove('hidden');if(j.dev_code)g('esCode').value=j.dev_code;g('esCode').focus()}catch(x){err(x.message)}g('esSend').disabled=false}
+    g('esSend').onclick=send;g('esEmail').onkeydown=e=>{if(e.key==='Enter')send()};
+    g('esResend').onclick=e=>{e.preventDefault();send()};g('esChange').onclick=e=>{e.preventDefault();err('');g('es2').classList.add('hidden');g('es1').classList.remove('hidden')};
+    async function verify(){err('');g('esVerify').disabled=true;try{await post('/api/login/verify',{email:g('esEmail').value.trim(),code:g('esCode').value});onDone()}catch(x){err(x.message);g('esVerify').disabled=false}}
+    g('esVerify').onclick=verify;g('esCode').oninput=()=>{if(g('esCode').value.replace(/\\D/g,'').length===6)verify()}}`;
+
+async function loginPage(req, env) {
+  let next = new URL(req.url).searchParams.get("next") || "/my";
+  if (!next.startsWith("/") || next.startsWith("//")) next = "/my";
+  if (await sessionUser(req, env)) return redirect(next);
+  return html(env, "Sign in", `<div class="card"><h1>Find your stories</h1>
+    ${emailStepHtml("", "Type the email you used when you saved your stories. We'll send you a code. No password needed.")}</div>
+    <p class="center small muted">Have an older Tapsakes pack with an 8-character code? <a href="/pack">Enter your pack code</a></p>
+    <script>${EMAIL_STEP_JS}emailStep(()=>location.href=${JSON.stringify(next)});</script>`);
+}
+
+async function myStories(req, env) {
+  const user = await sessionUser(req, env);
+  if (!user) return redirect("/login?next=/my");
+  const { results: tags } = await env.DB.prepare("SELECT * FROM tags WHERE user_id = ? AND audio_key IS NOT NULL ORDER BY created_at DESC").bind(user.id).all();
+  const colors = ["var(--teal)", "var(--orange)", "var(--green)", "var(--purple)"];
+  const items = tags.map((t, i) => `<li><span class="num" style="background:${colors[i % 4]}">${i + 1}</span>
+      <div style="flex:1;min-width:0"><a href="/t/${t.id}" style="font-weight:700;text-decoration:none;color:var(--ink)">${esc(t.title || "Untitled story")}</a>
+      <div class="small muted">${fmtTime(t.duration) ? fmtTime(t.duration) + " · " : ""}${t.plays} play${t.plays === 1 ? "" : "s"} · saved ${esc(fmtDate(t.created_at))} · <a href="/a/${t.id}?dl=1">Save a copy</a></div></div>
+      <button class="mini" data-src="/a/${t.id}?v=${t.updated_at}" aria-label="Play">▶</button></li>`).join("");
+  return html(env, "My stories", `
+    <div class="center"><h1>My stories</h1><p class="muted">${esc(user.email)}</p></div>
+    <div class="card">${tags.length ? `<ul class="list">${items}</ul>` : `<p class="muted center">No stories yet. Tap a new Tapsakes coin with your phone to record one.</p>`}</div>
+    <div class="card"><h2>Add a story</h2><p class="muted small">Tap any new Tapsakes coin with your phone. It opens the recorder. Each coin holds one story, saved for good.</p></div>
+    <p class="center small"><a href="/logout">Sign out</a></p>
+    <script>let cur=null,btn=null;const au=new Audio();au.onended=()=>{if(btn)btn.textContent='▶'};
+    document.querySelectorAll('.mini').forEach(b=>b.onclick=()=>{if(btn===b&&!au.paused){au.pause();b.textContent='▶';return}
+      if(btn)btn.textContent='▶';btn=b;if(cur!==b.dataset.src){cur=b.dataset.src;au.src=cur}au.play();b.textContent='❚❚'});</script>`);
+}
+
+// Saving the first story on a new-style tag claims it for the signed-in email. One story per tag, never replaced.
+async function saveClaim(req, env, id, code) {
+  const user = await sessionUser(req, env);
+  if (!user) return json({ error: "Please confirm your email first." }, 401);
+  const existing = await getTag(env, id);
+  if (existing && existing.audio_key) return json({ error: "This coin already has a story. Saved stories can't be replaced." }, 409);
+  if (code.claimed_at && code.user_id !== user.id) return json({ error: "Someone else already saved a story on this coin." }, 409);
+
+  const len = parseInt(req.headers.get("Content-Length") || "0", 10);
+  if (len > MAX_BYTES + 100000) return json({ error: "Recording is too large (25 MB max)." }, 413);
+  const form = await req.formData();
+  const file = form.get("audio");
+  if (!file || typeof file === "string" || file.size === 0) return json({ error: "No audio received." }, 400);
+  if (file.size > MAX_BYTES) return json({ error: "Recording is too large (25 MB max)." }, 413);
+  const mime = (file.type || "audio/mp4").split(";")[0];
+  if (!mime.startsWith("audio/") && mime !== "video/webm" && mime !== "video/mp4") return json({ error: "That file isn't audio." }, 400);
+  const title = String(form.get("title") || "").trim().slice(0, 80);
+  const author = String(form.get("author") || "").trim().slice(0, 60);
+  let duration = parseFloat(form.get("duration") || "0");
+  if (!isFinite(duration) || duration < 0) duration = 0;
+
+  // Claim first, so two phones can't both save on the same coin.
+  const t = now();
+  if (!code.claimed_at) {
+    const r = await env.DB.prepare("UPDATE tag_codes SET claimed_at = ?, user_id = ? WHERE code = ? AND claimed_at IS NULL").bind(t, user.id, id).run();
+    if (!r.meta?.changes) return json({ error: "Someone else just saved a story on this coin." }, 409);
+  }
+  const key = `audio/${id}/${t}`;
+  try {
+    await env.AUDIO.put(key, file.stream(), { httpMetadata: { contentType: mime.replace(/^video\//, "audio/") } });
+  } catch (e) {
+    if (!code.claimed_at) await env.DB.prepare("UPDATE tag_codes SET claimed_at = NULL, user_id = NULL WHERE code = ?").bind(id).run();
+    return json({ error: "Saving failed. Please try again." }, 500);
+  }
+  await env.DB.prepare("INSERT OR REPLACE INTO tags (id, pack_code, user_id, title, author, audio_key, mime, bytes, duration, plays, locked, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,0,1,?,?)")
+    .bind(id, ACCT_PACK, user.id, title, author, key, mime, file.size, duration, t, t).run();
+  return json({ ok: true, url: `/t/${id}` });
+}
 
 /* ---------------- wrong-code guard ---------------- */
 // Pack codes are random, but we still slow down anyone trying lots of codes:
@@ -252,7 +440,7 @@ p{margin:0 0 12px}
 .btn.danger{background:#fff;color:#b3261e;border:2px solid #f0c8c5}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 label{display:block;font-weight:700;font-size:17px;margin:16px 0 8px}
-input[type=text],input[type=number],select{width:100%;font:19px Mulish,system-ui,sans-serif;padding:15px 16px;border:2px solid #cfd4d8;border-radius:10px;background:#fff;color:var(--ink)}
+input[type=text],input[type=email],input[type=number],select{width:100%;font:19px Mulish,system-ui,sans-serif;padding:15px 16px;border:2px solid #cfd4d8;border-radius:10px;background:#fff;color:var(--ink)}
 input:focus,select:focus{outline:none;border-color:var(--teal)}
 .code-input{text-transform:uppercase;letter-spacing:3px;text-align:center;font-weight:700!important;font-size:22px!important}
 .err{background:#fdecea;color:#8a1c14;border-radius:10px;padding:12px 16px;margin:12px 0;font-size:17px}
@@ -366,6 +554,17 @@ function packForm(next, error) {
 async function tagPage(req, env, id) {
   if (/^0+$/.test(id)) return html(env, "Tag not set up", `<div class="card center"><h1>This tag wasn't set up correctly</h1><p class="muted">Please email ${esc(env.SUPPORT_CONTACT || "us")} and we'll send you a replacement.</p></div>`, 400);
   if (!TAG_ID_RE.test(id)) return html(env, "Unknown tag", `<div class="card center"><h1>We don't recognize this tag</h1><p class="muted">Try tapping it again, holding the top of your phone flat against the tag.</p></div>`, 404);
+  const code = await getTagCode(env, id);
+  if (!code && CODE_RE.test(id)) return html(env, "Unknown tag", `<div class="card center"><h1>We don't recognize this coin</h1><p class="muted">Try tapping it again, holding the top of your phone flat against the coin. Still not working? Email ${esc(env.SUPPORT_CONTACT || "us")}.</p></div>`, 404);
+  if (code) {
+    const tag = await getTag(env, id);
+    const user = await sessionUser(req, env);
+    const mine = !!(user && tag && tag.user_id === user.id);
+    if (tag && tag.audio_key) return playerPage(env, tag, mine, new URL(req.url).searchParams.has("saved") && mine, null, true);
+    if (code.claimed_at && !(user && code.user_id === user.id))
+      return html(env, "No story yet", `<div class="card center">${mosaicTiles(16, seedFrom(id))}<h1>No story yet</h1><p class="muted">Someone is saving a story on this coin. Check back soon.</p></div>`);
+    return redirect(`/t/${id}/record`);
+  }
   const tag = await getTag(env, id);
   const pack = await sessionPack(req, env);
   const isOwner = tag && pack && tag.pack_code === pack.code;
@@ -397,10 +596,10 @@ async function tagPage(req, env, id) {
     <p class="center small muted">Just tapped someone's page and expected a story? It hasn't been recorded yet.</p>`);
 }
 
-function playerPage(env, tag, isOwner, saved, unlockMsg) {
+function playerPage(env, tag, isOwner, saved, unlockMsg, acct) {
   const title = tag.title || "A Tapsakes story";
   const body = `
-  ${saved ? `<div class="ok center">Your story is saved! Anyone who taps this tag will hear it.</div>` : ""}
+  ${saved ? `<div class="ok center">Your story is saved! Anyone who taps this ${acct ? "coin" : "tag"} will hear it.</div>` : ""}
   ${mosaicTiles(24, seedFrom(tag.id))}
   <div class="center">
     <h1>${esc(title)}</h1>
@@ -414,7 +613,10 @@ function playerPage(env, tag, isOwner, saved, unlockMsg) {
   <div class="bar" id="bar"><div id="fill"></div></div>
   <div class="times"><span id="cur">0:00</span><span id="dur">${fmtTime(tag.duration)}</span></div>
   <p class="center small muted" style="margin-top:18px">Recorded ${fmtDate(tag.updated_at)}</p>
-  ${isOwner ? `<div class="card"><h2>You made this story</h2><p class="muted small">Only you see this box, because this phone is signed in to your pack. Everyone else just sees the play button.</p>
+  ${isOwner && acct ? `<div class="card"><h2>You made this story</h2><p class="muted small">Only you see this box. Everyone else just sees the play button.</p>
+    <p><b>&#128274; Saved for good.</b> This story can't be recorded over or replaced.</p>
+    <a class="btn ghost block" href="/a/${tag.id}?dl=1">Save a copy to my phone</a><div style="height:10px"></div><a class="btn block" href="/my">See all my stories</a></div>` : ""}
+  ${isOwner && !acct ? `<div class="card"><h2>You made this story</h2><p class="muted small">Only you see this box, because this phone is signed in to your pack. Everyone else just sees the play button.</p>
     ${tag.locked ? `<p><b>&#128274; Locked.</b> This story is safe and can't be recorded over.</p>
     ${unlockMsg ? `<div class="err">${unlockMsg === "wait" ? TOO_MANY : "That isn't this pack's code. Check the card and try again."}</div>` : ""}<details${unlockMsg ? " open" : ""}><summary class="small muted">Need to change it?</summary><form method="post" action="/api/t/${tag.id}/unlock" style="margin-top:10px"><label class="small">Type your pack code to unlock</label><input name="code" autocomplete="off" placeholder="XXXX-XXXX" required><div style="height:10px"></div><button class="btn ghost block">Unlock this story</button></form></details>`
     : `<form method="post" action="/api/t/${tag.id}/lock"><button class="btn block">&#128274; Lock this story</button></form><p class="small muted" style="margin:6px 0 12px">Lock it when you love it, so no one can record over it by accident.</p>
@@ -480,9 +682,9 @@ function helpPage(req, env) {
 
   <div class="card"><h2>Other questions</h2>
     <ul>
-      <li><b>Can I change a story?</b> Yes, until you lock it. Tap your tag and choose <b>Change this story</b>. Locked stories need your pack code to unlock.</li>
+      <li><b>Can I change a story?</b> No. Saved stories are permanent, so listen back and re-record before you tap Save. (Older packs with a pack code can change stories until they lock them.)</li>
       <li><b>Do listeners need an app or the code?</b> No. Anyone can tap and listen. Only you can change your stories.</li>
-      <li><b>New phone?</b> Just type your pack code again.</li>
+      <li><b>New phone?</b> Go to <a href="/my">tapsakes.com/my</a> and sign in with your email. Older packs: type your pack code again.</li>
       <li><b>Lost your card?</b> Keep a photo of it on your phone. ${support ? `For help, contact ${esc(support)}.` : ""}</li>
     </ul></div>
 
@@ -513,17 +715,28 @@ const STORY_IDEAS = [
 
 async function recordPage(req, env, id) {
   if (!TAG_ID_RE.test(id)) return redirect("/");
-  const pack = await sessionPack(req, env);
+  const acct = await getTagCode(env, id);
+  if (!acct && CODE_RE.test(id)) return redirect(`/t/${id}`);
+  let pack = null, tag = null, signedIn = false;
+  if (acct) {
+    tag = await getTag(env, id);
+    if (tag && tag.audio_key) return redirect(`/t/${id}`);
+    const user = await sessionUser(req, env);
+    if (acct.claimed_at && !(user && acct.user_id === user.id)) return redirect(`/t/${id}`);
+    signedIn = !!user;
+  } else {
+  pack = await sessionPack(req, env);
   if (!pack) return redirect(`/t/${id}`);
-  const tag = await getTag(env, id);
+  tag = await getTag(env, id);
   if (tag && tag.pack_code !== pack.code) return redirect(`/t/${id}`);
   if (!tag && (await packUsed(env, pack.code)) >= pack.size) return redirect(`/t/${id}`);
   // A tag that already has a story always plays it first, even if the tag was written with the
   // recorder address. Owners reach the recorder only through an explicit "change" link (?edit=1).
   if (tag?.audio_key && !new URL(req.url).searchParams.has("edit")) return redirect(`/t/${id}`);
   if (tag?.locked) return redirect(`/t/${id}`);
+  }
   const max = parseInt(env.MAX_SECONDS || "300", 10);
-  const { results: mine } = await env.DB.prepare("SELECT id, title, author, audio_key, duration FROM tags WHERE pack_code = ? AND audio_key IS NOT NULL AND id != ? ORDER BY updated_at DESC").bind(pack.code, id).all();
+  const mine = acct ? [] : (await env.DB.prepare("SELECT id, title, author, audio_key, duration FROM tags WHERE pack_code = ? AND audio_key IS NOT NULL AND id != ? ORDER BY updated_at DESC").bind(pack.code, id).all()).results;
   const seen = new Set(), reuse = mine.filter((t) => !seen.has(t.audio_key) && seen.add(t.audio_key)).slice(0, 12);
 
   const body = `
@@ -566,6 +779,7 @@ async function recordPage(req, env, id) {
   <div class="card hidden" id="reviewCard">
     <h2>Step 3: Listen, then save</h2>
     <p class="small muted">Happy with it? Tap <b>Save story</b>. Want to try again? Tap <b>Re-record</b>.</p>
+    ${acct ? `<p class="small"><b>Saved stories are permanent.</b> Once you save, this coin keeps this story and it can't be recorded over. Listen first and re-record as many times as you like.</p>` : ""}
     <audio id="preview" controls style="width:100%"></audio>
     <div id="trimBox" class="hidden">
       <h2 style="margin-top:20px">Trim the start or end <span class="muted small" style="font-weight:400">(optional)</span></h2>
@@ -582,10 +796,11 @@ async function recordPage(req, env, id) {
     <div class="meter hidden" id="meter"><div id="meterFill" style="width:0"></div></div>
     <p class="small muted hidden" id="saving">Saving…</p>
   </div>
+  ${acct && !signedIn ? `<div class="card hidden" id="emailCard">${emailStepHtml("Last step: confirm your email", "Your story saves to your email, so it's yours and you can find all your stories on any phone. We'll send a 6-digit code. No password.")}</div>` : ""}
 
   <p class="center small muted">Prefer to record somewhere else? <a href="#" id="pick">Upload an audio file</a></p>
   <input type="file" id="file" accept="audio/*" class="hidden">
-  ${tag ? `<form method="post" action="/api/t/${id}/remove" onsubmit="return confirm('Remove this story? The tag will be blank again.')" class="center" style="margin-top:20px"><button class="btn danger" type="submit">Remove this story</button></form>` : ""}
+  ${tag && !acct ? `<form method="post" action="/api/t/${id}/remove" onsubmit="return confirm('Remove this story? The tag will be blank again.')" class="center" style="margin-top:20px"><button class="btn danger" type="submit">Remove this story</button></form>` : ""}
 
   <script src="/vendor/lame.min.js" defer></script>
   <script>
@@ -593,7 +808,8 @@ async function recordPage(req, env, id) {
   (function(){let order=PROMPTS.map((_,i)=>i).sort(()=>Math.random()-.5),at=0;
     const show=()=>{const l=document.getElementById('promptList');l.innerHTML='';for(let k=0;k<3;k++){const li=document.createElement('li');li.textContent=PROMPTS[order[at%order.length]];at++;l.appendChild(li)}};
     show();document.getElementById('morePrompts').onclick=show})();
-  const MAX=${max}, ID=${JSON.stringify(id)};
+  const MAX=${max}, ID=${JSON.stringify(id)}, NEED_EMAIL=${acct && !signedIn ? "true" : "false"};
+  ${acct && !signedIn ? EMAIL_STEP_JS : ""}
   const $=s=>document.getElementById(s);
   const tiles=[...document.querySelectorAll('.mosaic.live i')], cols=['t','o','g','p'];
   let rec,stream,chunks=[],blob,startT,tick,ctx,an,raf,dur=0;
@@ -686,18 +902,25 @@ async function recordPage(req, env, id) {
       try{const mp=await encodeMp3(a,b,f=>{$('saving').textContent='Making it smaller… '+Math.round(f*100)+'%'});if(cut||mp.size<blob.size){up=mp;if(cut)dur=b-a}}
       catch(e){if(cut){try{up=await encodeWav(a,b);dur=b-a}catch(e2){up=blob}}}
       $('saving').textContent='Saving…'}
+    if(NEED_EMAIL){$('meter').classList.add('hidden');$('saving').classList.add('hidden');$('emailCard').classList.remove('hidden');$('emailCard').scrollIntoView({behavior:'smooth'});
+      emailStep(()=>{$('emailCard').classList.add('hidden');$('meter').classList.remove('hidden');$('saving').textContent='Saving…';$('saving').classList.remove('hidden');upload(up)});return}
+    upload(up)};
+  function upload(up){
     const fd=new FormData();fd.append('audio',up,'story');fd.append('title',$('title').value);fd.append('author',$('author').value);fd.append('duration',String(dur||0));
     const x=new XMLHttpRequest();x.open('POST','/api/t/'+ID);
     x.upload.onprogress=e=>{if(e.lengthComputable)$('meterFill').style.width=(e.loaded/e.total*100)+'%'};
     x.onload=()=>{if(x.status===200){location.href='/t/'+ID+'?saved=1'}else{let m='Saving failed. Please try again.';try{m=JSON.parse(x.responseText).error||m}catch(e){}alert(m);$('save').disabled=false;$('redo').disabled=false;$('saving').classList.add('hidden')}};
     x.onerror=()=>{alert('Connection lost. Please try again.');$('save').disabled=false;$('redo').disabled=false};
-    x.send(fd)};
+    x.send(fd)}
   </script>`;
   return html(env, "Record", body);
 }
 
 async function saveRecording(req, env, id) {
   if (/^0+$/.test(id) || !TAG_ID_RE.test(id)) return json({ error: "Unknown tag." }, 400);
+  const acct = await getTagCode(env, id);
+  if (acct) return saveClaim(req, env, id, acct);
+  if (CODE_RE.test(id)) return json({ error: "Unknown coin." }, 404);
   const pack = await sessionPack(req, env);
   if (!pack) return json({ error: "Please enter your pack code first." }, 401);
   const tag = await getTag(env, id);
@@ -975,6 +1198,31 @@ async function recoverSend(req, env) {
   return html(env, "Lost your card?", recoverForm("If that email is saved on a Tapsakes pack, your code is on its way. Check your inbox and spam folder.", true));
 }
 
+async function adminMakeCodes(req, env) {
+  const url = new URL(req.url);
+  if (!(await adminOk(req, env, url))) return denied(env);
+  await ensureAccounts(env);
+  const f = await req.formData();
+  const batch = String(f.get("batch") || "").trim().slice(0, 40) || "Batch";
+  const count = Math.max(1, Math.min(10000, parseInt(f.get("count"), 10) || 0));
+  const t = now();
+  for (let done = 0; done < count; ) {
+    const stmts = [];
+    for (let i = 0; i < 500 && done < count; i++, done++) stmts.push(env.DB.prepare("INSERT OR IGNORE INTO tag_codes (code, batch, created_at) VALUES (?,?,?)").bind(randomCode(), batch, t));
+    await env.DB.batch(stmts);
+  }
+  return redirect(`/admin?token=${encodeURIComponent(url.searchParams.get("token"))}`);
+}
+async function adminCodesCsv(req, env) {
+  const url = new URL(req.url);
+  if (!(await adminOk(req, env, url))) return denied(env);
+  await ensureAccounts(env);
+  const batch = url.searchParams.get("batch") || "";
+  const { results } = await env.DB.prepare("SELECT code FROM tag_codes WHERE batch = ? ORDER BY rowid").bind(batch).all();
+  const host = env.CANONICAL_HOST || url.host;
+  return csv([["number", "code", "url"]].concat(results.map((r, i) => [i + 1, r.code, `https://${host}/t/${r.code}`])), `tapsakes-tag-urls-${batch.replace(/[^\w-]+/g, "-")}.csv`);
+}
+
 async function adminRecoveryDone(req, env) {
   const url = new URL(req.url);
   if (!(await adminOk(req, env, url))) return denied(env);
@@ -1008,17 +1256,20 @@ async function adminHome(req, env) {
   if (!(await adminOk(req, env, url))) return denied(env);
   const tok = encodeURIComponent(url.searchParams.get("token"));
   const s = await env.DB.prepare(`SELECT
-      (SELECT COUNT(*) FROM packs) AS packs,
-      (SELECT COUNT(*) FROM packs WHERE code IN (SELECT pack_code FROM tags)) AS active,
+      (SELECT COUNT(*) FROM packs WHERE code != '_ACCOUNTS_') AS packs,
+      (SELECT COUNT(*) FROM packs WHERE code != '_ACCOUNTS_' AND code IN (SELECT pack_code FROM tags)) AS active,
       (SELECT COUNT(*) FROM tags WHERE audio_key IS NOT NULL) AS stories,
       (SELECT COALESCE(SUM(plays),0) FROM tags) AS plays,
       (SELECT COALESCE(SUM(bytes),0) FROM tags) AS bytes`).first();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS waitlist (email TEXT NOT NULL, interest TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (email, interest))").run();
   const { results: wl } = await env.DB.prepare("SELECT interest, COUNT(*) AS n FROM waitlist GROUP BY interest ORDER BY n DESC").all();
-  const { results: batches } = await env.DB.prepare("SELECT batch, size, COUNT(*) AS n, MIN(created_at) AS at FROM packs GROUP BY batch, size ORDER BY at DESC LIMIT 50").all();
+  const { results: batches } = await env.DB.prepare("SELECT batch, size, COUNT(*) AS n, MIN(created_at) AS at FROM packs WHERE code != '_ACCOUNTS_' GROUP BY batch, size ORDER BY at DESC LIMIT 50").all();
   const origin = url.origin;
   await ensureBulk(env);
   const { results: bulkReqs } = await env.DB.prepare("SELECT * FROM bulk_requests ORDER BY created_at DESC LIMIT 20").all();
+  await ensureAccounts(env);
+  const { results: codeBatches } = await env.DB.prepare("SELECT batch, COUNT(*) AS n, SUM(claimed_at IS NOT NULL) AS claimed, MIN(created_at) AS at FROM tag_codes GROUP BY batch ORDER BY at DESC LIMIT 30").all();
+  const acctUsers = (await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first())?.n || 0;
   await ensureRecovery(env);
   const { results: recov } = await env.DB.prepare("SELECT * FROM recovery_requests WHERE sent = 0 ORDER BY created_at DESC LIMIT 20").all();
   return html(env, "Admin", `
@@ -1044,6 +1295,14 @@ async function adminHome(req, env) {
       <table>${recov.map((r) => `<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.email)}<br><span class="small muted">${esc(r.codes)}</span></td>
         <td><a class="btn ghost" href="mailto:${esc(r.email)}?subject=${encodeURIComponent("Your Tapsakes pack code")}&body=${encodeURIComponent(recoveryText(origin, r.codes.split(",")))}">Email</a>
         <form method="post" action="/admin/recovery?token=${tok}" style="display:inline"><input type="hidden" name="id" value="${r.id}"><button class="btn ghost">Sent</button></form></td></tr>`).join("")}</table></div>` : ""}
+
+    <div class="card"><h2>Tag codes for the factory</h2>
+      <p class="small muted">Each coin gets its own random code, written into the chip and locked at the factory. Make a batch, then send the CSV to the factory only. ${acctUsers} customer account${acctUsers === 1 ? "" : "s"} so far.</p>
+      ${codeBatches.length ? `<table><tr><th>Batch</th><th>Codes</th><th>Used</th><th></th></tr>${codeBatches.map((b) => `<tr><td>${esc(b.batch)}</td><td>${b.n}</td><td>${b.claimed || 0}</td><td><a href="/admin/codes.csv?token=${tok}&batch=${encodeURIComponent(b.batch)}">CSV</a></td></tr>`).join("")}</table>` : ""}
+      <form method="post" action="/admin/codes?token=${tok}" style="margin-top:12px">
+        <div class="row"><div><label>Batch name</label><input type="text" name="batch" maxlength="40" placeholder="e.g. Factory run 1" required></div>
+        <div><label>How many coins</label><input type="number" name="count" min="1" max="10000" value="5000"></div></div>
+        <div style="height:12px"></div><button class="btn block">Make codes</button></form></div>
 
     <div class="card"><h2>Waitlist signups</h2>
       ${wl.length ? `<table>${wl.map((w) => `<tr><td>${esc(w.interest)}</td><td><b>${w.n}</b></td></tr>`).join("")}</table><p class="small" style="margin-top:10px"><a href="/admin/waitlist.csv?token=${tok}">Download emails (CSV)</a></p>` : `<p class="muted">No signups yet.</p>`}</div>
@@ -1565,7 +1824,7 @@ async function adminStats(req, env) {
       SUM(CASE WHEN EXISTS (SELECT 1 FROM tags t WHERE t.pack_code = p.code) THEN 1 ELSE 0 END) AS used,
       SUM(CASE WHEN p.merged_into IS NULL AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code = p.code) AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code = p.code) THEN 1 ELSE 0 END) AS free,
       MIN(p.created_at) AS at
-    FROM packs p GROUP BY p.batch, p.size ORDER BY at DESC`).all();
+    FROM packs p WHERE p.code != '_ACCOUNTS_' GROUP BY p.batch, p.size ORDER BY at DESC`).all();
   const { results: top } = await DB.prepare(`SELECT t.title, t.plays, p.serial, p.batch FROM tags t JOIN packs p ON p.code = t.pack_code WHERE t.audio_key IS NOT NULL AND t.plays > 0 ORDER BY t.plays DESC LIMIT 10`).all();
   const { results: recent } = await DB.prepare("SELECT id, created_at, name, size, amount_cents, status FROM orders ORDER BY created_at DESC LIMIT 8").all();
   const { results: interests } = await DB.prepare("SELECT interest, COUNT(*) n FROM waitlist GROUP BY interest ORDER BY n DESC LIMIT 12").all();
