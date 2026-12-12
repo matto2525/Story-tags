@@ -1,5 +1,5 @@
 // Tapsakes: tap an NFC sticker on a keepsake, hear the story behind it.
-import { landing, notify, insertSheet, industryPage, legalPage, thanksPage, promptsList, galleryPage, setFlags, bulkPage, bulkQuote } from "./marketing.js";
+import { landing, notify, insertSheet, industryPage, legalPage, thanksPage, promptsList, galleryPage, mosaicPage, setFlags, bulkPage, bulkQuote } from "./marketing.js";
 import { OG_JPG } from "./og.js";
 import { HEART } from "./brand.js";
 import { INDUSTRIES } from "./industries.js";
@@ -56,6 +56,7 @@ async function route(req, env) {
   if (p === "/notify" && m === "POST") return notify(req, env);
   if (p === "/thanks" && m === "GET") return thanksPage(req, env);
   if (p === "/gallery" && m === "GET") return galleryPage(env);
+  if ((p === "/mm" || p === "/mosaic") && m === "GET") return mosaicPage(req, env);
   // Bulk orders are paused while we launch the keepsake set. Turn back on by restoring these two lines.
   if (p === "/bulk") return Response.redirect(new URL("/#shop", req.url).toString(), 302);
   if (p === "/notify-prompts" && m === "GET") return promptsList(env);

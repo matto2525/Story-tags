@@ -97,6 +97,7 @@ section{padding:84px 0}
 .safe-g{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}@media(max-width:900px){.safe-g{grid-template-columns:1fr 1fr}}@media(max-width:520px){.safe-g{grid-template-columns:1fr}}.safe-g b{display:block;font-size:16px;margin-bottom:4px}.safe-g span{font-size:15px;color:var(--muted);line-height:1.45}
 .gift2{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:30px}@media(max-width:860px){.gift2{grid-template-columns:1fr}}.gift2 .g{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px}
 .gift2 .gt{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#7B2D3B}.gift2 h3{font-size:22px;margin:8px 0}.gift2 ul{margin:12px 0 0;padding-left:20px}.gift2 li{margin:4px 0}
+.codebox{display:inline-flex;flex-direction:column;gap:2px;margin:18px 0 4px;padding:12px 18px;border:2px dashed #7B2D3B;border-radius:14px;background:#fff}.codebox span{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase}.codebox b{font-size:28px;letter-spacing:.08em;color:#7B2D3B}.codebox small{font-size:13px;color:var(--muted)}
 .hero-photo{max-width:480px;margin:0 auto;width:100%}.hero-vid{display:none}@media(min-width:901px){.hero-photo:has(.hero-vid){max-width:none}.hero-vid{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16);background:#efe7dc}.hero-pic{display:none}.watch{display:none}}@media(max-width:900px){.hero-photo{max-width:320px}}.hero-photo img{display:block;width:100%;height:auto;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16)}
 .how-split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;margin-top:34px}@media(max-width:860px){.how-split{grid-template-columns:1fr}}
 .how-photo img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(60,30,30,.12)}.steps3.col{display:flex;flex-direction:column;gap:16px;margin:0}
@@ -318,7 +319,7 @@ function shopSection(env, interest = "general") {
   <p class="lead">A rose keepsake folder holding 10 story coins and 2 album labels. Tap, record, and place each coin beside a photo.</p>
   <div class="shopgrid">
     <div class="shopimg"><picture><source srcset="/img/inside.webp" type="image/webp"><img src="/img/inside.jpg" alt="Inside the ${esc(app)} keepsake folder: instructions on the left, 10 story coins and 2 album label coins on the right" width="1200" height="900" loading="lazy"></picture>
-      <ul class="incl"><li>10 story coins that play a voice when tapped</li><li>2 album label coins: "This album has stories you can hear"</li><li>Rose keepsake folder with step-by-step instructions inside</li><li>No app, no codes. Tap a coin and record</li><li>Free US shipping</li></ul></div>
+      <ul class="incl"><li>10 story coins that play a voice when tapped</li><li>2 album label coins: "This album has stories you can hear"</li><li>Rose keepsake folder with step-by-step instructions inside</li><li>No app, no codes. Tap a coin and record</li><li>Free US shipping</li></ul><p class="note" style="margin:6px 0 0">Sales tax is added at checkout where required. Small parts: not for children under 3.</p></div>
     <div class="opts">${opts.map(card).join("")}
       <p class="note" style="margin:6px 0 0;text-align:left">Saving stories from both sides of the family? Get a set for each grandparent.</p></div>
   </div>
@@ -447,6 +448,7 @@ const HOME_FAQ = [
     ["What happens if Tapsakes ever shuts down?", "We'd post a notice on this website and email customers with as much warning as we can, so you have time to save a copy of every story."],
     ["Who can hear my stories?", "Anyone who taps the coin. Story links are random and hidden from search engines, but they aren't password protected, so don't record anything you need kept private. Saved stories lock 24 hours after saving, and then no one can change them."],
     ["What if a coin stops working?", "Email us a photo and we'll mail you a free replacement."],
+    ["Are the coins safe around little kids?", "Coins are small parts and can be a choking hazard. Keep them away from children under 3, and place them on pages and keepsakes out of reach of babies and toddlers."],
     ["Can I send a set as a gift?", "Yes. At checkout, enter their name and address as the shipping address and it goes straight to them."],
     ["How fast does it ship?", "Orders ship the same or next business day by USPS from Arizona, then arrive in 3 to 7 business days. Shipping is free."],
     ["What is your return policy?", "Unopened sets can be returned within 30 days. Once a story has been saved on any coin in a set, the sale is final, but we'll always replace a coin that doesn't work."],
@@ -601,7 +603,7 @@ export async function notify(req, env) {
     await env.DB.prepare("INSERT OR IGNORE INTO waitlist (email, interest, created_at) VALUES (?, ?, ?)").bind(email, interest, Date.now()).run();
   }
   if (interest === "prompts") return promptsPage(env);
-  const back = bySlug(interest.replace(/^bulk-/, "")) ? `/for/${interest.replace(/^bulk-/, "")}` : "/";
+  const back = interest === "mosaic" ? "/mm" : bySlug(interest.replace(/^bulk-/, "")) ? `/for/${interest.replace(/^bulk-/, "")}` : "/";
   return new Response(null, { status: 303, headers: { Location: `${back}?joined=1` } });
 }
 
@@ -878,4 +880,40 @@ export async function bulkQuote(req, env) {
   await env.DB.prepare("INSERT INTO bulk_requests (created_at, name, email, qty, use, needed, notes) VALUES (?,?,?,?,?,?,?)")
     .bind(Date.now(), g("name", 80), email, g("qty", 20), g("use", 40), g("needed", 20), g("notes", 1000)).run();
   return new Response(null, { status: 303, headers: { Location: "/bulk?sent=1#quote" } });
+}
+
+// Landing page for the Mosaic Moments insert cards and emails: tapsakes.com/mm
+export function mosaicPage(req, env) {
+  const url = new URL(req.url);
+  const app = env.APP_NAME || "Tapsakes";
+  const code = env.MOSAIC_CODE || "MOSAIC20";
+  const body = `
+<header class="hero"><div class="w">
+  <div>
+    <div class="eyebrow">For Mosaic Moments scrapbookers</div>
+    <h1>Your pages already tell the story. <b>Now they can say it out loud.</b></h1>
+    <p class="lead">${esc(app)} story coins sit right on a Mosaic Moments page. Tap one with any phone and hear Grandma tell the story behind the photo, in her own voice. No app needed.</p>
+    <div class="codebox"><span>Your Mosaic Moments code</span><b>${esc(code)}</b><small>${PRE ? "Save it for launch day this spring" : "Use it at checkout"}</small></div>
+    <div class="actions"><a class="btn orange" href="${PRE ? "#notify" : "#shop"}">${PRE ? "Join the launch list" : "Shop the set"}</a><a class="btn alt" href="#how">See how it works</a></div>
+    <div class="trust"><span>Thin enough for album pages</span><span>Photo-safe, acid-free adhesive</span><span>No batteries</span></div>
+  </div>
+  <div class="hero-photo"><picture><source srcset="/img/coin-in-hand.webp" type="image/webp"><img src="/img/coin-in-hand.jpg" alt="A story coin being peeled from the keepsake folder" width="1000" height="750"></picture></div>
+</div></header>
+
+<section class="feat" id="watch"><div class="w center"><div class="eyebrow">See it work</div><h2>Peel, place, tap, listen</h2>
+  <video class="demo-vid" autoplay muted loop playsinline preload="metadata" poster="/video/tap-to-hear-poster.jpg" aria-label="A coin is placed by a photo and tapped with a phone to play a story"><source src="/video/tap-to-hear.mp4" type="video/mp4"></video>
+</div></section>
+
+${stepsSection(app)}
+
+<section><div class="w center"><div class="eyebrow">On your pages</div><h2>Made to fit a Mosaic Moments layout</h2>
+  <p class="lead">Put a coin in a grid square beside the photo, or on the title block of a two-page spread. Use the album label coins on the cover so everyone knows the stories are there.</p>
+  ${gallery(3)}
+</div></section>
+
+${shopSection(env, "mosaic")}
+
+${PRE ? signupForm("mosaic", "Get your Mosaic Moments discount at launch", `Join the list and we'll email you the day sets are available. Your code ${code} will be waiting.`) : ""}
+`;
+  return page(env, { title: `${app} for Mosaic Moments scrapbookers`, desc: `Add a recorded voice to your Mosaic Moments pages. Tap a ${app} story coin with any phone to hear the story. Code ${code}.`, body, banner: joinedBanner(url), path: "/mm" });
 }
