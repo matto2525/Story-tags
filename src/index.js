@@ -538,20 +538,15 @@ async function home(req, env) {
   <div class="card">
     <h2>How it works</h2>
     <ol class="steps">
-      <li><div>Stick a tag on your page or keepsake.</div></li>
-      <li><div>Tap the tag with your phone. No app needed.</div></li>
-      <li><div>Enter the code from your pack card the first time.</div></li>
-      <li><div>Record the story. Anyone who taps it later hears your voice.</div></li>
+      <li><div>Tap a coin with your phone. No app needed.</div></li>
+      <li><div>Record the story and save it with your email.</div></li>
+      <li><div>Place the coin on your page or keepsake.</div></li>
+      <li><div>Anyone who taps it later hears your voice.</div></li>
     </ol>
   </div>
   <a class="btn ghost block" href="/help">Read the simple guide</a>
   <div style="height:12px"></div>
-  ${pack ? `<a class="btn block" href="/pack">Go to my pack</a>` : `
-  <div class="card">
-    <h2>Have a pack?</h2>
-    <p class="muted small">Enter the code printed on the card inside your pack.</p>
-    ${packForm("/pack")}
-  </div>`}
+  <a class="btn block" href="/my">See my stories</a>
   `);
 }
 
@@ -567,8 +562,8 @@ function packForm(next, error) {
 }
 
 async function tagPage(req, env, id) {
-  if (/^0+$/.test(id)) return html(env, "Tag not set up", `<div class="card center"><h1>This tag wasn't set up correctly</h1><p class="muted">Please email ${esc(env.SUPPORT_CONTACT || "us")} and we'll send you a replacement.</p></div>`, 400);
-  if (!TAG_ID_RE.test(id)) return html(env, "Unknown tag", `<div class="card center"><h1>We don't recognize this tag</h1><p class="muted">Try tapping it again, holding the top of your phone flat against the tag.</p></div>`, 404);
+  if (/^0+$/.test(id)) return html(env, "Tag not set up", `<div class="card center"><h1>This coin wasn't set up correctly</h1><p class="muted">Please email ${esc(env.SUPPORT_CONTACT || "us")} and we'll send you a replacement.</p></div>`, 400);
+  if (!TAG_ID_RE.test(id)) return html(env, "Unknown tag", `<div class="card center"><h1>We don't recognize this coin</h1><p class="muted">Try tapping it again, holding the top of your phone flat against the tag.</p></div>`, 404);
   const code = await getTagCode(env, id);
   if (!code && CODE_RE.test(id)) return html(env, "Unknown tag", `<div class="card center"><h1>We don't recognize this coin</h1><p class="muted">Try tapping it again, holding the top of your phone flat against the coin. Still not working? Email ${esc(env.SUPPORT_CONTACT || "us")}.</p></div>`, 404);
   if (code) {
@@ -589,7 +584,7 @@ async function tagPage(req, env, id) {
   // Tag has no story yet.
   if (tag && !isOwner) {
     return html(env, "No story yet", `<div class="card center">${mosaicTiles(16, seedFrom(id))}<h1>No story yet</h1>
-      <p class="muted">The person who owns this tag hasn't recorded its story yet. Check back soon.</p></div>`);
+      <p class="muted">The person who owns this coin hasn't recorded its story yet. Check back soon.</p></div>`);
   }
   if (pack &&(isOwner || (await packUsed(env, pack.code)) < pack.size)) return redirect(`/t/${id}/record`);
 
@@ -662,17 +657,17 @@ function helpPage(req, env) {
   <div class="card"><h2>To listen to a story</h2>
     <ol class="steps">
       <li><div>Unlock your phone.</div></li>
-      <li><div>Hold your phone flat on the tag for 2 seconds. On an <b>iPhone</b>, use the <b>top edge</b> of the phone. On most <b>Android</b> phones, use the <b>middle of the back</b>.</div></li>
+      <li><div>Hold your phone flat on the coin for 2 seconds. On an <b>iPhone</b>, use the <b>top edge</b> of the phone. On most <b>Android</b> phones, use the <b>middle of the back</b>.</div></li>
       <li><div>A message pops up at the top of the screen. Tap it.</div></li>
       <li><div>Tap the big round play button.</div></li>
     </ol></div>
 
   <div class="card"><h2>To record a story</h2>
     <ol class="steps">
-      <li><div>Stick a tag on your page, photo or keepsake.</div></li>
-      <li><div>Tap the tag with your phone, the same way as listening.</div></li>
-      <li><div>The first time only, type the code from the card in your pack. Or point your camera at the square code on the card.</div></li>
-      <li><div>Give the page a name, tap the big round button, and tell the story. Tap again to stop, then tap <b>Save story</b>.</div></li>
+      <li><div>Tap a new coin with your phone, the same way as listening. The recorder opens. No app, no codes.</div></li>
+      <li><div>Give the story a name, tap the big round button, and tell the story. Tap again to stop, then tap <b>Save story</b>.</div></li>
+      <li><div>Type your email and the 6-digit code we send you. That saves the story to you. You have 24 hours to redo it, then it's locked in for good.</div></li>
+      <li><div>Peel the coin and press it onto your page, photo or keepsake.</div></li>
     </ol>
     <p class="small muted">Tip: talk like you're showing the page to a grandchild. Who is in it, where you were, and why it matters. One to three minutes is perfect.</p></div>
 
@@ -680,7 +675,7 @@ function helpPage(req, env) {
     <ul>
       <li>Make sure your phone is <b>unlocked</b> and the screen is on.</li>
       <li>Hold it <b>still</b> for 2 seconds, and slowly slide it around a little.</li>
-      <li>Thick or metal phone cases can block the tag. Try without the case.</li>
+      <li>Thick or metal phone cases can block the coin. Try without the case.</li>
       <li><b>Android:</b> NFC may be turned off. Open <b>Settings</b>, search for <b>NFC</b>, and turn it on.</li>
       <li><b>iPhone 7, 8 or X:</b> swipe to open Control Center and tap the <b>NFC Tag Reader</b> button first. (iPhone XS and newer work automatically.)</li>
       <li>Still stuck? Have someone with a newer phone try, or ask the person who made the page to share the link.</li>
