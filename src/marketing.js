@@ -88,6 +88,10 @@ section{padding:84px 0}
 .hero .actions{display:flex;gap:12px;flex-wrap:wrap;margin:26px 0 14px}
 .trust{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:16px;font-weight:600}
 .trust span::before{content:"✓ ";color:var(--green);font-weight:800}
+.hero-photo{max-width:480px;margin:0 auto;width:100%}@media(max-width:900px){.hero-photo{max-width:320px}}.hero-photo img{display:block;width:100%;height:auto;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16)}
+.how-split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;margin-top:34px}@media(max-width:860px){.how-split{grid-template-columns:1fr}}
+.how-photo img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(60,30,30,.12)}.steps3.col{display:flex;flex-direction:column;gap:16px;margin:0}
+.demo-vid{display:block;width:100%;max-width:960px;margin:30px auto 0;border-radius:18px;box-shadow:0 18px 50px rgba(60,30,30,.14);background:#efe7dc;aspect-ratio:16/9}
 .hero-art{position:relative;height:520px;max-width:520px;width:100%;margin:0 auto}
 @media(max-width:520px){.hero-art{height:420px}}
 /* scrapbook page */
@@ -291,7 +295,7 @@ function shopSection(env, interest = "general") {
   <div class="eyebrow">Shop</div><h2>The ${esc(app)} Keepsake Set</h2>
   <p class="lead">A rose keepsake folder holding 10 story coins. Tap, record, and place each coin beside a photo.</p>
   <div class="prods one" style="text-align:left"><div class="prod best">
-    <img src="/img/tapsakes-folder-set.jpg" alt="${esc(app)} keepsake folder, closed and open with 12 coins" style="width:100%;height:auto;border-radius:12px;display:block;margin-bottom:14px">
+    <picture><source srcset="/img/inside.webp" type="image/webp"><img src="/img/inside.jpg" alt="Inside the ${esc(app)} keepsake folder: instructions on the left, 10 story coins and 2 album label coins on the right" width="1200" height="900" loading="lazy" style="width:100%;height:auto;border-radius:12px;display:block;margin-bottom:14px"></picture>
     <h3>Keepsake Set <span style="font-weight:400;color:var(--muted)">· Burgundy Rose</span></h3><div class="price">$${esc(price)}</div><div class="per">10 stories, each saved for good</div>
     <ul class="incl"><li>10 story coins that play a voice when tapped</li><li>2 album label coins: "This album has stories you can hear"</li><li>Rose keepsake folder with step-by-step instructions inside</li><li>No app, no codes. Tap a coin and record</li><li>Unlimited listening, no monthly fees</li><li><b>Free shipping</b></li></ul>
     ${buy}</div></div>
@@ -304,19 +308,21 @@ function faqBlock(items) {
 }
 
 const havePack = `<section style="padding-top:0"><div class="w"><div class="have">
-  <div><h2>Already have a pack?</h2><p>Type the code from your pack card to see and record your stories.</p></div>
-  <form method="post" action="/pack/login"><input type="hidden" name="next" value="/pack"><input name="code" placeholder="ABCD-EFGH" maxlength="12" autocomplete="off" required><button class="btn" type="submit">Go</button></form>
+  <div><h2>Already saved a story?</h2><p>See every story saved to your email, any time.</p></div>
+  <a class="btn" href="/my">My stories</a>
 </div></div></section>`;
 
 function stepsSection(app) {
-  const one = esc(app.replace(/s$/, ""));
-  return `<section id="how"><div class="w center">
-  <div class="eyebrow">How it works</div><h2>As easy as a sticker</h2>
-  <p class="lead">If you can take a phone call, you can make a ${one}. Big buttons, simple steps, nothing to install.</p>
-  <div class="steps3">
-    <div class="step"><div class="n" style="background:var(--teal)">1</div><h3>Stick it on</h3><p>Press a ${one} sticker onto a page, a frame, a box, or the back of almost anything. It's thin, flat, and needs no batteries.</p></div>
-    <div class="step"><div class="n" style="background:var(--orange)">2</div><h3>Tap and tell</h3><p>Hold your phone on the sticker. A page opens. Type the code from your pack card once, then press the orange button and tell the story.</p></div>
-    <div class="step"><div class="n" style="background:var(--green)">3</div><h3>Anyone can listen</h3><p>Family, friends and visitors just tap it with their phone and press play. No app, no account, no code.</p></div>
+  return `<section id="how"><div class="w">
+  <div class="center"><div class="eyebrow">How it works</div><h2>Tap, talk, done</h2>
+  <p class="lead">If you can take a phone call, you can record a story. Big buttons, simple steps, nothing to install.</p></div>
+  <div class="how-split">
+    <div class="how-photo"><picture><source srcset="/img/coin-in-hand.webp" type="image/webp"><img src="/img/coin-in-hand.jpg" alt="A story coin being peeled out of the keepsake folder" width="1000" height="750" loading="lazy"></picture></div>
+    <div class="steps3 col">
+      <div class="step"><div class="n" style="background:var(--teal)">1</div><h3>Tap a coin</h3><p>Hold your phone on any coin from the folder. The recorder opens. No app, no codes.</p></div>
+      <div class="step"><div class="n" style="background:var(--orange)">2</div><h3>Tell the story</h3><p>Press the big round button and talk. Listen back, trim it, and save it with your email. You get 24 hours to redo it, then it's locked in for good.</p></div>
+      <div class="step"><div class="n" style="background:var(--green)">3</div><h3>Place it by a photo</h3><p>Peel the back and press the coin onto the page, card or keepsake. Anyone who taps it hears the story.</p></div>
+    </div>
   </div></div></section>`;
 }
 
@@ -335,15 +341,15 @@ const GALLERY_CSS = `.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:1
 .credit{font-size:14px;color:var(--muted);margin-top:18px}.credit a{color:var(--teal-d)}
 dialog.lb{border:0;padding:0;border-radius:18px;max-width:min(92vw,820px);background:#fff}dialog.lb::backdrop{background:rgba(30,20,20,.7)}dialog.lb img{display:block;width:100%;height:auto}dialog.lb p{margin:0;padding:12px 16px;font-size:16px}dialog.lb button{position:absolute;top:8px;right:8px;border:0;background:#fff;border-radius:99px;width:40px;height:40px;font-size:22px;cursor:pointer}`;
 function gallery(limit = GALLERY.length) {
-  return `<div class="gal">${GALLERY.slice(0, limit).map(([k, t, d]) => `<button type="button" data-full="/gallery/${k}.jpg" data-cap="${esc(t)}: ${esc(d)}"><img src="/gallery/${k}-sm.jpg" alt="${esc(t)} scrapbook page with a Tapsakes sticker" loading="lazy" width="520" height="520"><b>${esc(t)}</b><span>${esc(d)}</span></button>`).join("")}</div>
-  <p class="credit">Example pages by <a href="https://www.mosaicmoments.com/" target="_blank" rel="noopener">Mosaic Moments</a>, shown with a Tapsakes sticker added.</p>
+  return `<div class="gal">${GALLERY.slice(0, limit).map(([k, t, d]) => `<button type="button" data-full="/gallery/${k}.jpg" data-cap="${esc(t)}: ${esc(d)}"><img src="/gallery/${k}-sm.jpg" alt="${esc(t)} scrapbook page with a Tapsakes story coin" loading="lazy" width="520" height="520"><b>${esc(t)}</b><span>${esc(d)}</span></button>`).join("")}</div>
+  <p class="credit">Example pages by <a href="https://www.mosaicmoments.com/" target="_blank" rel="noopener">Mosaic Moments</a>, shown with a Tapsakes story coin added.</p>
   <dialog class="lb" id="lb"><button type="button" aria-label="Close" onclick="this.closest('dialog').close()">×</button><img alt=""><p></p></dialog>
   <script>(function(){var d=document.getElementById("lb");document.querySelectorAll(".gal button").forEach(function(b){b.onclick=function(){d.querySelector("img").src=b.dataset.full;d.querySelector("p").textContent=b.dataset.cap;d.showModal()}});d.onclick=function(e){if(e.target===d)d.close()}})();</script>`;
 }
 
 export function galleryPage(env) {
   const body = `<section><div class="w center"><div class="eyebrow">Gallery</div><h1 style="font-size:46px">See it on real pages</h1>
-  <p class="lead">One small sticker, and the page tells its own story. Tap any page to see it bigger.</p>${gallery()}
+  <p class="lead">One small coin, and the page tells its own story. Tap any page to see it bigger.</p>${gallery()}
   <p style="margin-top:30px"><a class="btn orange" href="/#shop">${PRE ? "Join the launch list" : "Shop packs"}</a></p></div></section>`;
   return page(env, { title: "Gallery: Tapsakes on real scrapbook pages | Tapsakes", desc: "Examples of Tapsakes audio stickers on real scrapbook pages.", body, path: "/gallery" });
 }
@@ -416,17 +422,22 @@ export async function landing(req, env) {
   <div>
     <div class="eyebrow">Tap a keepsake. Hear its story.</div>
     <h1>Hear their voice <b>right next to the photo</b></h1>
-    <p class="lead">Grandma telling the story behind the photo. Dad's toast at the wedding. ${esc(app)} are tiny stickers that play a recorded story when anyone taps them with a phone. No app needed.</p>
+    <p class="lead">Grandma telling the story behind the photo. Dad's toast at the wedding. ${esc(app)} are small story coins that play a recorded voice when anyone taps them with a phone. No app needed.</p>
     <div class="actions"><a class="btn orange" href="${PRE ? "#notify" : "#shop"}">${PRE ? "Join the launch list" : "Shop packs"}</a>${demo ? `<button type="button" class="btn alt" onclick="playDemo()">▶ Hear a real story</button>` : `<a class="btn alt" href="#ideas">See ideas</a>`}</div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
     ${offerStrip(env)}
   </div>
-  <div class="hero-collage"><div class="tile t1">${ART.scrapbooks}</div><div class="tile t2">${ART.heirlooms}</div><div class="tile t3">${ART.holidays}</div>${phoneMockup(demo)}</div>
+  <div class="hero-photo"><picture><source srcset="/img/cover.webp" type="image/webp"><img src="/img/cover.jpg" alt="Tapsakes keepsake folder with a gold heart, Memories you can hear" width="900" height="1200" fetchpriority="high"></picture></div>
 </div></header>
 
 ${stepsSection(app)}
 
-<section id="gallery"><div class="w center"><div class="eyebrow">Gallery</div><h2>See it on real pages</h2><p class="lead">One small sticker, and the page tells its own story.</p>${gallery()}</div></section>
+<section class="feat" id="watch"><div class="w center"><div class="eyebrow">See it work</div><h2>Peel, place, tap, listen</h2>
+  <p class="lead">Each coin comes in the keepsake folder. Place it beside a photo, and anyone who taps it hears the story.</p>
+  <video class="demo-vid" autoplay muted loop playsinline preload="metadata" poster="/video/tap-to-hear-poster.jpg" aria-label="A coin is peeled from the folder, placed by a photo, and tapped with a phone to play a story"><source src="/video/tap-to-hear.mp4" type="video/mp4"></video>
+</div></section>
+
+<section id="gallery"><div class="w center"><div class="eyebrow">Gallery</div><h2>See it on real pages</h2><p class="lead">One small coin, and the page tells its own story.</p>${gallery()}</div></section>
 
 <section class="feat" id="ideas"><div class="w center">
   <div class="eyebrow">Ideas</div><h2>Anything with a story can tell it</h2>
