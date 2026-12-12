@@ -88,7 +88,7 @@ section{padding:84px 0}
 .hero .actions{display:flex;gap:12px;flex-wrap:wrap;margin:26px 0 14px}
 .trust{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:16px;font-weight:600}
 .trust span::before{content:"✓ ";color:var(--green);font-weight:800}
-.hero-photo{max-width:480px;margin:0 auto;width:100%}@media(max-width:900px){.hero-photo{max-width:320px}}.hero-photo img{display:block;width:100%;height:auto;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16)}
+.hero-photo{max-width:480px;margin:0 auto;width:100%}.hero-vid{display:none}@media(min-width:901px){.hero-photo:has(.hero-vid){max-width:none}.hero-vid{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16);background:#efe7dc}.hero-pic{display:none}.watch{display:none}}@media(max-width:900px){.hero-photo{max-width:320px}}.hero-photo img{display:block;width:100%;height:auto;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16)}
 .how-split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;margin-top:34px}@media(max-width:860px){.how-split{grid-template-columns:1fr}}
 .how-photo img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(60,30,30,.12)}.steps3.col{display:flex;flex-direction:column;gap:16px;margin:0}
 .demo-vid{display:block;width:100%;max-width:960px;margin:30px auto 0;border-radius:18px;box-shadow:0 18px 50px rgba(60,30,30,.14);background:#efe7dc;aspect-ratio:16/9}
@@ -427,12 +427,12 @@ export async function landing(req, env) {
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
     ${offerStrip(env)}
   </div>
-  <div class="hero-photo"><picture><source srcset="/img/cover.webp" type="image/webp"><img src="/img/cover.jpg" alt="Tapsakes keepsake folder with a gold heart, Memories you can hear" width="900" height="1200" fetchpriority="high"></picture></div>
+  <div class="hero-photo"><video class="hero-vid" muted loop playsinline preload="none" poster="/video/tap-to-hear-poster.jpg" aria-label="A coin is peeled from the folder, placed by a photo, and tapped with a phone to play a story"></video><script>(function(){if(!matchMedia("(min-width:901px)").matches)return;var v=document.querySelector(".hero-vid");v.src="/video/tap-to-hear.mp4";v.play().catch(function(){})})()</script><picture class="hero-pic"><source srcset="/img/cover.webp" type="image/webp"><img src="/img/cover.jpg" alt="Tapsakes keepsake folder with a gold heart, Memories you can hear" width="900" height="1200" fetchpriority="high"></picture></div>
 </div></header>
 
 ${stepsSection(app)}
 
-<section class="feat" id="watch"><div class="w center"><div class="eyebrow">See it work</div><h2>Peel, place, tap, listen</h2>
+<section class="feat watch" id="watch"><div class="w center"><div class="eyebrow">See it work</div><h2>Peel, place, tap, listen</h2>
   <p class="lead">Each coin comes in the keepsake folder. Place it beside a photo, and anyone who taps it hears the story.</p>
   <video class="demo-vid" autoplay muted loop playsinline preload="metadata" poster="/video/tap-to-hear-poster.jpg" aria-label="A coin is peeled from the folder, placed by a photo, and tapped with a phone to play a story"><source src="/video/tap-to-hear.mp4" type="video/mp4"></video>
 </div></section>
