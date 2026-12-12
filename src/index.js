@@ -160,7 +160,7 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, 
 /* ---------------- tag codes + email accounts ----------------
    New tags (Dec 2026 on): each tag holds its own random 18-character code, written and locked at the factory.
    No pack codes. Whoever first saves a recording on a tag owns it, through a verified email.
-   Saved recordings are permanent. Older pack-code tags keep working the old way. */
+   Saved recordings are permanent. (Old pack-code routes remain in the code but no pack-code tags are in use.) */
 const CODE_ABC = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // no 0, 1, I, L, O
 const CODE_LEN = 18;
 const CODE_RE = new RegExp(`^[${CODE_ABC}]{${CODE_LEN}}$`);
@@ -276,7 +276,6 @@ async function loginPage(req, env) {
   if (await sessionUser(req, env)) return redirect(next);
   return html(env, "Sign in", `<div class="card"><h1>Find your stories</h1>
     ${emailStepHtml("", "Type the email you used when you saved your stories. We'll send you a code. No password needed.")}</div>
-    <p class="center small muted">Have an older Tapsakes pack with an 8-character code? <a href="/pack">Enter your pack code</a></p>
     <script>${EMAIL_STEP_JS}emailStep(()=>location.href=${JSON.stringify(next)});</script>`);
 }
 
@@ -588,16 +587,9 @@ async function tagPage(req, env, id) {
       <a class="btn ghost block" href="/pack/logout">Use a different pack code</a></div>`);
   }
 
-  return html(env, "New tag", `
-    ${mosaicTiles(24, seedFrom(id))}
-    <div class="center"><h1>This sticker is ready for a story</h1>
-    <p class="lead" style="margin:6px 0 0">First, type your pack code. You only do this once on this phone.</p></div>
-    <div class="card">
-      <p style="margin-top:0"><b>Where is my code?</b> On the card that came with your stickers, in the box that says <b>Your pack code</b>. It looks like <b>ABCD-EFGH</b>.</p>
-      ${packForm(`/t/${id}/record`)}
-    </div>
-    <p class="center small muted">Easier: open your phone's camera and point it at the square code next to your pack code. It signs you in, then tap this sticker again.</p>
-    <p class="center small muted">Just tapped someone's page and expected a story? It hasn't been recorded yet.</p>`);
+  // Only new-style coins are in use. Anything else is an unknown tag.
+  if (!tag && !pack) return html(env, "Unknown tag", `<div class="card center"><h1>We don't recognize this coin</h1><p class="muted">Try tapping it again, holding the top of your phone flat against the coin. Still not working? Email ${esc(env.SUPPORT_CONTACT || "us")}.</p></div>`, 404);
+  return redirect(`/t/${id}/record`);
 }
 
 function playerPage(env, tag, isOwner, saved, unlockMsg, acct) {
@@ -686,9 +678,9 @@ function helpPage(req, env) {
 
   <div class="card"><h2>Other questions</h2>
     <ul>
-      <li><b>Can I change a story?</b> No. Saved stories are permanent, so listen back and re-record before you tap Save. (Older packs with a pack code can change stories until they lock them.)</li>
+      <li><b>Can I change a story?</b> No. Saved stories are permanent, so listen back and re-record before you tap Save.</li>
       <li><b>Do listeners need an app or the code?</b> No. Anyone can tap and listen. Only you can change your stories.</li>
-      <li><b>New phone?</b> Go to <a href="/my">tapsakes.com/my</a> and sign in with your email. Older packs: type your pack code again.</li>
+      <li><b>New phone?</b> Go to <a href="/my">tapsakes.com/my</a> and sign in with your email.</li>
       <li><b>Lost your card?</b> Keep a photo of it on your phone. ${support ? `For help, contact ${esc(support)}.` : ""}</li>
     </ul></div>
 

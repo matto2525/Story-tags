@@ -596,7 +596,7 @@ const LEGAL = {
     <h3>What we collect</h3>
     <ul>
       <li><b>Your stories.</b> The audio you record or upload, plus the title and "told by" name you type in.</li>
-      <li><b>Your email and sign-in.</b> When you save a story, we ask for your email and send a code to confirm it. That email is your account, so you can find your stories on any phone. We save a small cookie on your phone so you stay signed in. Older packs use a pack code instead of an email.</li>
+      <li><b>Your email and sign-in.</b> When you save a story, we ask for your email and send a code to confirm it. That email is your account, so you can find your stories on any phone. We save a small cookie on your phone so you stay signed in.</li>
       <li><b>Your email,</b> if you join a waitlist, email us, or add a lost-card backup email to your pack. A backup email is only used to send you your pack code if you ask for it.</li>
       <li><b>Order details,</b> like your name and shipping address, when you buy. Payments are handled by our payment processor. We never see or store your full card number.</li>
       <li><b>Basic technical logs</b> kept by our hosting provider to keep the service running and secure, and a simple count of how many times each story is played.</li>
@@ -610,7 +610,7 @@ const LEGAL = {
     <h3>Where it's stored</h3>
     <p>Stories and pack information are stored with our cloud hosting provider, Cloudflare, in the United States.</p>
     <h3>Removing your stories</h3>
-    <p>To delete a story or your account, email ${mail} from the email address your stories are saved to, and tell us which stories. (Older packs with a pack code: you can remove a story yourself by tapping the sticker and choosing “Change this story,” then “Remove this story.”)</p>
+    <p>To delete a story or your account, email ${mail} from the email address your stories are saved to, and tell us which stories.</p>
     <h3>Children</h3>
     <p>${app} is meant to be purchased and used by adults. Recordings may include children's voices when an adult chooses to include them. If you believe a child has given us information without a parent's permission, email ${mail} and we'll delete it.</p>
     <h3>Questions</h3>
