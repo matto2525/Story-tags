@@ -682,6 +682,10 @@ const LEGAL = {
     <p>You own what you record. You give us permission to store your recordings and play them for anyone who taps your coins or visits their links. That's the service you're buying.</p>
     <h3>What you can record</h3>
     <p>You're responsible for what you upload. Only record or upload audio you have the right to share, and get permission from the people you record when you can. Don't upload anything illegal, hateful, threatening, or sexually explicit. We may remove content that breaks these rules.</p>
+    <h3>Reporting a story</h3>
+    <p>If you hear a story that breaks these rules, uses your voice or recording without permission, or infringes your copyright, tap "Report this story" under the player or email ${mail} with the story's web address. We'll review it, usually within 2 business days, and may take it down while we look into it. If we remove a story, we'll let its owner know by email.</p>
+    <h3>Who can record</h3>
+    <p>You must be at least 18 to buy coins and save stories, or have a parent or guardian do it with you. Children's voices are welcome in stories when a parent or guardian chooses to include them.</p>
     <h3>Owning a coin</h3>
     <p>Each coin holds one story. Whoever first saves a story on a coin owns it, and it's linked to their email. The owner can redo a story for 24 hours after first saving it. After that it is locked and can't be recorded over or replaced. If you give someone a blank coin, it becomes theirs when they save a story on it. Keep your email account secure, since it's how you sign in to see your stories.</p>
     <h3>Keeping stories available</h3>

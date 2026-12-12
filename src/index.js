@@ -621,6 +621,7 @@ function playerPage(env, tag, isOwner, saved, unlockMsg, acct, redoOpen) {
   <div class="bar" id="bar"><div id="fill"></div></div>
   <div class="times"><span id="cur">0:00</span><span id="dur">${fmtTime(tag.duration)}</span></div>
   <p class="center small muted" style="margin-top:18px">Recorded ${fmtDate(tag.updated_at)}</p>
+  ${!isOwner && env.SUPPORT_CONTACT && /@/.test(env.SUPPORT_CONTACT) ? `<p class="center small" style="margin-top:4px"><a class="muted" href="mailto:${esc(env.SUPPORT_CONTACT.match(/[^\s,;]+@[^\s,;]+/)[0])}?subject=${encodeURIComponent("Report story " + tag.id)}&body=${encodeURIComponent("Story link: https://" + (env.CANONICAL_HOST || "tapsakes.com") + "/t/" + tag.id + "\n\nWhat's wrong with this story?\n")}">Report this story</a></p>` : ""}
   ${isOwner && acct ? `<div class="card"><h2>You made this story</h2><p class="muted small">Only you see this box. Everyone else just sees the play button.</p>
     ${redoOpen ? `<p>You can redo this story until <b>${esc(redoOpen)}</b> (Arizona time). After that it's locked in for good.</p>
     <a class="btn ghost block" href="/t/${tag.id}/record?edit=1">Redo this story</a><div style="height:10px"></div>`
@@ -1902,7 +1903,7 @@ const AZ_DAY_SQL = (col) => `date((${col} - ${AZ_MS}) / 1000, 'unixepoch')`;
 async function ensureDaily(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS daily_stats (day TEXT NOT NULL, metric TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, metric))").run();
 }
-const TEST_BATCHES = `('Test packs','qa-test','Demo')`;
+const TEST_BATCHES = `('Test packs','qa-test','Demo','Test coins')`;
 const usd = (c) => "$" + ((c || 0) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 // One-series bar chart for the last N days. Single series, so no legend; the card title names it.
