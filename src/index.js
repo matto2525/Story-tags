@@ -670,7 +670,7 @@ function helpPage(req, env) {
       <li><div>Stick a tag on your page, photo or keepsake.</div></li>
       <li><div>Tap the tag with your phone, the same way as listening.</div></li>
       <li><div>The first time only, type the code from the card in your pack. Or point your camera at the square code on the card.</div></li>
-      <li><div>Give the page a name, tap the orange button, and tell the story. Tap again to stop, then tap <b>Save story</b>.</div></li>
+      <li><div>Give the page a name, tap the big round button, and tell the story. Tap again to stop, then tap <b>Save story</b>.</div></li>
     </ol>
     <p class="small muted">Tip: talk like you're showing the page to a grandchild. Who is in it, where you were, and why it matters. One to three minutes is perfect.</p></div>
 
@@ -768,7 +768,7 @@ async function recordPage(req, env, id) {
 
   <div class="card">
     <h2>Step 1: Give it a name</h2>
-    <p class="small muted" style="margin-top:0">This shows at the top when someone taps the sticker.</p>
+    <p class="small muted" style="margin-top:0">This shows at the top when someone taps the coin.</p>
     <label for="title">Name of this story</label>
     <input type="text" id="title" maxlength="80" placeholder="e.g. Grandpa's first fishing trip" value="${esc(tag?.title || "")}">
     <label for="author">Who is telling it? <span class="muted small" style="font-weight:400">(optional)</span></label>
@@ -777,14 +777,14 @@ async function recordPage(req, env, id) {
 
   <div class="card center" id="recCard">
     <h2>Step 2: Record your story</h2>
-    <p class="small" style="margin-top:0">Tap the orange button, talk, then tap it again when you're done.</p>
+    <p class="small" style="margin-top:0">Tap the big round button, talk, then tap it again when you're done.</p>
     ${tag?.audio_key ? `<button class="btn ghost block" id="trimOld" type="button" style="margin-bottom:14px">Just trim the current recording</button>` : ""}
-    <p class="small muted" id="micNote">When you tap the orange button, your phone may ask to use the microphone. Tap <b>Allow</b>.</p>
+    <p class="small muted" id="micNote">When you tap the big round button, your phone may ask to use the microphone. Tap <b>Allow</b>.</p>
     ${mosaicTiles(32, 11, "live")}
     <div class="timer" id="timer">0:00</div>
     <p class="small muted">Up to ${Math.round(max / 60)} minutes</p>
     <button class="rec" id="rec" aria-label="Start recording"><span></span></button>
-    <p id="recHint" style="font-weight:700">Tap the orange button to start</p>
+    <p id="recHint" style="font-weight:700">Tap the big round button to start</p>
     <div id="err" class="err hidden"></div>
   </div>
 
@@ -843,7 +843,7 @@ async function recordPage(req, env, id) {
     try{ctx=new (window.AudioContext||window.webkitAudioContext)();an=ctx.createAnalyser();an.fftSize=512;ctx.createMediaStreamSource(stream).connect(an);viz()}catch(e){}
     tick=setInterval(()=>{dur=(Date.now()-startT)/1000;$('timer').textContent=fmt(dur);if(dur>=MAX)stop()},250);
   }
-  function stop(){clearInterval(tick);$('rec').classList.remove('on');$('recHint').textContent='Tap the orange button to start';if(rec&&rec.state!=='inactive')rec.stop();if(ctx)ctx.close()}
+  function stop(){clearInterval(tick);$('rec').classList.remove('on');$('recHint').textContent='Tap the big round button to start';if(rec&&rec.state!=='inactive')rec.stop();if(ctx)ctx.close()}
   let buf=null,stopAt=null;
   function review(){$('preview').src=URL.createObjectURL(blob);$('recCard').classList.add('hidden');$('reviewCard').classList.remove('hidden');$('trimBox').classList.add('hidden');buf=null;setupTrim(blob)}
   const sS=()=>+$('tStart').value/10, sE=()=>+$('tEnd').value/10;
