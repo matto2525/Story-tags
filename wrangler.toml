@@ -15,7 +15,7 @@ CANONICAL_HOST = "tapsakes.com"
 # Cloudflare Web Analytics (privacy-friendly visitor counts)
 ANALYTICS_TOKEN = "a54232fa276a46c1b8476c8eea0b80bc"
 # Ads and analytics (load only after the visitor taps OK on the cookie banner). Leave empty to turn off.
-META_PIXEL_ID = ""
+META_PIXEL_ID = "1635327104557024"
 GA4_ID = "G-JRSR7YS3FZ"
 # "1" = pre-launch mode: buy buttons become a launch-list signup. Set to "" to start selling.
 PRELAUNCH = "1"
