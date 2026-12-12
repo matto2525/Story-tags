@@ -90,7 +90,7 @@ export const INDUSTRIES = [
     uses: [["Memorial photos and frames", "A sticker on the back of the frame, with their story or voice."], ["Urns and memory boxes", "A sticker inside the lid or on the base."], ["Funeral programs and guest books", "Let guests hear the eulogy again, or share their own memory."], ["Remembrance albums", "A page for each memory, told by the people who loved them."], ["Pet memorials", "For the friends who were family, too."]],
     prompts: ["Upload a saved voicemail, or the audio from a favorite video.", "Tell the story everyone always asked them to tell.", "What would they want people to remember?", "Invite family members to each record a short memory."],
     note: "Tapsakes stickers are made for indoor keepsakes. Place them on a flat, non-metal spot, like the back of a frame or the inside of a box lid.",
-    faqs: [["Can I use a recording of their real voice?", "Yes. On the recording screen, choose Upload an audio file. Saved voicemails and the sound from phone videos both work."], ["Can I put one on a headstone?", "Not yet. Our stickers are made for indoor keepsakes and aren't built for sun and rain."], ["Can I change it later?", "Yes. Whoever holds the pack code can update the story at any time."]],
+    faqs: [["Can I use a recording of their real voice?", "Yes. On the recording screen, choose Upload an audio file. Saved voicemails and the sound from phone videos both work."], ["Can I put one on a headstone?", "Not yet. Our stickers are made for indoor keepsakes and aren't built for sun and rain."], ["Can I change it later?", "You can redo it for 24 hours after saving. After that it's locked in for good, so no one can record over it."]],
     product: "stickers",
   },
   {
@@ -130,7 +130,7 @@ export const INDUSTRIES = [
     uses: [["Photo and memory boards", "Each photo tells who's in it and why it matters."], ["Memory boxes by the door", "Help residents and staff recognize a room, with a familiar voice."], ["Life-story books", "Residents share their own stories for family to keep."], ["Activity programs", "Reminiscence sessions where residents record their memories."]],
     prompts: ["Say who you are and how you're related, by name.", "Share a happy memory you have together.", "Tell them what you're doing this week and when you'll visit.", "Record a favorite song or prayer you share."],
     note: "Families buy regular packs. Communities ordering for many residents can email us about larger orders.",
-    faqs: [["Does the resident need a phone?", "No. Staff or visitors tap the tag with their own phone, and it plays right away."], ["Can families update the messages?", "Yes. The family member with the pack code can record a new message anytime."]],
+    faqs: [["Does the resident need a phone?", "No. Staff or visitors tap the tag with their own phone, and it plays right away."], ["Can families add new messages?", "Yes. Each coin holds one story, so add a new coin for each new message. A saved story can be redone for 24 hours, then it's locked in."]],
     product: "stickers", bulk: true,
   },
   {
@@ -140,7 +140,7 @@ export const INDUSTRIES = [
     uses: [["Christmas ornaments", "A message from the year it was hung, to hear again every December."], ["Greeting cards", "Birthday songs, holiday wishes, or just I love you."], ["Gift tags", "Explain why you picked it, or the story behind a handmade gift."], ["Time capsules", "Messages to open years from now."]],
     prompts: ["What happened in our family this year?", "What are you thankful for?", "A message for whoever opens this ornament next year.", "Sing the song you always sing together."],
     note: "Stick the sticker on the back of an ornament or inside a card. Curved surfaces work if the sticker can lie mostly flat.",
-    faqs: [["Can the person I give it to listen without an app?", "Yes. They just tap it with their phone and press play."], ["Can I keep adding messages each year?", "Use a new sticker for each year's message, or re-record the same one."]],
+    faqs: [["Can the person I give it to listen without an app?", "Yes. They just tap it with their phone and press play."], ["Can I keep adding messages each year?", "Use a new coin for each year's message. Saved stories are locked in after 24 hours, so every year stays safe."]],
     product: "stickers",
   },
   {
@@ -151,6 +151,16 @@ export const INDUSTRIES = [
     prompts: ["Tell the story of the day they were born.", "Sing the song you sing at bedtime.", "What do you hope for them?", "Record their own babbling or first words with your phone, then upload it."],
     note: "The stickers are thin and flat, so baby books still close. Keep them away from little mouths, like any sticker.",
     faqs: [["Can I upload a recording I already made?", "Yes. On the recording screen, choose Upload an audio file. The sound from a phone video works too."], ["Can I add more as they grow?", "Yes. Each sticker plays its own story, so use one per milestone. Get a couple of packs and you have a lot of firsts covered."]],
+    product: "stickers",
+  },
+  {
+    slug: "family-history", name: "Family history & genealogy", color: "#6B4F2E", short: "Your tree has names and dates. Give your ancestors' stories a voice.",
+    eyebrow: "For family historians", title: "Give your family tree <b>a voice</b>",
+    lead: "Records tell you who, when and where. The stories tell you why. Place a Tapsakes coin beside an ancestor's photo, a pedigree chart or a heritage page, and anyone who taps it with a phone hears the story, told by someone who knew it.",
+    uses: [["Ancestor photos and heritage albums", "Who's in the photo, how they're related, and the story behind it."], ["Interviews with living relatives", "Record Grandma's memories now, then place them right next to her pages."], ["Pedigree charts and family group sheets", "A coin by each family line, telling where they came from."], ["Old voice recordings", "Upload a saved voicemail, cassette transfer or the sound from a home video."], ["Family reunions and history nights", "Let everyone hear the stories at the table, not just read them."]],
+    prompts: ["What do you know about where this family came from, and why they left?", "Tell a story your parents or grandparents told you about their parents.", "What's a family saying, recipe or tradition, and who started it?", "Who in this photo do you remember, and what were they like?"],
+    note: "Each set comes with 10 story coins and 2 album label coins. No app, no codes: tap a coin, record, and save it with your email. Already have family recordings? Upload them instead of recording new ones.",
+    faqs: [["Do my relatives need an app or an account to listen?", "No. They hold any phone on the coin and the story opens in the web browser. Only the person saving a story needs an email."], ["Can I use recordings I already have?", "Yes. On the recording screen, choose Upload an audio file. Voicemails, transferred cassettes and the sound from phone videos all work."], ["How long can a story be?", "Up to 5 minutes per coin. You can listen back, trim and re-record before you save, and redo it for 24 hours after."], ["Can I keep my own copy?", "Yes. Every story can be downloaded from your My stories page, so you keep a copy with the rest of your family records."]],
     product: "stickers",
   },
   {
@@ -165,4 +175,5 @@ export const INDUSTRIES = [
   },
 ];
 
+ART["family-history"] = ART["family-history"] || ART.heirlooms;
 export const bySlug = (s) => INDUSTRIES.find((i) => i.slug === s);
