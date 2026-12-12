@@ -603,7 +603,7 @@ const LEGAL = {
     <ul>
       <li><b>Your stories.</b> The audio you record or upload, plus the title and "told by" name you type in.</li>
       <li><b>Your pack sign-in.</b> When you enter your pack code, we save a small cookie on that phone so you don't have to type it again.</li>
-      <li><b>Your email,</b> if you join a waitlist or email us.</li>
+      <li><b>Your email,</b> if you join a waitlist, email us, or add a lost-card backup email to your pack. A backup email is only used to send you your pack code if you ask for it.</li>
       <li><b>Order details,</b> like your name and shipping address, when you buy. Payments are handled by our payment processor. We never see or store your full card number.</li>
       <li><b>Basic technical logs</b> kept by our hosting provider to keep the service running and secure, and a simple count of how many times each story is played.</li>
     </ul>

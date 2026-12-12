@@ -9,6 +9,8 @@ const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // no 0/O, 1/I/L
 const TAG_ID_RE = /^[A-Z0-9]{4,32}$/;
 const COOKIE = "st_pack";
 const MAX_BYTES = 25 * 1024 * 1024;
+// Picked files can be bigger: the phone shrinks them to MP3 before upload (server limit stays MAX_BYTES).
+const MAX_UPLOAD_PICK = 100 * 1024 * 1024;
 
 export default {
   async scheduled(event, env, ctx) {
@@ -88,6 +90,9 @@ async function route(req, env) {
   if (p === "/pack/login" && m === "POST") return packLogin(req, env);
   if (p === "/pack/add" && m === "POST") return packAdd(req, env);
   if (p === "/pack/logout") return redirect("/", clearCookie());
+  if (p === "/pack/email" && m === "POST") return packSaveEmail(req, env);
+  if (p === "/pack/recover" && m === "GET") return recoverPage(req, env);
+  if (p === "/pack/recover" && m === "POST") return recoverSend(req, env);
 
   if (p === "/admin" && m === "GET") return adminHome(req, env);
   if (p === "/admin/packs" && m === "POST") return adminCreatePacks(req, env);
@@ -102,6 +107,7 @@ async function route(req, env) {
   if (p === "/admin/tag-urls.csv" && m === "GET") return adminTagUrlsCsv(req, env);
   if (p === "/admin/waitlist.csv" && m === "GET") return adminWaitlistCsv(req, env);
   if (p === "/admin/bulk" && m === "POST") return adminCreateBulk(req, env);
+  if (p === "/admin/recovery" && m === "POST") return adminRecoveryDone(req, env);
   if (p === "/admin/bulk-requests.csv" && m === "GET") return adminBulkCsv(req, env);
 
   return html(env, "Not found", `<div class="card center"><h1>Page not found</h1><p><a href="/">Go home</a></p></div>`, 404);
@@ -140,6 +146,34 @@ function redirect(to, cookie) {
 }
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
 
+/* ---------------- wrong-code guard ---------------- */
+// Pack codes are random, but we still slow down anyone trying lots of codes:
+// 10 wrong codes from one network in 15 minutes locks that network out for 15 minutes.
+const GUARD_MAX = 10, GUARD_WINDOW = 15 * 60 * 1000;
+let guardReady = false;
+async function ensureGuard(env) {
+  if (guardReady) return;
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS code_fails (ip TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS code_fails_ip ON code_fails (ip, kind, at)"),
+  ]);
+  guardReady = true;
+}
+async function ipKey(req) {
+  return (await sha256("tapsakes-guard|" + (req.headers.get("CF-Connecting-IP") || "local"))).slice(0, 32);
+}
+async function guardBlocked(req, env, kind = "code", max = GUARD_MAX) {
+  await ensureGuard(env);
+  const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM code_fails WHERE ip = ? AND kind = ? AND at > ?").bind(await ipKey(req), kind, now() - GUARD_WINDOW).first();
+  return (r?.n || 0) >= max;
+}
+async function guardNote(req, env, kind = "code") {
+  await ensureGuard(env);
+  await env.DB.prepare("INSERT INTO code_fails (ip, kind, at) VALUES (?,?,?)").bind(await ipKey(req), kind, now()).run();
+  if (Math.random() < 0.05) await env.DB.prepare("DELETE FROM code_fails WHERE at < ?").bind(now() - 86400000).run();
+}
+const TOO_MANY = "Too many wrong codes. Please wait 15 minutes and try again.";
+
 async function getPack(env, code) {
   if (!code) return null;
   let p = await env.DB.prepare("SELECT * FROM packs WHERE code = ?").bind(normPack(code)).first();
@@ -154,9 +188,10 @@ async function packAdd(req, env) {
   if (!pack) return redirect("/pack");
   const form = await req.formData();
   const code = normPack(form.get("code"));
+  if (await guardBlocked(req, env)) return redirect(`/pack?add=${encodeURIComponent(TOO_MANY)}`);
   const raw = code ? await env.DB.prepare("SELECT * FROM packs WHERE code = ?").bind(code).first() : null;
   let msg;
-  if (!raw) msg = "We couldn't find that code. Check the card and try again.";
+  if (!raw) { msg = "We couldn't find that code. Check the card and try again."; await guardNote(req, env); }
   else if (raw.code === pack.code || raw.merged_into) msg = "That code is already part of this pack.";
   if (msg) return redirect(`/pack?add=${encodeURIComponent(msg)}`);
   await env.DB.batch([
@@ -324,7 +359,8 @@ function packForm(next, error) {
     <input class="code-input" type="text" name="code" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" required maxlength="12">
     <div style="height:12px"></div>
     <button class="btn block" type="submit">Continue</button>
-  </form>`;
+  </form>
+  <p class="center small" style="margin-top:14px"><a href="/pack/recover">Lost your card? Get your code by email</a></p>`;
 }
 
 async function tagPage(req, env, id) {
@@ -334,7 +370,7 @@ async function tagPage(req, env, id) {
   const pack = await sessionPack(req, env);
   const isOwner = tag && pack && tag.pack_code === pack.code;
 
-  if (tag && tag.audio_key) return playerPage(env, tag, isOwner, new URL(req.url).searchParams.has("saved") && isOwner);
+  if (tag && tag.audio_key) return playerPage(env, tag, isOwner, new URL(req.url).searchParams.has("saved") && isOwner, isOwner ? new URL(req.url).searchParams.get("unlock") : null);
 
   // Tag has no story yet.
   if (tag && !isOwner) {
@@ -361,7 +397,7 @@ async function tagPage(req, env, id) {
     <p class="center small muted">Just tapped someone's page and expected a story? It hasn't been recorded yet.</p>`);
 }
 
-function playerPage(env, tag, isOwner, saved) {
+function playerPage(env, tag, isOwner, saved, unlockMsg) {
   const title = tag.title || "A Tapsakes story";
   const body = `
   ${saved ? `<div class="ok center">Your story is saved! Anyone who taps this tag will hear it.</div>` : ""}
@@ -380,7 +416,7 @@ function playerPage(env, tag, isOwner, saved) {
   <p class="center small muted" style="margin-top:18px">Recorded ${fmtDate(tag.updated_at)}</p>
   ${isOwner ? `<div class="card"><h2>You made this story</h2><p class="muted small">Only you see this box, because this phone is signed in to your pack. Everyone else just sees the play button.</p>
     ${tag.locked ? `<p><b>&#128274; Locked.</b> This story is safe and can't be recorded over.</p>
-    <details><summary class="small muted">Need to change it?</summary><form method="post" action="/api/t/${tag.id}/unlock" style="margin-top:10px"><label class="small">Type your pack code to unlock</label><input name="code" autocomplete="off" placeholder="XXXX-XXXX" required><div style="height:10px"></div><button class="btn ghost block">Unlock this story</button></form></details>`
+    ${unlockMsg ? `<div class="err">${unlockMsg === "wait" ? TOO_MANY : "That isn't this pack's code. Check the card and try again."}</div>` : ""}<details${unlockMsg ? " open" : ""}><summary class="small muted">Need to change it?</summary><form method="post" action="/api/t/${tag.id}/unlock" style="margin-top:10px"><label class="small">Type your pack code to unlock</label><input name="code" autocomplete="off" placeholder="XXXX-XXXX" required><div style="height:10px"></div><button class="btn ghost block">Unlock this story</button></form></details>`
     : `<form method="post" action="/api/t/${tag.id}/lock"><button class="btn block">&#128274; Lock this story</button></form><p class="small muted" style="margin:6px 0 12px">Lock it when you love it, so no one can record over it by accident.</p>
     <a class="btn ghost block" href="/t/${tag.id}/record?edit=1">Change this story</a>`}
     <div style="height:10px"></div><a class="btn ghost block" href="/pack">See all my tags</a></div>` : ""}
@@ -551,6 +587,7 @@ async function recordPage(req, env, id) {
   <input type="file" id="file" accept="audio/*" class="hidden">
   ${tag ? `<form method="post" action="/api/t/${id}/remove" onsubmit="return confirm('Remove this story? The tag will be blank again.')" class="center" style="margin-top:20px"><button class="btn danger" type="submit">Remove this story</button></form>` : ""}
 
+  <script src="/vendor/lame.min.js" defer></script>
   <script>
   const PROMPTS=${JSON.stringify(STORY_IDEAS)};
   (function(){let order=PROMPTS.map((_,i)=>i).sort(()=>Math.random()-.5),at=0;
@@ -618,16 +655,37 @@ async function recordPage(req, env, id) {
     for(let i=0;i<n;i++){let y=x[i];if(i<fade)y*=i/fade;if(i>n-fade)y*=(n-i)/fade;y=Math.max(-1,Math.min(1,y));v.setInt16(44+i*2,y<0?y*0x8000:y*0x7FFF,true)}
     return new Blob([v],{type:'audio/wav'});
   }
+  // Shrink every story to a small MP3 (mono, 24 kHz, 48 kbps) on the phone before upload.
+  async function encodeMp3(s,e,onPct){
+    if(!window.lamejs)throw new Error('no encoder');
+    const sr=24000,len=Math.ceil((e-s)*sr),OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext,off=new OAC(1,len,sr);
+    const src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start(0,s,e-s);
+    const out=await new Promise(r=>{off.oncomplete=ev=>r(ev.renderedBuffer);const p=off.startRendering();if(p&&p.then)p.then(r)});
+    const x=out.getChannelData(0),n=x.length,fade=Math.min(n/4,sr*0.03),enc=new lamejs.Mp3Encoder(1,sr,48),parts=[],B=1152;
+    const pcm=new Int16Array(B);
+    for(let i=0,k=0;i<n;i+=B,k++){
+      const m=Math.min(B,n-i),c=m===B?pcm:new Int16Array(m);
+      for(let j=0;j<m;j++){let y=x[i+j];const q=i+j;if(q<fade)y*=q/fade;if(q>n-fade)y*=(n-q)/fade;y=Math.max(-1,Math.min(1,y));c[j]=y<0?y*0x8000:y*0x7FFF}
+      const o=enc.encodeBuffer(c);if(o.length)parts.push(new Uint8Array(o));
+      if(k%200===199){onPct&&onPct(i/n);await new Promise(r=>setTimeout(r,0))}
+    }
+    const f=enc.flush();if(f.length)parts.push(new Uint8Array(f));
+    return new Blob(parts,{type:'audio/mpeg'});
+  }
   if($('trimOld'))$('trimOld').onclick=async()=>{$('trimOld').disabled=true;$('trimOld').textContent='Loading…';try{const r=await fetch('/a/'+ID);blob=await r.blob();dur=0;review()}catch(e){alert('Could not load the recording.')}$('trimOld').disabled=false;$('trimOld').textContent='Just trim the current recording'};
   $('rec').onclick=()=>{rec&&rec.state==='recording'?stop():start()};
   $('redo').onclick=()=>{blob=null;dur=0;$('timer').textContent='0:00';$('reviewCard').classList.add('hidden');$('recCard').classList.remove('hidden')};
   $('pick').onclick=e=>{e.preventDefault();$('file').click()};
-  $('file').onchange=()=>{const f=$('file').files[0];if(!f)return;if(f.size>${MAX_BYTES}){alert('That file is too large (25 MB max).');return}
+  $('file').onchange=()=>{const f=$('file').files[0];if(!f)return;if(f.size>${MAX_UPLOAD_PICK}){alert('That file is too large (100 MB max).');return}
     blob=f;dur=0;const t=new Audio();t.preload='metadata';t.onloadedmetadata=()=>{if(isFinite(t.duration))dur=t.duration};t.src=URL.createObjectURL(f);review()};
   $('preview').onloadedmetadata=()=>{const d=$('preview').duration;if(isFinite(d)&&d>0)dur=d};
   $('save').onclick=async()=>{
     if(!blob)return;$('save').disabled=true;$('redo').disabled=true;$('meter').classList.remove('hidden');$('saving').classList.remove('hidden');
-    let up=blob;if(trimmed()){$('saving').textContent='Trimming…';try{up=await encodeWav(sS(),sE());dur=sE()-sS()}catch(e){up=blob}$('saving').textContent='Saving…'}
+    let up=blob;
+    if(buf){const cut=trimmed(),a=cut?sS():0,b=cut?sE():buf.duration;$('saving').textContent='Making it smaller…';
+      try{const mp=await encodeMp3(a,b,f=>{$('saving').textContent='Making it smaller… '+Math.round(f*100)+'%'});if(cut||mp.size<blob.size){up=mp;if(cut)dur=b-a}}
+      catch(e){if(cut){try{up=await encodeWav(a,b);dur=b-a}catch(e2){up=blob}}}
+      $('saving').textContent='Saving…'}
     const fd=new FormData();fd.append('audio',up,'story');fd.append('title',$('title').value);fd.append('author',$('author').value);fd.append('duration',String(dur||0));
     const x=new XMLHttpRequest();x.open('POST','/api/t/'+ID);
     x.upload.onprogress=e=>{if(e.lengthComputable)$('meterFill').style.width=(e.loaded/e.total*100)+'%'};
@@ -716,7 +774,8 @@ async function lockStory(req, env, id, lock) {
   try { await env.DB.prepare("ALTER TABLE tags ADD COLUMN locked INTEGER NOT NULL DEFAULT 0").run(); } catch {}
   if (!lock) {
     const f = await req.formData();
-    if (normPack(f.get("code")) !== pack.code) return redirect(`/t/${id}?unlock=wrong`);
+    if (await guardBlocked(req, env)) return redirect(`/t/${id}?unlock=wait`);
+    if (normPack(f.get("code")) !== pack.code) { await guardNote(req, env); return redirect(`/t/${id}?unlock=wrong`); }
   }
   await env.DB.prepare("UPDATE tags SET locked = ? WHERE id = ?").bind(lock ? 1 : 0, id).run();
   return redirect(`/t/${id}`);
@@ -775,8 +834,9 @@ async function streamAudio(req, env, id) {
 /* ---------------- packs ---------------- */
 
 async function packLink(req, env, code) {
+  if (await guardBlocked(req, env)) return html(env, "Pack code", `<div class="card"><h1>Enter your pack code</h1>${packForm("/pack", TOO_MANY)}</div>`, 429);
   const pack = await getPack(env, code);
-  if (!pack) return html(env, "Pack code", `<div class="card"><h1>Enter your pack code</h1>${packForm("/pack", "We couldn't find that pack code. Check the card and try again.")}</div>`, 404);
+  if (!pack) { await guardNote(req, env); return html(env, "Pack code", `<div class="card"><h1>Enter your pack code</h1>${packForm("/pack", "We couldn't find that pack code. Check the card and try again.")}</div>`, 404); }
   return redirect("/pack", setCookie(pack.code));
 }
 
@@ -785,8 +845,10 @@ async function packLogin(req, env) {
   const code = normPack(form.get("code"));
   let next = String(form.get("next") || "/pack");
   if (!next.startsWith("/") || next.startsWith("//")) next = "/pack";
+  if (await guardBlocked(req, env)) return html(env, "Pack code", `<div class="card"><h1>Enter your pack code</h1>${packForm(next, TOO_MANY)}</div>`, 429);
   const pack = await getPack(env, code);
   if (!pack) {
+    await guardNote(req, env);
     return html(env, "Pack code", `<div class="card"><h1>Enter your pack code</h1>${packForm(next, "We couldn't find that code. It's the 8 characters on the card in your pack, like ABCD-EFGH.")}</div>`, 400);
   }
   return redirect(next, setCookie(pack.code));
@@ -797,7 +859,7 @@ async function packDashboard(req, env) {
   if (!pack) return html(env, "My pack", `<div class="card"><h1>Enter your pack code</h1><p class="muted">It's printed on the card inside your pack.</p>${packForm("/pack")}</div>`);
   const { results: tags } = await env.DB.prepare("SELECT * FROM tags WHERE pack_code = ? ORDER BY created_at ASC").bind(pack.code).all();
   const used = tags.length, left = pack.size - used;
-  const qs = new URL(req.url).searchParams, added = parseInt(qs.get("added") || "0", 10) || 0, addErr = (qs.get("add") || "").slice(0, 120);
+  const qs = new URL(req.url).searchParams, added = parseInt(qs.get("added") || "0", 10) || 0, addErr = (qs.get("add") || "").slice(0, 120), emailNote = qs.get("email");
   const colors = ["var(--teal)", "var(--orange)", "var(--green)", "var(--purple)"];
   const items = tags.map((t, i) => `<li><span class="num" style="background:${t.audio_key ? colors[i % 4] : "#c3c9cd"}">${i + 1}</span>
       <div style="flex:1;min-width:0"><a href="/t/${t.id}" style="font-weight:700;text-decoration:none;color:var(--ink)">${esc(t.title || (t.audio_key ? "Untitled story" : "Blank tag"))}</a>
@@ -812,6 +874,12 @@ async function packDashboard(req, env) {
       ${used ? `<ul class="list">${items}</ul>` : `<p class="muted center">No stories yet. Stick a tag on a page and tap it with your phone to record its story.</p>`}
     </div>
     ${left > 0 ? `<div class="card"><h2>Add a story</h2><p class="muted small">Tap a new tag with your phone. It will open the recorder automatically.</p></div>` : ""}
+    <div class="card" id="backup"><h2>Lost-card backup</h2>
+      ${emailNote === "saved" ? `<p style="color:#1f7a3a;font-weight:700">Saved. If you lose your card, we can email your code.</p>` : emailNote === "removed" ? `<p style="color:#1f7a3a;font-weight:700">Removed.</p>` : emailNote === "bad" ? `<p style="color:#b3261e;font-weight:700">That doesn't look like an email address.</p>` : ""}
+      ${pack.email ? `<p class="small">Backup email: <b>${esc(maskEmail(pack.email))}</b></p>
+      <form method="post" action="/pack/email"><input type="hidden" name="remove" value="1"><button class="btn ghost">Remove it</button></form>`
+      : `<p class="muted small">Optional. Add an email and we'll send your pack code there if you ever lose the card. We only use it for that.</p>
+      <form method="post" action="/pack/email" class="row"><input type="email" name="email" placeholder="you@example.com" autocomplete="email" maxlength="120" required aria-label="Backup email"><button class="btn">Save</button></form>`}</div>
     <div class="card" id="addpack"><h2>Have another pack?</h2>
       ${added ? `<p style="color:#1f7a3a;font-weight:700">Done! ${added} more stories were added to this pack.</p>` : ""}${addErr ? `<p style="color:#b3261e;font-weight:700">${esc(addErr)}</p>` : ""}
       <p class="muted small">Type the code from your other pack card to keep all your stickers together under this code.</p>
@@ -831,6 +899,89 @@ async function packDashboard(req, env) {
       if(btn===b&&!au.paused){au.pause();b.textContent='▶';return}
       if(btn)btn.textContent='▶';btn=b;if(cur!==b.dataset.src){cur=b.dataset.src;au.src=cur}au.play();b.textContent='❚❚'});
     </script>`);
+}
+
+/* ---------------- lost-card email backup ---------------- */
+// Customers can save an email on their pack. If they lose the card, /pack/recover emails them the code.
+let recoveryReady = false;
+async function ensureRecovery(env) {
+  if (recoveryReady) return;
+  try { await env.DB.prepare("ALTER TABLE packs ADD COLUMN email TEXT").run(); } catch {}
+  await env.DB.batch([
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS packs_email ON packs (email)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS recovery_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL, codes TEXT NOT NULL, created_at INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0)"),
+  ]);
+  recoveryReady = true;
+}
+const EMAIL_RE = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/i;
+const maskEmail = (e) => { const [u, d] = String(e).split("@"); return (u.length <= 2 ? u[0] + "*" : u.slice(0, 2) + "*".repeat(Math.min(6, u.length - 2))) + "@" + d; };
+function recoveryText(origin, codes) {
+  return `Here ${codes.length > 1 ? "are your Tapsakes pack codes" : "is your Tapsakes pack code"}:\n\n${codes.map((c) => `${fmtPack(c)}\nOpen your pack: ${origin}/p/${c}`).join("\n\n")}\n\nKeep this email somewhere safe. Anyone with this code can record and change your stories.\n\nIf you didn't ask for this, you can ignore this email.\n\nTapsakes`;
+}
+// Sends with Resend (resend.com) when the RESEND_API_KEY secret is set. Returns true if it sent.
+async function sendMail(env, to, subject, text) {
+  if (!env.RESEND_API_KEY) return false;
+  try {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: env.MAIL_FROM || "Tapsakes <help@tapsakes.com>", to: [to], subject, text }),
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
+async function packSaveEmail(req, env) {
+  const pack = await sessionPack(req, env);
+  if (!pack) return redirect("/pack");
+  await ensureRecovery(env);
+  const f = await req.formData();
+  if (f.get("remove")) {
+    await env.DB.prepare("UPDATE packs SET email = NULL WHERE code = ?").bind(pack.code).run();
+    return redirect("/pack?email=removed#backup");
+  }
+  const email = String(f.get("email") || "").trim().toLowerCase().slice(0, 120);
+  if (!EMAIL_RE.test(email)) return redirect("/pack?email=bad#backup");
+  await env.DB.prepare("UPDATE packs SET email = ? WHERE code = ?").bind(email, pack.code).run();
+  return redirect("/pack?email=saved#backup");
+}
+
+function recoverForm(msg, ok) {
+  return `<div class="card"><h1>Lost your pack card?</h1>
+    ${msg ? `<div class="${ok ? "ok" : "err"}">${esc(msg)}</div>` : ""}
+    <p class="muted">If you saved an email on your pack, we'll send your pack code there.</p>
+    <form method="post" action="/pack/recover"><input type="email" name="email" placeholder="you@example.com" autocomplete="email" required maxlength="120" style="width:100%">
+    <div style="height:12px"></div><button class="btn block">Email me my code</button></form>
+    <p class="small muted" style="margin-top:14px">Didn't save an email? Your code is also on the card that came in your set, and on any page you printed from your pack.</p>
+    <p class="center small"><a href="/pack">Back to enter a code</a></p></div>`;
+}
+async function recoverPage(req, env) {
+  return html(env, "Lost your card?", recoverForm());
+}
+async function recoverSend(req, env) {
+  if (await guardBlocked(req, env, "recover", 5)) return html(env, "Lost your card?", recoverForm("Too many tries. Please wait 15 minutes and try again."), 429);
+  await guardNote(req, env, "recover");
+  await ensureRecovery(env);
+  const f = await req.formData();
+  const email = String(f.get("email") || "").trim().toLowerCase().slice(0, 120);
+  if (!EMAIL_RE.test(email)) return html(env, "Lost your card?", recoverForm("That doesn't look like an email address."), 400);
+  const { results } = await env.DB.prepare("SELECT code FROM packs WHERE email = ? AND merged_into IS NULL LIMIT 10").bind(email).all();
+  if (results.length) {
+    const codes = results.map((r) => r.code), origin = new URL(req.url).origin;
+    const sent = await sendMail(env, email, "Your Tapsakes pack code", recoveryText(origin, codes));
+    await env.DB.prepare("INSERT INTO recovery_requests (email, codes, created_at, sent) VALUES (?,?,?,?)").bind(email, codes.join(","), now(), sent ? 1 : 0).run();
+  }
+  // Same answer either way, so no one can use this page to check which emails have packs.
+  return html(env, "Lost your card?", recoverForm("If that email is saved on a Tapsakes pack, your code is on its way. Check your inbox and spam folder.", true));
+}
+
+async function adminRecoveryDone(req, env) {
+  const url = new URL(req.url);
+  if (!(await adminOk(req, env, url))) return denied(env);
+  await ensureRecovery(env);
+  const f = await req.formData();
+  await env.DB.prepare("UPDATE recovery_requests SET sent = 1 WHERE id = ?").bind(parseInt(f.get("id"), 10) || 0).run();
+  return redirect(`/admin?token=${encodeURIComponent(url.searchParams.get("token"))}`);
 }
 
 /* ---------------- admin ---------------- */
@@ -868,6 +1019,8 @@ async function adminHome(req, env) {
   const origin = url.origin;
   await ensureBulk(env);
   const { results: bulkReqs } = await env.DB.prepare("SELECT * FROM bulk_requests ORDER BY created_at DESC LIMIT 20").all();
+  await ensureRecovery(env);
+  const { results: recov } = await env.DB.prepare("SELECT * FROM recovery_requests WHERE sent = 0 ORDER BY created_at DESC LIMIT 20").all();
   return html(env, "Admin", `
     <h1>Admin</h1>
     <div class="card"><table>
@@ -885,6 +1038,12 @@ async function adminHome(req, env) {
       <p class="small muted" style="margin-top:14px">Backups run automatically every night. ${(await getSetting(env, "last_backup")) ? `Last backup: ${esc(await getSetting(env, "last_backup"))}.` : "No backup has run yet."}</p>
       <form method="post" action="/admin/backup?token=${tok}"><button class="btn ghost block">Run a backup now</button></form>
     </div>
+
+    ${recov.length ? `<div class="card"><h2>Lost pack codes to email</h2>
+      <p class="small muted">${env.RESEND_API_KEY ? "These didn't send automatically. Send them by hand, then tap Sent." : "Automatic emails are off until a RESEND_API_KEY secret is set. Tap Email to send the code from your mail app, then tap Sent."}</p>
+      <table>${recov.map((r) => `<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.email)}<br><span class="small muted">${esc(r.codes)}</span></td>
+        <td><a class="btn ghost" href="mailto:${esc(r.email)}?subject=${encodeURIComponent("Your Tapsakes pack code")}&body=${encodeURIComponent(recoveryText(origin, r.codes.split(",")))}">Email</a>
+        <form method="post" action="/admin/recovery?token=${tok}" style="display:inline"><input type="hidden" name="id" value="${r.id}"><button class="btn ghost">Sent</button></form></td></tr>`).join("")}</table></div>` : ""}
 
     <div class="card"><h2>Waitlist signups</h2>
       ${wl.length ? `<table>${wl.map((w) => `<tr><td>${esc(w.interest)}</td><td><b>${w.n}</b></td></tr>`).join("")}</table><p class="small" style="margin-top:10px"><a href="/admin/waitlist.csv?token=${tok}">Download emails (CSV)</a></p>` : `<p class="muted">No signups yet.</p>`}</div>
