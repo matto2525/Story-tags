@@ -1153,17 +1153,30 @@ const maskEmail = (e) => { const [u, d] = String(e).split("@"); return (u.length
 function recoveryText(origin, codes) {
   return `Here ${codes.length > 1 ? "are your Tapsakes pack codes" : "is your Tapsakes pack code"}:\n\n${codes.map((c) => `${fmtPack(c)}\nOpen your pack: ${origin}/p/${c}`).join("\n\n")}\n\nKeep this email somewhere safe. Anyone with this code can record and change your stories.\n\nIf you didn't ask for this, you can ignore this email.\n\nTapsakes`;
 }
-// Sends with Resend (resend.com) when the RESEND_API_KEY secret is set. Returns true if it sent.
+// Sends email through Brevo (brevo.com) when the BREVO_API_KEY secret is set, or Resend (RESEND_API_KEY) as a fallback.
+// Returns true if it sent. From address: MAIL_FROM_EMAIL (default help@tapsakes.com), name: MAIL_FROM_NAME (default Tapsakes).
 async function sendMail(env, to, subject, text) {
-  if (!env.RESEND_API_KEY) return false;
+  const fromEmail = env.MAIL_FROM_EMAIL || "help@tapsakes.com", fromName = env.MAIL_FROM_NAME || "Tapsakes";
   try {
-    const r = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: env.MAIL_FROM || "Tapsakes <help@tapsakes.com>", to: [to], subject, text }),
-    });
-    return r.ok;
-  } catch { return false; }
+    if (env.BREVO_API_KEY) {
+      const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "api-key": env.BREVO_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ sender: { name: fromName, email: fromEmail }, to: [{ email: to }], subject, textContent: text }),
+      });
+      if (!r.ok) console.error("brevo send failed", r.status, await r.text());
+      return r.ok;
+    }
+    if (env.RESEND_API_KEY) {
+      const r = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: `${fromName} <${fromEmail}>`, to: [to], subject, text }),
+      });
+      return r.ok;
+    }
+  } catch (e) { console.error("send failed", e); }
+  return false;
 }
 
 async function packSaveEmail(req, env) {
@@ -1397,7 +1410,7 @@ async function adminHome(req, env) {
     </div>
 
     ${recov.length ? `<div class="card"><h2>Lost pack codes to email</h2>
-      <p class="small muted">${env.RESEND_API_KEY ? "These didn't send automatically. Send them by hand, then tap Sent." : "Automatic emails are off until a RESEND_API_KEY secret is set. Tap Email to send the code from your mail app, then tap Sent."}</p>
+      <p class="small muted">${env.BREVO_API_KEY || env.RESEND_API_KEY ? "These didn't send automatically. Send them by hand, then tap Sent." : "Automatic emails are off until a BREVO_API_KEY secret is set. Tap Email to send the code from your mail app, then tap Sent."}</p>
       <table>${recov.map((r) => `<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.email)}<br><span class="small muted">${esc(r.codes)}</span></td>
         <td><a class="btn ghost" href="mailto:${esc(r.email)}?subject=${encodeURIComponent("Your Tapsakes pack code")}&body=${encodeURIComponent(recoveryText(origin, r.codes.split(",")))}">Email</a>
         <form method="post" action="/admin/recovery?token=${tok}" style="display:inline"><input type="hidden" name="id" value="${r.id}"><button class="btn ghost">Sent</button></form></td></tr>`).join("")}</table></div>` : ""}
