@@ -29,6 +29,11 @@ SUPPORT_CONTACT = "help@tapsakes.com"
 # Keepsake set (Book Folder, 10 story coins + 2 album labels). Add its Stripe Payment Link to BUY_URL_SET.
 PRICE_SET = "34.99"
 BUY_URL_SET = ""
+# Bundles: 2 sets and 3 sets. Add each Stripe Payment Link (success URL /thanks?packs=2 or 3).
+PRICE_SET2 = "59.99"
+BUY_URL_SET2 = ""
+PRICE_SET3 = "84.99"
+BUY_URL_SET3 = ""
 # Older sticker packs (kept for past orders and the Stripe webhook; no longer shown on the site)
 PRICE_10 = "24.99"
 PRICE_20 = "44.99"

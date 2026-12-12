@@ -10,10 +10,10 @@ const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link 
 
 const LOGO = HEART(30, "#7B2D3B", "lg");
 
-// A round Tapsake sticker as it looks on a page.
+// A round Tapsake coin as it looks on a page.
 const STICKER = (size = 64) => STICKER_FACE(size);
 
-// Scrapbook page mockup: a 12x12 mosaic grid layout with photo blocks, a title strip and a sticker.
+// Scrapbook page mockup: a 12x12 mosaic grid layout with photo blocks, a title strip and a coin.
 function pageMockup() {
   // [col,row,w,h,class]
   const blocks = [
@@ -43,18 +43,18 @@ window.playDemo=function(){if(a.paused){a.play();b.classList.add("on")}else{a.pa
 a.ontimeupdate=function(){bar.style.width=(a.currentTime/(a.duration||1)*100)+"%";cur.textContent=f(a.currentTime)};a.onended=function(){b.classList.remove("on")};})();</script>` : ""}`;
 }
 
-// The homepage demo plays a real recording on the sticker DEMO_TAG (default DEMOSTORY), once one is recorded.
+// The homepage demo plays a real recording on the coin DEMO_TAG (default DEMOSTORY), once one is recorded.
 async function getDemo(env) {
   const id = env.DEMO_TAG || "DEMOSTORY";
   try { return await env.DB.prepare("SELECT id, title, author, duration FROM tags WHERE id = ? AND audio_key IS NOT NULL").bind(id).first(); } catch { return null; }
 }
 
-// Product pack mockup: envelope-style pack with card + stickers.
+// Product pack mockup: envelope-style pack with card + coins.
 function packMockup(n) {
-  const stickers = Array.from({ length: n }, () => STICKER(n > 10 ? 22 : 30)).join("");
-  return `<div class="pack"><div class="pack-head">${LOGO}<b>Tapsakes</b><span>${n} stickers</span></div>
-    <div class="pack-sheet" style="grid-template-columns:repeat(${n > 10 ? 10 : 5},1fr)">${stickers}</div>
-    <div class="pack-card"><div><b>Tap any sticker to start</b><span>No codes to type</span></div><div class="qr-fake"></div></div></div>`;
+  const coins = Array.from({ length: n }, () => STICKER(n > 10 ? 22 : 30)).join("");
+  return `<div class="pack"><div class="pack-head">${LOGO}<b>Tapsakes</b><span>${n} coins</span></div>
+    <div class="pack-sheet" style="grid-template-columns:repeat(${n > 10 ? 10 : 5},1fr)">${coins}</div>
+    <div class="pack-card"><div><b>Tap any coin to start</b><span>No codes to type</span></div><div class="qr-fake"></div></div></div>`;
 }
 
 const CSS = `
@@ -88,6 +88,15 @@ section{padding:84px 0}
 .hero .actions{display:flex;gap:12px;flex-wrap:wrap;margin:26px 0 14px}
 .trust{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:16px;font-weight:600}
 .trust span::before{content:"✓ ";color:var(--green);font-weight:800}
+.shopgrid{display:grid;grid-template-columns:1.1fr .9fr;gap:34px;align-items:start;margin-top:30px;text-align:left}@media(max-width:900px){.shopgrid{grid-template-columns:1fr}}
+.shopimg img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 14px 40px rgba(60,30,30,.12)}.shopimg .incl{margin-top:18px}
+.opts{display:flex;flex-direction:column;gap:14px}.opt{position:relative;background:#fff;border:2px solid var(--line);border-radius:18px;padding:18px 20px;display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:center}
+.opt.best{border-color:#7B2D3B;box-shadow:0 12px 30px rgba(123,45,59,.14)}.opt .badge{position:absolute;top:-11px;left:18px;background:#7B2D3B;color:#fff;font-size:12px;font-weight:800;letter-spacing:.06em;padding:3px 10px;border-radius:999px}
+.opt>b{font-size:20px}.opt .sub{grid-column:1;color:var(--muted);font-size:15px}.opt .price{grid-column:2;grid-row:1/3;font-size:28px;font-weight:800;margin:0}.opt .per{grid-column:1/3;font-size:14px;color:var(--muted);margin:6px 0 10px}.opt .btn{grid-column:1/3}
+.safe{margin-top:40px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 24px}.safe h3{margin:0 0 12px;font-size:22px}
+.safe-g{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}@media(max-width:900px){.safe-g{grid-template-columns:1fr 1fr}}@media(max-width:520px){.safe-g{grid-template-columns:1fr}}.safe-g b{display:block;font-size:16px;margin-bottom:4px}.safe-g span{font-size:15px;color:var(--muted);line-height:1.45}
+.gift2{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:30px}@media(max-width:860px){.gift2{grid-template-columns:1fr}}.gift2 .g{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px}
+.gift2 .gt{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#7B2D3B}.gift2 h3{font-size:22px;margin:8px 0}.gift2 ul{margin:12px 0 0;padding-left:20px}.gift2 li{margin:4px 0}
 .hero-photo{max-width:480px;margin:0 auto;width:100%}.hero-vid{display:none}@media(min-width:901px){.hero-photo:has(.hero-vid){max-width:none}.hero-vid{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16);background:#efe7dc}.hero-pic{display:none}.watch{display:none}}@media(max-width:900px){.hero-photo{max-width:320px}}.hero-photo img{display:block;width:100%;height:auto;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16)}
 .how-split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;margin-top:34px}@media(max-width:860px){.how-split{grid-template-columns:1fr}}
 .how-photo img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(60,30,30,.12)}.steps3.col{display:flex;flex-direction:column;gap:16px;margin:0}
@@ -185,15 +194,15 @@ footer .w{display:flex;flex-wrap:wrap;gap:18px;align-items:center}footer .w div:
 `;
 
 const SEO = {
-  scrapbooks: ["Audio Stickers for Scrapbooks & Photo Albums", "Add a tap-to-play audio sticker to any scrapbook page. Record the story behind the photos once, and anyone who taps it with a phone hears it. No app."],
-  memorials: ["Voice Memorial Stickers for Photos, Urns & Memory Boxes", "Keep a loved one's voice with their photo, urn or memory box. Record stories or upload a saved voicemail, and family taps with a phone to listen."],
-  heirlooms: ["Record the Story Behind Family Heirlooms", "Tap-to-play stickers that keep the story with the heirloom: recipe boxes, quilts, watches, furniture and family Bibles. Record once, hear it for years."],
-  family: ["Recordable Storybook Stickers for Grandparents", "Record yourself reading a picture book and add a sticker inside the cover. Grandkids tap it with a phone to hear you read at bedtime. No app."],
-  weddings: ["Audio Stickers for Wedding Albums & Guest Books", "Put your vows, toasts and blessings right on the album page. Guests and family tap with a phone to hear them. Great for audio guest books too."],
+  scrapbooks: ["Audio Story Coins for Scrapbooks & Photo Albums", "Add a tap-to-play audio story coin to any scrapbook page. Record the story behind the photos once, and anyone who taps it with a phone hears it. No app."],
+  memorials: ["Voice Memorial Coins for Photos, Urns & Memory Boxes", "Keep a loved one's voice with their photo, urn or memory box. Record stories or upload a saved voicemail, and family taps with a phone to listen."],
+  heirlooms: ["Record the Story Behind Family Heirlooms", "Tap-to-play coins that keep the story with the heirloom: recipe boxes, quilts, watches, furniture and family Bibles. Record once, hear it for years."],
+  family: ["Recordable Storybook Coins for Grandparents", "Record yourself reading a picture book and add a coin inside the cover. Grandkids tap it with a phone to hear you read at bedtime. No app."],
+  weddings: ["Audio Story Coins for Wedding Albums & Guest Books", "Put your vows, toasts and blessings right on the album page. Guests and family tap with a phone to hear them. Great for audio guest books too."],
   "memory-care": ["Family Voice Messages for Senior Living & Memory Care", "Familiar voices on photo boards, memory boxes and life-story books. Families record, and anyone taps with a phone to listen. No batteries, no app."],
-  holidays: ["Voice Message Stickers for Ornaments, Cards & Gifts", "Add a recorded message to a Christmas ornament, card or gift tag. Whoever you give it to taps it with a phone to hear your voice. No app needed."],
-  "baby-books": ["Audio Stickers for Baby Books & Nursery Keepsakes", "Add a first laugh, a lullaby or a message from Grandma to any baby book page. Tap with a phone to hear it. No app, no batteries."],
-  veterans: ["Record Veterans' Stories for Shadow Boxes, Flags & Photos", "Let veterans and families tell what the medals and photos mean. Add a tap-to-play sticker to a shadow box or flag case and record the story."],
+  holidays: ["Voice Message Coins for Ornaments, Cards & Gifts", "Add a recorded message to a Christmas ornament, card or gift tag. Whoever you give it to taps it with a phone to hear your voice. No app needed."],
+  "baby-books": ["Audio Story Coins for Baby Books & Nursery Keepsakes", "Add a first laugh, a lullaby or a message from Grandma to any baby book page. Tap with a phone to hear it. No app, no batteries."],
+  veterans: ["Record Veterans' Stories for Shadow Boxes, Flags & Photos", "Let veterans and families tell what the medals and photos mean. Add a tap-to-play coin to a shadow box or flag case and record the story."],
 };
 
 function jsonLd(obj) { return `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>`; }
@@ -252,7 +261,7 @@ ${env.ANALYTICS_TOKEN ? `<script defer src="https://static.cloudflareinsights.co
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
-const joinedBanner = (url) => url.searchParams.has("joined") ? `<div class="w"><div class="ok">Thank you! You're on the list. We'll email you as soon as packs are ready.</div></div>` : "";
+const joinedBanner = (url) => url.searchParams.has("joined") ? `<div class="w"><div class="ok">Thank you! You're on the list. We'll email you as soon as the keepsake sets are ready.</div></div>` : "";
 
 function signupForm(interest, title, sub) {
   return `<div id="notify" style="margin-top:46px" class="center"><h3>${esc(title)}</h3><p class="note" style="margin-top:4px">${esc(sub)}</p>
@@ -284,23 +293,60 @@ function offerStrip(env) {
   <p class="havecode">Already saved stories? <a href="/my">See my stories</a></p>`;
 }
 
+function setOptions(env) {
+  return [
+    { n: 1, price: env.PRICE_SET || "34.99", link: env.BUY_URL_SET || "", name: "One set", sub: "10 stories", tag: "" },
+    { n: 2, price: env.PRICE_SET2 || "59.99", link: env.BUY_URL_SET2 || "", name: "Two sets", sub: "One for each grandparent", tag: "Most popular" },
+    { n: 3, price: env.PRICE_SET3 || "84.99", link: env.BUY_URL_SET3 || "", name: "Three sets", sub: "For the whole family", tag: "Best value" },
+  ];
+}
+
 function shopSection(env, interest = "general") {
   const app = env.APP_NAME || "Tapsakes";
-  const price = env.PRICE_SET || "34.99", link = env.BUY_URL_SET || "";
-  const live = !!link && !PRE;
-  const buy = PRE ? `<a class="btn orange" style="width:100%" href="#notify">Join the launch list</a>`
-    : link ? `<a class="btn orange" style="width:100%" href="${esc(link)}" data-buy="1" data-price="${esc(price)}">Buy the keepsake set · $${esc(price)}</a>`
-    : `<a class="btn" style="width:100%" href="#notify">Get notified when it's ready</a>`;
+  const opts = setOptions(env), one = parseFloat(opts[0].price);
+  const anyLive = !PRE && opts.some((o) => o.link);
+  const card = (o) => {
+    const save = Math.round(one * o.n - parseFloat(o.price));
+    const btn = PRE ? `<a class="btn${o.n === 2 ? " orange" : " alt"}" style="width:100%" href="#notify">Join the launch list</a>`
+      : o.link ? `<a class="btn${o.n === 2 ? " orange" : " alt"}" style="width:100%" href="${esc(o.link)}" data-buy="1" data-price="${esc(o.price)}">Buy ${o.n === 1 ? "one set" : o.n + " sets"} · $${esc(o.price)}</a>`
+      : `<a class="btn alt" style="width:100%" href="#notify">Get notified</a>`;
+    return `<div class="opt${o.n === 2 ? " best" : ""}">${o.tag ? `<div class="badge">${o.tag}</div>` : ""}<b>${o.name}</b><span class="sub">${o.sub}</span>
+      <div class="price">$${esc(o.price)}</div><div class="per">${o.n * 10} story coins · $${(parseFloat(o.price) / o.n).toFixed(2)} a set${save > 0 ? ` · <b>save $${save}</b>` : ""}</div>${btn}</div>`;
+  };
   return `<section class="shop" id="shop"><div class="w center">
   <div class="eyebrow">Shop</div><h2>The ${esc(app)} Keepsake Set</h2>
-  <p class="lead">A rose keepsake folder holding 10 story coins. Tap, record, and place each coin beside a photo.</p>
-  <div class="prods one" style="text-align:left"><div class="prod best">
-    <picture><source srcset="/img/inside.webp" type="image/webp"><img src="/img/inside.jpg" alt="Inside the ${esc(app)} keepsake folder: instructions on the left, 10 story coins and 2 album label coins on the right" width="1200" height="900" loading="lazy" style="width:100%;height:auto;border-radius:12px;display:block;margin-bottom:14px"></picture>
-    <h3>Keepsake Set <span style="font-weight:400;color:var(--muted)">· Burgundy Rose</span></h3><div class="price">$${esc(price)}</div><div class="per">10 stories, each saved for good</div>
-    <ul class="incl"><li>10 story coins that play a voice when tapped</li><li>2 album label coins: "This album has stories you can hear"</li><li>Rose keepsake folder with step-by-step instructions inside</li><li>No app, no codes. Tap a coin and record</li><li>Unlimited listening, no monthly fees</li><li><b>Free shipping</b></li></ul>
-    ${buy}</div></div>
-  ${live ? `${holidayNote()}<div class="buyfacts"><span>🚚 <b>Free shipping.</b> Ships the same or next business day by USPS, then arrives in 3 to 7 business days.</span><span>🎁 <b>Gifting?</b> Enter their address at checkout and it ships straight to them.</span><span>✅ <b>Sticker not working?</b> We mail a free replacement.</span><span>↩️ Unopened packs can be returned within 30 days. <a href="/shipping">Details</a></span></div>` : (PRE ? signupForm("launch", "Launching soon", "Join the launch list and we'll email you the day the keepsake set is ready to order.") : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready."))}
+  <p class="lead">A rose keepsake folder holding 10 story coins and 2 album labels. Tap, record, and place each coin beside a photo.</p>
+  <div class="shopgrid">
+    <div class="shopimg"><picture><source srcset="/img/inside.webp" type="image/webp"><img src="/img/inside.jpg" alt="Inside the ${esc(app)} keepsake folder: instructions on the left, 10 story coins and 2 album label coins on the right" width="1200" height="900" loading="lazy"></picture>
+      <ul class="incl"><li>10 story coins that play a voice when tapped</li><li>2 album label coins: "This album has stories you can hear"</li><li>Rose keepsake folder with step-by-step instructions inside</li><li>No app, no codes. Tap a coin and record</li><li>Free US shipping</li></ul></div>
+    <div class="opts">${opts.map(card).join("")}
+      <p class="note" style="margin:6px 0 0;text-align:left">Saving stories from both sides of the family? Get a set for each grandparent.</p></div>
+  </div>
+  ${anyLive ? `${holidayNote()}<div class="buyfacts"><span>🚚 <b>Free shipping.</b> Ships the same or next business day by USPS, then arrives in 3 to 7 business days.</span><span>🎁 <b>Gifting?</b> Enter their address at checkout and it ships straight to them.</span></div>` : ""}
+  ${safeBlock()}
 </div></section>`;
+}
+
+function safeBlock() {
+  return `<div class="safe"><h3>Your stories are safe</h3><div class="safe-g">
+    <div><b>🔒 Locked in for good</b><span>After 24 hours, no one can record over a story. Not a curious grandchild, not anyone.</span></div>
+    <div><b>📧 Saved to your email</b><span>Every story is tied to your email, so you can find them all at tapsakes.com/my on any phone.</span></div>
+    <div><b>📥 Keep your own copy</b><span>Download any of your stories to your phone or computer with one tap, so a copy lives with your family too.</span></div>
+    <div><b>☁️ Backed up</b><span>Stories are stored with Cloudflare and backed up separately, so one problem can't erase them.</span></div>
+  </div></div>`;
+}
+
+function giftSection() {
+  return `<section class="feat" id="gift"><div class="w">
+  <div class="center"><div class="eyebrow">Gifting</div><h2>Two ways to give it</h2><p class="lead">Either way, the stories end up right next to the photos, in the voice of the person who lived them.</p></div>
+  <div class="gift2">
+    <div class="g"><div class="gt">For Mom, Grandma or Grandpa</div><h3>Give them the coins. Get their stories back.</h3>
+      <p>Hand them the folder and ask for the stories only they can tell. They tap a coin with their phone and talk. No app, no passwords, big buttons.</p>
+      <ul><li>Great for Mother's Day, birthdays and reunions</li><li>Set one by the phone with a sticky note of story ideas</li><li>The stories save to their email, so they can't get lost</li></ul></div>
+    <div class="g"><div class="gt">From you and the kids</div><h3>Record it first. Give it ready to play.</h3>
+      <p>Record the grandkids saying what they love about Grandma, or tell the story of a favorite photo. Place the coins in an album and give it ready to tap.</p>
+      <ul><li>Each coin is locked 24 hours after you save, so it arrives exactly how you made it</li><li>Anyone can listen without an account</li><li>Ships straight to them, free</li></ul></div>
+  </div></div></section>`;
 }
 
 function faqBlock(items) {
@@ -350,8 +396,8 @@ function gallery(limit = GALLERY.length) {
 export function galleryPage(env) {
   const body = `<section><div class="w center"><div class="eyebrow">Gallery</div><h1 style="font-size:46px">See it on real pages</h1>
   <p class="lead">One small coin, and the page tells its own story. Tap any page to see it bigger.</p>${gallery()}
-  <p style="margin-top:30px"><a class="btn orange" href="/#shop">${PRE ? "Join the launch list" : "Shop packs"}</a></p></div></section>`;
-  return page(env, { title: "Gallery: Tapsakes on real scrapbook pages | Tapsakes", desc: "Examples of Tapsakes audio stickers on real scrapbook pages.", body, path: "/gallery" });
+  <p style="margin-top:30px"><a class="btn orange" href="/#shop">${PRE ? "Join the launch list" : "Shop the set"}</a></p></div></section>`;
+  return page(env, { title: "Gallery: Tapsakes on real scrapbook pages | Tapsakes", desc: "Examples of Tapsakes audio story coins on real scrapbook pages.", body, path: "/gallery" });
 }
 
 function ideasGrid(exclude) {
@@ -388,20 +434,20 @@ const IDEAS_CSS = `
 `;
 
 const HOME_FAQ = [
-    ["Do the people listening need an app?", "No. They hold their phone on the sticker and the story opens in their web browser. They press play. That's it."],
+    ["Do the people listening need an app?", "No. They hold their phone on the coin and the story opens in their web browser. They press play. That's it."],
     ["Which phones work?", "iPhone XS and newer, and most Android phones from the last several years. Older iPhones (7, 8, X) work too by turning on the tag reader in Control Center. Our guide shows how."],
-    ["How long can a story be?", "Up to 5 minutes per sticker. Most of the best stories are one to three minutes."],
+    ["How long can a story be?", "Up to 5 minutes per coin. Most of the best stories are one to three minutes."],
     ["Can I change a story later?", "For 24 hours after you save it, yes. Tap the coin and choose “Redo this story.” After that it’s locked in for good, so no one can ever record over it by accident."],
-    ["Do the stickers need batteries or charging?", "Never. The phone powers the sticker for the moment it's being tapped, the same way a contactless payment card works."],
-    ["What can I stick them on?", "Paper, cardstock, wood, plastic, glass and fabric-covered boards. Metal blocks the signal, so put the sticker on a non-metal spot or a small card instead."],
+    ["Do the coins need batteries or charging?", "Never. The phone powers the coin for the moment it's being tapped, the same way a contactless payment card works."],
+    ["What can I stick them on?", "Paper, cardstock, wood, plastic, glass and fabric-covered boards. Metal blocks the signal, so put the coin on a non-metal spot or a small card instead."],
     ["What if I get a new phone?", "Your stories are saved to your email, not your phone. On any phone, go to tapsakes.com/my and sign in with a code we email you."],
-    ["Can I give stickers as a gift?", "Yes. Each sticker stands on its own. Whoever saves the first story on a sticker owns it, so you can hand blank stickers to anyone."],
+    ["Can I give coins as a gift?", "Yes. Each coin stands on its own. Whoever saves the first story on a coin owns it, so you can hand blank coins to anyone."],
     ["How long will my stories stay online?", "There are no monthly fees, and stories stay up as long as Tapsakes is running. Every story is backed up every night."],
     ["Can I keep my own copy of a story?", "Yes. On your My stories page, tap “Save a copy” next to any story to download the audio file to your phone or computer."],
     ["What happens if Tapsakes ever shuts down?", "We'd post a notice on this website and email customers with as much warning as we can, so you have time to save a copy of every story."],
-    ["Who can hear my stories?", "Anyone who taps the sticker. Story links are random and hidden from search engines, but they aren't password protected, so don't record anything you need kept private. Saved stories lock 24 hours after saving, and then no one can change them."],
-    ["What if a sticker stops working?", "Email us a photo and we'll mail you a free replacement."],
-    ["Can I send a pack as a gift?", "Yes. At checkout, enter their name and address as the shipping address and it goes straight to them."],
+    ["Who can hear my stories?", "Anyone who taps the coin. Story links are random and hidden from search engines, but they aren't password protected, so don't record anything you need kept private. Saved stories lock 24 hours after saving, and then no one can change them."],
+    ["What if a coin stops working?", "Email us a photo and we'll mail you a free replacement."],
+    ["Can I send a set as a gift?", "Yes. At checkout, enter their name and address as the shipping address and it goes straight to them."],
     ["How fast does it ship?", "Orders ship the same or next business day by USPS from Arizona, then arrive in 3 to 7 business days. Shipping is free."],
     ["What is your return policy?", "Unopened sets can be returned within 30 days. Once a story has been saved on any coin in a set, the sale is final, but we'll always replace a coin that doesn't work."],
 ];
@@ -423,7 +469,7 @@ export async function landing(req, env) {
     <div class="eyebrow">Tap a keepsake. Hear its story.</div>
     <h1>Hear their voice <b>right next to the photo</b></h1>
     <p class="lead">Grandma telling the story behind the photo. Dad's toast at the wedding. ${esc(app)} are small story coins that play a recorded voice when anyone taps them with a phone. No app needed.</p>
-    <div class="actions"><a class="btn orange" href="${PRE ? "#notify" : "#shop"}">${PRE ? "Join the launch list" : "Shop packs"}</a>${demo ? `<button type="button" class="btn alt" onclick="playDemo()">▶ Hear a real story</button>` : `<a class="btn alt" href="#ideas">See ideas</a>`}</div>
+    <div class="actions"><a class="btn orange" href="${PRE ? "#notify" : "#shop"}">${PRE ? "Join the launch list" : "Shop the set"}</a>${demo ? `<button type="button" class="btn alt" onclick="playDemo()">▶ Hear a real story</button>` : `<a class="btn alt" href="#ideas">See ideas</a>`}</div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
     ${offerStrip(env)}
   </div>
@@ -449,13 +495,15 @@ ${stepsSection(app)}
   <div class="eyebrow">Made for memory keepers</div><h2>Simple on purpose</h2>
   <div class="feats" style="text-align:left">
     <div class="f"><div class="ic" style="background:#e3f3f8">📱</div><h3>No app, ever</h3><p>Stories open right in the phone's web browser. Nothing to download, nothing to update.</p></div>
-    <div class="f"><div class="ic" style="background:#fff0e5">🔎</div><h3>Big and clear</h3><p>Large text and big buttons, with a printed step-by-step guide in every pack.</p></div>
+    <div class="f"><div class="ic" style="background:#fff0e5">🔎</div><h3>Big and clear</h3><p>Large text and big buttons, with printed step-by-step instructions inside every folder.</p></div>
     <div class="f"><div class="ic" style="background:#e6f7e8">✂️</div><h3>Locked in for good</h3><p>Listen, trim and re-record until it’s right. You get 24 hours to redo it after saving, then no one can record over it.</p></div>
     <div class="f"><div class="ic" style="background:#f1e7f7">🎙️</div><h3>Use recordings you already have</h3><p>Upload a saved voicemail or the sound from a video, not just new recordings.</p></div>
     <div class="f"><div class="ic" style="background:#e3f3f8">🔒</div><h3>Yours, by email</h3><p>No codes or passwords. Your stories save to your email, and listeners can hear them but never change them.</p></div>
-    <div class="f"><div class="ic" style="background:#fff0e5">🔋</div><h3>Nothing to charge</h3><p>The phone powers the sticker for a moment when it taps, like a contactless card.</p></div>
+    <div class="f"><div class="ic" style="background:#fff0e5">🔋</div><h3>Nothing to charge</h3><p>The phone powers the coin for a moment when it taps, like a contactless card.</p></div>
   </div>
 </div></section>
+
+${giftSection()}
 
 ${shopSection(env, "general")}
 
@@ -466,7 +514,7 @@ ${PROMPTS_CTA}
   ${faqBlock(HOME_FAQ)}
 </div></section>
 ${havePack}`;
-  return page(env, { title: `${app} | Audio Stickers That Play Your Story When Tapped`, desc: `${app} are tap-to-play audio stickers for scrapbooks, photos and keepsakes. Record a story once, and anyone who taps it with a phone hears it in your voice. No app.`, body, banner: joinedBanner(url), path: "/", ld: [faqLd(HOME_FAQ)] });
+  return page(env, { title: `${app} | Audio Story Coins That Play Your Story When Tapped`, desc: `${app} are tap-to-play audio story coins for scrapbooks, photos and keepsakes. Record a story once, and anyone who taps it with a phone hears it in your voice. No app.`, body, banner: joinedBanner(url), path: "/", ld: [faqLd(HOME_FAQ)] });
 }
 
 export async function industryPage(req, env, slug) {
@@ -475,14 +523,14 @@ export async function industryPage(req, env, slug) {
   const url = new URL(req.url);
   const app = env.APP_NAME || "Tapsakes";
   const waitlist = ind.product === "waitlist";
-  const faqs = [...ind.faqs, ["Do the people listening need an app?", "No. They tap with their phone and the story opens in the web browser."], ["How long can a story be?", "Up to 5 minutes per sticker."]];
+  const faqs = [...ind.faqs, ["Do the people listening need an app?", "No. They tap with their phone and the story opens in the web browser."], ["How long can a story be?", "Up to 5 minutes per coin."]];
   const body = `
 <header class="hero"><div class="w">
   <div>
     <div class="eyebrow" style="color:${ind.color}">${esc(ind.eyebrow)}</div>
     <h1>${ind.title}</h1>
     <p class="lead">${esc(ind.lead)}</p>
-    <div class="actions">${waitlist ? `<a class="btn orange" href="#notify">Join the list</a><a class="btn alt" href="#shop">Shop indoor packs</a>` : `<a class="btn orange" href="${PRE ? "#notify" : "#shop"}">${PRE ? "Join the launch list" : "Shop packs"}</a><a class="btn alt" href="#uses">See ideas</a>`}</div>
+    <div class="actions">${waitlist ? `<a class="btn orange" href="#notify">Join the list</a><a class="btn alt" href="#shop">Shop the set</a>` : `<a class="btn orange" href="${PRE ? "#notify" : "#shop"}">${PRE ? "Join the launch list" : "Shop the set"}</a><a class="btn alt" href="#uses">See ideas</a>`}</div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
     ${offerStrip(env)}
   </div>
@@ -539,7 +587,7 @@ function promptsPage(env) {
   <p class="lead">Ask one at a time, let them wander, and press record. The best stories usually come after the first answer.</p></div>
   <ol class="plist">${STORY_PROMPTS.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>
   <p class="center"><button class="btn alt" onclick="print()">Print this list</button> <a class="btn orange" href="/#shop">Put their answers on a keepsake</a></p>
-  <p class="note">Tip: you can upload a recording you made on your phone, so you don't need a sticker to start asking.</p>
+  <p class="note">Tip: you can upload a recording you made on your phone, so you don't need a coin to start asking.</p>
 </div></section>`;
   return page(env, { title: `10 questions to ask Mom or Dad | ${app}`, desc: "Story prompts that get good answers.", body, path: "/notify" });
 }
@@ -567,13 +615,13 @@ export function insertSheet(req, env) {
     <h2><i style="background:var(--orange)"></i>Record a story</h2>
     <ol>
       <li>Stick a ${app.replace(/s$/, "")} on your page or keepsake.</li>
-      <li>Unlock your phone and hold it flat on the sticker.<br><small>iPhone: use the top edge. Android: use the middle of the back.</small></li>
+      <li>Unlock your phone and hold it flat on the coin.<br><small>iPhone: use the top edge. Android: use the middle of the back.</small></li>
       <li>Tap the message that pops up.</li>
       <li>The first time only, type the code from your pack card. (Or point your camera at the square code on the card.)</li>
       <li>Give it a name. Press the <b>orange button</b>, tell the story, press it again to stop. Press <b>Save story</b>.</li>
     </ol>
     <h2><i style="background:var(--teal)"></i>Listen to a story</h2>
-    <ol><li>Hold your phone on the sticker, tap the message, and press the big play button. No app, no code.</li></ol>
+    <ol><li>Hold your phone on the coin, tap the message, and press the big play button. No app, no code.</li></ol>
     <h2><i style="background:var(--green)"></i>Nothing happens?</h2>
     <ul><li>Make sure the phone is unlocked. Hold still for 2 seconds.</li><li>Android: turn on <b>NFC</b> in Settings.</li></ul>
     <div class="tip"><b>Tip:</b> Tell it like you're showing the page to a grandchild. Who is in it? Where were you? Why does it matter? One to three minutes is perfect.</div>
@@ -603,23 +651,23 @@ export function insertSheet(req, env) {
 // ---------------- policy pages ----------------
 const LEGAL = {
   privacy: ["Privacy policy", (app, mail) => `
-    <p>${app} lets you attach recorded stories to stickers that anyone can tap with a phone to listen. This page explains what we keep and why, in plain language.</p>
+    <p>${app} lets you attach recorded stories to coins that anyone can tap with a phone to listen. This page explains what we keep and why, in plain language.</p>
     <h3>What we collect</h3>
     <ul>
       <li><b>Your stories.</b> The audio you record or upload, plus the title and "told by" name you type in.</li>
       <li><b>Your email and sign-in.</b> When you save a story, we ask for your email and send a code to confirm it. That email is your account, so you can find your stories on any phone. We save a small cookie on your phone so you stay signed in.</li>
-      <li><b>Your email,</b> if you join a waitlist, email us, or add a lost-card backup email to your pack. A backup email is only used to send you your pack code if you ask for it.</li>
+      <li><b>Your email,</b> if you join our launch list or email us. We only use it to reply and to send Tapsakes news, and you can unsubscribe anytime.</li>
       <li><b>Order details,</b> like your name and shipping address, when you buy. Payments are handled by our payment processor. We never see or store your full card number.</li>
       <li><b>Basic technical logs</b> kept by our hosting provider to keep the service running and secure, and a simple count of how many times each story is played.</li>
     </ul>
     <h3>Who can hear your stories</h3>
-    <p><b>Anyone who taps the sticker, or has its web link, can listen.</b> That's how ${app} works without an app. Please don't record anything you want kept private. Saved stories lock 24 hours after saving, and then no one can change them.</p>
+    <p><b>Anyone who taps the coin, or has its web link, can listen.</b> That's how ${app} works without an app. Please don't record anything you want kept private. Saved stories lock 24 hours after saving, and then no one can change them.</p>
     <h3>How we use it</h3>
     <p>To run ${app}: storing and playing your stories, shipping your order, and answering your questions. We don't sell your information.</p>
     <h3 id="cookies">Analytics and ads cookies</h3>
     <p>On our shop pages (not on story pages), we ask before using Google Analytics and the Meta (Facebook) Pixel. If you tap OK, they set cookies that tell us which pages and ads bring visitors, and let us show Tapsakes ads to people who visited. If you tap No thanks, they don't load. You can change your choice anytime with "Cookie settings" at the bottom of any shop page. Story pages and the recorder never load these tools.</p>
     <h3>Where it's stored</h3>
-    <p>Stories and pack information are stored with our cloud hosting provider, Cloudflare, in the United States.</p>
+    <p>Stories and account information are stored with our cloud hosting provider, Cloudflare, in the United States.</p>
     <h3>Removing your stories</h3>
     <p>To delete a story or your account, email ${mail} from the email address your stories are saved to, and tell us which stories.</p>
     <h3>Children</h3>
@@ -627,19 +675,19 @@ const LEGAL = {
     <h3>Questions</h3>
     <p>Email ${mail}. If this policy changes, we'll update the date at the top of this page.</p>`],
   terms: ["Terms of use", (app, mail) => `
-    <p>By using ${app} stickers and this website, you agree to these terms.</p>
+    <p>By using ${app} coins and this website, you agree to these terms.</p>
     <h3>Your stories are yours</h3>
-    <p>You own what you record. You give us permission to store your recordings and play them for anyone who taps your stickers or visits their links. That's the service you're buying.</p>
+    <p>You own what you record. You give us permission to store your recordings and play them for anyone who taps your coins or visits their links. That's the service you're buying.</p>
     <h3>What you can record</h3>
     <p>You're responsible for what you upload. Only record or upload audio you have the right to share, and get permission from the people you record when you can. Don't upload anything illegal, hateful, threatening, or sexually explicit. We may remove content that breaks these rules.</p>
-    <h3>Owning a sticker</h3>
-    <p>Each sticker holds one story. Whoever first saves a story on a sticker owns it, and it's linked to their email. The owner can redo a story for 24 hours after first saving it. After that it is locked and can't be recorded over or replaced. If you give someone a blank sticker, it becomes theirs when they save a story on it. Keep your email account secure, since it's how you sign in to see your stories.</p>
+    <h3>Owning a coin</h3>
+    <p>Each coin holds one story. Whoever first saves a story on a coin owns it, and it's linked to their email. The owner can redo a story for 24 hours after first saving it. After that it is locked and can't be recorded over or replaced. If you give someone a blank coin, it becomes theirs when they save a story on it. Keep your email account secure, since it's how you sign in to see your stories.</p>
     <h3>Keeping stories available</h3>
     <p>We work hard to keep your stories playing for years to come, but no online service can promise it will never go down or change. If we ever plan to shut ${app} down, we'll post a notice on this website and email customers we have addresses for, with as much advance notice as we reasonably can.</p>
-    <h3>Phones and stickers</h3>
-    <p>Stickers work with most recent iPhones and Android phones. Metal, thick cases and some surfaces can block them. See our <a href="/help">help page</a> for tips.</p>
+    <h3>Phones and coins</h3>
+    <p>Coins work with most recent iPhones and Android phones. Metal, thick cases and some surfaces can block them. See our <a href="/help">help page</a> for tips.</p>
     <h3>Limits</h3>
-    <p>${app} is provided as is. To the fullest extent the law allows, our total responsibility for any claim is limited to what you paid for your pack.</p>
+    <p>${app} is provided as is. To the fullest extent the law allows, our total responsibility for any claim is limited to what you paid for your keepsake set.</p>
     <h3>Law</h3>
     <p>These terms are governed by the laws of the State of Arizona.</p>
     <h3>Questions</h3>
@@ -654,11 +702,11 @@ const LEGAL = {
     </ul>
     <h3>Returns</h3>
     <ul>
-      <li>Unopened packs can be returned within 30 days of delivery for a full refund of the purchase price. Email ${mail} to start a return.</li>
-      <li>Once a story has been saved on any sticker in a pack, the sale is final.</li>
+      <li>Unopened keepsake sets can be returned within 30 days of delivery for a full refund of the purchase price. Email ${mail} to start a return.</li>
+      <li>Once a story has been saved on any coin in a set, the sale is final.</li>
     </ul>
-    <h3>Stickers that don't work</h3>
-    <p>If a sticker doesn't open a page when tapped, email ${mail} with a photo of the sticker and the email your stories are saved to. We'll mail a free replacement.</p>
+    <h3>Coins that don't work</h3>
+    <p>If a coin doesn't open a page when tapped, email ${mail} with a photo of the coin and the email your stories are saved to. We'll mail a free replacement.</p>
     <h3>Lost or damaged packages</h3>
     <p>If your package doesn't arrive or arrives damaged, email ${mail} and we'll make it right.</p>`],
 };
@@ -669,7 +717,7 @@ export function legalPage(req, env, which) {
   const mail = `<a href="mailto:${esc(contact)}">${esc(contact)}</a>`;
   const [title, body] = LEGAL[which];
   return page(env, {
-    title: `${title} | ${env.APP_NAME || "Tapsakes"}`, desc: `${title} for ${env.APP_NAME || "Tapsakes"} tap-to-play audio stickers.`, path: `/${which}`,
+    title: `${title} | ${env.APP_NAME || "Tapsakes"}`, desc: `${title} for ${env.APP_NAME || "Tapsakes"} tap-to-play audio story coins.`, path: `/${which}`,
     body: `<section style="padding-top:56px"><div class="w legal" style="max-width:760px">
       <div class="eyebrow">${app}</div><h1 style="font-size:44px">${esc(title)}</h1>
       <p class="muted" style="color:var(--muted)">Last updated December 9, 2026</p>${body(app, mail)}</div></section>
@@ -680,7 +728,7 @@ export function legalPage(req, env, which) {
 // Stripe payment links redirect here after payment: /thanks?packs=1|2|3
 export function thanksPage(req, env) {
   const n = Math.max(1, Math.min(3, parseInt(new URL(req.url).searchParams.get("packs") || "1", 10) || 1));
-  const price = (parseFloat(env.PRICE_SET || "34.99") * n).toFixed(2);
+  const price = parseFloat(setOptions(env)[n - 1].price).toFixed(2);
   const body = `<section><div class="w center" style="max-width:640px">
   <div class="eyebrow">Order received</div><h1 style="font-size:40px">Thank you!</h1>
   <p class="lead">Your ${n === 1 ? "keepsake set ships" : `${n} keepsake sets ship`} the same or next business day by USPS. Stripe is emailing your receipt now.</p>
@@ -693,7 +741,7 @@ export function thanksPage(req, env) {
 export function promptsList(env) { return promptsPage(env); }
 
 
-/* ---------------- Bulk: one voice, many stickers ---------------- */
+/* ---------------- Bulk: one voice, many coins ---------------- */
 const BULK_TIERS = [
   { qty: 100, each: 1.00 },
   { qty: 250, each: 0.95 },
@@ -722,11 +770,11 @@ const BULK_CSS = `.btiers{display:grid;grid-template-columns:repeat(5,1fr);gap:1
 .bform textarea{min-height:96px}.bform .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:520px){.bform .two{grid-template-columns:1fr}}`;
 
 const BULK_FAQ = [
-  ["Do I record a separate story for each sticker?", "No. You record or upload one story, and every sticker in your order plays it."],
+  ["Do I record a separate story for each coin?", "No. You record or upload one story, and every coin in your order plays it."],
   ["Can I use a recording I already have?", "Yes. Upload an audio file from a studio session, an audiobook clip, or a voice memo from your phone. Up to 5 minutes."],
-  ["Can I change the recording later?", "Yes. Record a new version anytime and every sticker updates at once, even ones already given out."],
-  ["Do listeners need an app or an account?", "No. They hold their phone on the sticker and it plays in the phone's web browser. iPhone and Android."],
-  ["How do the stickers come?", "On their backing, packed in a box, ready to peel and stick inside a book cover, on a card, a program or a product."],
+  ["Can I change the recording later?", "Yes. Record a new version anytime and every coin updates at once, even ones already given out."],
+  ["Do listeners need an app or an account?", "No. They hold their phone on the coin and it plays in the phone's web browser. iPhone and Android."],
+  ["How do the coins come?", "On their backing, packed in a box, ready to peel and stick inside a book cover, on a card, a program or a product."],
   ["Can different groups hear different messages?", "Yes, as a custom order. For example, one message for VIP copies and another for everyone else."],
 ];
 
@@ -734,42 +782,42 @@ export function bulkPage(req, env) {
   const url = new URL(req.url);
   const app = env.APP_NAME || "Tapsakes";
   const sent = url.searchParams.has("sent");
-  const tiers = BULK_TIERS.map((t) => `<div class="btier${t.best ? " best" : ""}">${t.best ? `<div class="badge">Popular</div>` : ""}<div class="q">${t.qty.toLocaleString("en-US")}<span>stickers</span></div><div class="e">$${t.each.toFixed(2)}<span> each</span></div><div class="t">${money(t.qty * t.each)} total</div></div>`).join("");
+  const tiers = BULK_TIERS.map((t) => `<div class="btier${t.best ? " best" : ""}">${t.best ? `<div class="badge">Popular</div>` : ""}<div class="q">${t.qty.toLocaleString("en-US")}<span>coins</span></div><div class="e">$${t.each.toFixed(2)}<span> each</span></div><div class="t">${money(t.qty * t.each)} total</div></div>`).join("");
   const ex = BULK_TIERS.find((t) => t.qty === 500);
   const regular = Math.round((ex.qty / 30) * parseFloat(env.PRICE_30 || "59.99"));
   const body = `
   <section><div class="w center">
     <div class="eyebrow">Bulk orders</div>
-    <h1 style="font-size:48px;max-width:860px;margin-left:auto;margin-right:auto">One voice. Hundreds of stickers.</h1>
-    <p class="lead" style="max-width:720px;margin-left:auto;margin-right:auto">Record your message once and we put it on every sticker. An author reading the first page, a thank-you from the couple, a founder's welcome. Anyone who taps hears you.</p>
+    <h1 style="font-size:48px;max-width:860px;margin-left:auto;margin-right:auto">One voice. Hundreds of coins.</h1>
+    <p class="lead" style="max-width:720px;margin-left:auto;margin-right:auto">Record your message once and we put it on every coin. An author reading the first page, a thank-you from the couple, a founder's welcome. Anyone who taps hears you.</p>
     <p style="margin-top:22px"><a class="btn orange" href="#quote">Get bulk pricing</a></p>
   </div></section>
 
   <section style="padding-top:0"><div class="w center">
     <h2>Two ways to buy</h2>
     <div class="buses two-ways">
-      <div class="buse"><b>Individual packs: 10, 20 or 30 stickers</b><p>For families and personal keepsakes. Give every sticker its own story, or put the same story on all of them. From $2.00 a sticker. <a href="/#shop">See packs</a></p></div>
-      <div class="buse" style="border-color:#7B2D3B"><b>Bulk: 100 to 2,000+ stickers, one story</b><p>For authors, events, businesses and groups. One recording plays on every sticker. From $0.75 a sticker.</p></div>
+      <div class="buse"><b>Individual packs: 10, 20 or 30 coins</b><p>For families and personal keepsakes. Give every coin its own story, or put the same story on all of them. From $2.00 a coin. <a href="/#shop">See packs</a></p></div>
+      <div class="buse" style="border-color:#7B2D3B"><b>Bulk: 100 to 2,000+ coins, one story</b><p>For authors, events, businesses and groups. One recording plays on every coin. From $0.75 a coin.</p></div>
     </div>
   </div></section>
 
   <section style="padding-top:0"><div class="w center">
     <div class="eyebrow">Bulk pricing</div><h2>The more you order, the less each one costs</h2>
-    <p class="lead">Regular packs work out to $2.00 to $2.50 a sticker. Bulk orders start at $1.00 and drop to $0.75.</p>
+    <p class="lead">Regular packs work out to $2.00 to $2.50 a coin. Bulk orders start at $1.00 and drop to $0.75.</p>
     <div class="btiers">${tiers}</div>
-    <p class="note" style="margin-top:16px">Prices include one recording on every sticker, changes anytime, unlimited listening and free US shipping.</p>
+    <p class="note" style="margin-top:16px">Prices include one recording on every coin, changes anytime, unlimited listening and free US shipping.</p>
   </div></section>
 
   <section style="padding-top:0"><div class="w center">
     <div class="eyebrow">Example</div><h2>An author's book launch</h2>
     <div class="bex">
-      <div><p style="font-size:19px;margin-top:0">An author is giving signed copies to the first 500 readers. She records herself reading the prologue and a short thank-you, once. Every copy gets a sticker inside the front cover.</p>
-      <p style="font-size:19px">Readers tap the sticker and hear her voice. If she wants to add a note when the sequel comes out, she records a new version and all 500 stickers play it.</p></div>
+      <div><p style="font-size:19px;margin-top:0">An author is giving signed copies to the first 500 readers. She records herself reading the prologue and a short thank-you, once. Every copy gets a coin inside the front cover.</p>
+      <p style="font-size:19px">Readers tap the coin and hear her voice. If she wants to add a note when the sequel comes out, she records a new version and all 500 coins play it.</p></div>
       <table>
-        <tr><td>Stickers</td><td>500</td></tr>
+        <tr><td>Coins</td><td>500</td></tr>
         <tr><td>Bulk price each</td><td>$${ex.each.toFixed(2)}</td></tr>
         <tr><td>Recordings needed</td><td>1</td></tr>
-        <tr><td>Same stickers in regular packs</td><td style="text-decoration:line-through;color:var(--muted)">about ${money(regular)}</td></tr>
+        <tr><td>Same coins in regular packs</td><td style="text-decoration:line-through;color:var(--muted)">about ${money(regular)}</td></tr>
         <tr class="tot"><td>Bulk total</td><td>${money(ex.qty * ex.each)}</td></tr>
       </table>
     </div>
@@ -780,8 +828,8 @@ export function bulkPage(req, env) {
     <div class="buses">
       <div class="buse"><b>1. Pick a size</b><p>Choose a quantity below and tell us about your project.</p></div>
       <div class="buse"><b>2. Record it once</b><p>Record on your phone, or upload a file you already have. Up to 5 minutes.</p></div>
-      <div class="buse"><b>3. We ship them ready</b><p>Every sticker is set to play your one story, boxed and ready to stick.</p></div>
-      <div class="buse"><b>4. Update anytime</b><p>Record a new version and every sticker plays it, even ones already given out.</p></div>
+      <div class="buse"><b>3. We ship them ready</b><p>Every coin is set to play your one story, boxed and ready to stick.</p></div>
+      <div class="buse"><b>4. Update anytime</b><p>Record a new version and every coin plays it, even ones already given out.</p></div>
     </div>
   </div></section>
 
@@ -797,7 +845,7 @@ export function bulkPage(req, env) {
 
   <section style="padding-top:0"><div class="w center">
     <div class="callout" style="max-width:820px;margin:0 auto;text-align:left"><h3 style="margin-top:0">Custom orders</h3>
-    <p style="margin:0">Need more than 2,000, a sticker printed with your own logo or book cover, or different messages for different groups? Tell us what you have in mind below and we'll send a custom quote.</p></div>
+    <p style="margin:0">Need more than 2,000, a coin printed with your own logo or book cover, or different messages for different groups? Tell us what you have in mind below and we'll send a custom quote.</p></div>
   </div></section>
 
   <section id="quote" style="padding-top:0"><div class="w center">
@@ -807,7 +855,7 @@ export function bulkPage(req, env) {
     <form class="bform" method="post" action="/bulk">
       <div class="two"><div><label for="bn">Your name</label><input id="bn" name="name" maxlength="80" required></div>
       <div><label for="be">Email</label><input id="be" type="email" name="email" maxlength="200" required></div></div>
-      <div class="two"><div><label for="bq">How many stickers?</label><select id="bq" name="qty">${BULK_TIERS.map((t) => `<option value="${t.qty}"${t.best ? " selected" : ""}>${t.qty.toLocaleString("en-US")} · ${money(t.qty * t.each)}</option>`).join("")}<option value="custom">More than 2,000 or custom</option></select></div>
+      <div class="two"><div><label for="bq">How many coins?</label><select id="bq" name="qty">${BULK_TIERS.map((t) => `<option value="${t.qty}"${t.best ? " selected" : ""}>${t.qty.toLocaleString("en-US")} · ${money(t.qty * t.each)}</option>`).join("")}<option value="custom">More than 2,000 or custom</option></select></div>
       <div><label for="bd">Needed by <span class="muted" style="font-weight:400">(optional)</span></label><input id="bd" type="date" name="needed"></div></div>
       <label for="bu">What is it for?</label><select id="bu" name="use"><option>Book or author</option><option>Wedding or event</option><option>Business or product</option><option>Memorial or church</option><option>School or group</option><option>Something else</option></select>
       <label for="bx">Anything else we should know? <span class="muted" style="font-weight:400">(optional)</span></label><textarea id="bx" name="notes" maxlength="1000" placeholder="e.g. 500 signed copies, launching March 1"></textarea>
@@ -816,7 +864,7 @@ export function bulkPage(req, env) {
     </form>`}
     ${faqBlock(BULK_FAQ)}
   </div></section>`;
-  return page(env, { title: `Bulk audio stickers: one recording on every sticker | ${app}`, desc: "Record one message and put it on 100 to 2,000+ tap-to-hear stickers. For authors, events, businesses and memorials. From $0.75 a sticker.", body: `<style>${BULK_CSS}</style>` + body, path: "/bulk", ld: [faqLd(BULK_FAQ)], track: sent ? `tsTrack("Lead","generate_lead");` : "" });
+  return page(env, { title: `Bulk audio story coins: one recording on every coin | ${app}`, desc: "Record one message and put it on 100 to 2,000+ tap-to-hear coins. For authors, events, businesses and memorials. From $0.75 a coin.", body: `<style>${BULK_CSS}</style>` + body, path: "/bulk", ld: [faqLd(BULK_FAQ)], track: sent ? `tsTrack("Lead","generate_lead");` : "" });
 }
 
 export async function bulkQuote(req, env) {

@@ -504,7 +504,7 @@ function html(env, title, body, status = 200, extraHead = "") {
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3">
 <meta name="apple-mobile-web-app-title" content="${esc(app)}">
 <title>${esc(title)} · ${esc(app)}</title>
-<meta name="description" content="${esc(app)} tap-to-play audio stickers. Record a story once, and anyone who taps it with a phone hears it. No app needed.">
+<meta name="description" content="${esc(app)} tap-to-play audio story coins. Record a story once, and anyone who taps it with a phone hears it. No app needed.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Mulish:wght@300;400;700;900&display=swap" rel="stylesheet">
 <style>${CSS}</style>${extraHead}</head><body>
@@ -754,8 +754,8 @@ async function recordPage(req, env, id) {
   const body = `
   <div class="center"><h1>${tag && tag.audio_key ? "Record a new version" : "Tell the story"}</h1>
   <p class="muted">Three quick steps: name it, record it, save it. Talk like you're telling someone you love, sitting right next to you.</p></div>
-  ${reuse.length ? `<div class="card" id="reuse"><h2 style="margin-top:0">Same story as another sticker?</h2>
-    <p class="small muted" style="margin-top:0">Put a story you already recorded on this sticker too. No need to record it again.</p>
+  ${reuse.length ? `<div class="card" id="reuse"><h2 style="margin-top:0">Same story as another coin?</h2>
+    <p class="small muted" style="margin-top:0">Put a story you already recorded on this coin too. No need to record it again.</p>
     ${reuse.map((t) => `<form method="post" action="/api/t/${id}/copy" style="margin:0 0 10px"><input type="hidden" name="from" value="${esc(t.id)}"><button class="btn ghost block" style="text-align:left">Use "${esc(t.title || "Untitled story")}"${t.duration ? ` · ${fmtTime(t.duration)}` : ""}</button></form>`).join("")}
     <p class="small muted" style="margin-bottom:0">Or record a new story below.</p></div>` : ""}
 
@@ -1741,6 +1741,7 @@ async function stripeVerify(body, header, secret) {
 
 function packsForAmount(env, cents) {
   const set = parseFloat(env.PRICE_SET || "34.99");
+  for (const [n, pr] of [[2, env.PRICE_SET2 || "59.99"], [3, env.PRICE_SET3 || "84.99"]]) if (Math.round(parseFloat(pr) * 100) === cents) return n;
   for (let n = 1; n <= 5; n++) if (Math.round(set * n * 100) === cents) return n;
   const tiers = [[1, env.PRICE_10 || "24.99"], [2, env.PRICE_20 || "44.99"], [3, env.PRICE_30 || "59.99"]];
   for (const [n, price] of tiers) if (Math.round(parseFloat(price) * 100) === cents) return n;
