@@ -80,6 +80,7 @@ async function route(req, env) {
   if ((r = p.match(/^\/api\/t\/([^/]+)\/play$/)) && m === "POST") return countPlay(env, normTag(r[1]));
   if ((r = p.match(/^\/api\/t\/([^/]+)\/remove$/)) && m === "POST") return removeRecording(req, env, normTag(r[1]));
   if ((r = p.match(/^\/api\/t\/([^/]+)\/copy$/)) && m === "POST") return copyStory(req, env, normTag(r[1]));
+  if ((r = p.match(/^\/api\/t\/([^/]+)\/(lock|unlock)$/)) && m === "POST") return lockStory(req, env, normTag(r[1]), r[2] === "lock");
   if ((r = p.match(/^\/a\/([^/]+)$/)) && (m === "GET" || m === "HEAD")) return streamAudio(req, env, normTag(r[1]));
 
   if ((r = p.match(/^\/p\/([^/]+)$/)) && m === "GET") return packLink(req, env, r[1]);
@@ -378,7 +379,10 @@ function playerPage(env, tag, isOwner, saved) {
   <div class="times"><span id="cur">0:00</span><span id="dur">${fmtTime(tag.duration)}</span></div>
   <p class="center small muted" style="margin-top:18px">Recorded ${fmtDate(tag.updated_at)}</p>
   ${isOwner ? `<div class="card"><h2>You made this story</h2><p class="muted small">Only you see this box, because this phone is signed in to your pack. Everyone else just sees the play button.</p>
-    <a class="btn ghost block" href="/t/${tag.id}/record?edit=1">Change this story</a>
+    ${tag.locked ? `<p><b>&#128274; Locked.</b> This story is safe and can't be recorded over.</p>
+    <details><summary class="small muted">Need to change it?</summary><form method="post" action="/api/t/${tag.id}/unlock" style="margin-top:10px"><label class="small">Type your pack code to unlock</label><input name="code" autocomplete="off" placeholder="XXXX-XXXX" required><div style="height:10px"></div><button class="btn ghost block">Unlock this story</button></form></details>`
+    : `<form method="post" action="/api/t/${tag.id}/lock"><button class="btn block">&#128274; Lock this story</button></form><p class="small muted" style="margin:6px 0 12px">Lock it when you love it, so no one can record over it by accident.</p>
+    <a class="btn ghost block" href="/t/${tag.id}/record?edit=1">Change this story</a>`}
     <div style="height:10px"></div><a class="btn ghost block" href="/pack">See all my tags</a></div>` : ""}
   <audio id="audio" preload="metadata" src="/a/${tag.id}?v=${tag.updated_at}"></audio>
   <script>
@@ -440,7 +444,7 @@ function helpPage(req, env) {
 
   <div class="card"><h2>Other questions</h2>
     <ul>
-      <li><b>Can I change a story?</b> Yes. Tap your tag and choose <b>Change this story</b>.</li>
+      <li><b>Can I change a story?</b> Yes, until you lock it. Tap your tag and choose <b>Change this story</b>. Locked stories need your pack code to unlock.</li>
       <li><b>Do listeners need an app or the code?</b> No. Anyone can tap and listen. Only you can change your stories.</li>
       <li><b>New phone?</b> Just type your pack code again.</li>
       <li><b>Lost your card?</b> Keep a photo of it on your phone. ${support ? `For help, contact ${esc(support)}.` : ""}</li>
@@ -481,6 +485,7 @@ async function recordPage(req, env, id) {
   // A tag that already has a story always plays it first, even if the tag was written with the
   // recorder address. Owners reach the recorder only through an explicit "change" link (?edit=1).
   if (tag?.audio_key && !new URL(req.url).searchParams.has("edit")) return redirect(`/t/${id}`);
+  if (tag?.locked) return redirect(`/t/${id}`);
   const max = parseInt(env.MAX_SECONDS || "300", 10);
   const { results: mine } = await env.DB.prepare("SELECT id, title, author, audio_key, duration FROM tags WHERE pack_code = ? AND audio_key IS NOT NULL AND id != ? ORDER BY updated_at DESC").bind(pack.code, id).all();
   const seen = new Set(), reuse = mine.filter((t) => !seen.has(t.audio_key) && seen.add(t.audio_key)).slice(0, 12);
@@ -640,6 +645,7 @@ async function saveRecording(req, env, id) {
   const tag = await getTag(env, id);
   if (tag && tag.pack_code !== pack.code) return json({ error: "This tag belongs to a different pack." }, 403);
   if (!tag && (await packUsed(env, pack.code)) >= pack.size) return json({ error: `All ${pack.size} tags in this pack are already used.` }, 403);
+  if (tag && tag.locked) return json({ error: "This story is locked. Unlock it first if you really want to replace it." }, 423);
 
   const len = parseInt(req.headers.get("Content-Length") || "0", 10);
   if (len > MAX_BYTES + 100000) return json({ error: "Recording is too large (25 MB max)." }, 413);
@@ -687,7 +693,7 @@ async function copyStory(req, env, id) {
   const src = await getTag(env, normTag(String(f.get("from") || "")));
   if (!src || src.pack_code !== pack.code || !src.audio_key) return redirect(`/t/${id}/record`);
   const tag = await getTag(env, id);
-  if (tag && tag.pack_code !== pack.code) return redirect(`/t/${id}`);
+  if (tag && (tag.pack_code !== pack.code || tag.locked)) return redirect(`/t/${id}`);
   if (!tag && (await packUsed(env, pack.code)) >= pack.size) return redirect(`/t/${id}`);
   const t = now();
   if (tag) {
@@ -702,10 +708,24 @@ async function copyStory(req, env, id) {
   return redirect(`/t/${id}?saved=1`);
 }
 
+// Lock a story so it can't be recorded over or removed by accident. Unlocking needs the pack code typed again.
+async function lockStory(req, env, id, lock) {
+  const pack = await sessionPack(req, env);
+  const tag = await getTag(env, id);
+  if (!pack || !tag || tag.pack_code !== pack.code || !tag.audio_key) return redirect(`/t/${id}`);
+  try { await env.DB.prepare("ALTER TABLE tags ADD COLUMN locked INTEGER NOT NULL DEFAULT 0").run(); } catch {}
+  if (!lock) {
+    const f = await req.formData();
+    if (normPack(f.get("code")) !== pack.code) return redirect(`/t/${id}?unlock=wrong`);
+  }
+  await env.DB.prepare("UPDATE tags SET locked = ? WHERE id = ?").bind(lock ? 1 : 0, id).run();
+  return redirect(`/t/${id}`);
+}
+
 async function removeRecording(req, env, id) {
   const pack = await sessionPack(req, env);
   const tag = await getTag(env, id);
-  if (!pack || !tag || tag.pack_code !== pack.code) return redirect(`/t/${id}`);
+  if (!pack || !tag || tag.pack_code !== pack.code || tag.locked) return redirect(`/t/${id}`);
   if (tag.audio_key) await dropAudio(env, tag.audio_key, id);
   // Keep the tag in the pack (it still counts as used) but blank its audio.
   await env.DB.prepare("UPDATE tags SET audio_key=NULL, title=NULL, author=NULL, duration=NULL, bytes=NULL, updated_at=? WHERE id=?").bind(now(), id).run();

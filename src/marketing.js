@@ -392,7 +392,7 @@ const HOME_FAQ = [
     ["Do the people listening need an app?", "No. They hold their phone on the sticker and the story opens in their web browser. They press play. That's it."],
     ["Which phones work?", "iPhone XS and newer, and most Android phones from the last several years. Older iPhones (7, 8, X) work too by turning on the tag reader in Control Center. Our guide shows how."],
     ["How long can a story be?", "Up to 5 minutes per sticker. Most of the best stories are one to three minutes."],
-    ["Can I change a story later?", "Yes. Tap your sticker and choose “Change this story” to re-record it or trim the beginning and end. Only someone with your pack code can make changes."],
+    ["Can I change a story later?", "Yes, until you lock it. Tap your sticker and choose “Change this story.” Once you tap Lock, it can’t be recorded over unless you unlock it with your pack code."],
     ["Do the stickers need batteries or charging?", "Never. The phone powers the sticker for the moment it's being tapped, the same way a contactless payment card works."],
     ["What can I stick them on?", "Paper, cardstock, wood, plastic, glass and fabric-covered boards. Metal blocks the signal, so put the sticker on a non-metal spot or a small card instead."],
     ["What if I get a new phone?", "Your stories live online, not on your phone. On a new phone, just type your pack code again."],
@@ -421,7 +421,7 @@ export async function landing(req, env) {
 <header class="hero"><div class="w">
   <div>
     <div class="eyebrow">Tap a keepsake. Hear its story.</div>
-    <h1>Hear their voice <b>every time you turn the page</b></h1>
+    <h1>Hear their voice <b>right next to the photo</b></h1>
     <p class="lead">Grandma telling the story behind the photo. Dad's toast at the wedding. ${esc(app)} are tiny stickers that play a recorded story when anyone taps them with a phone. No app needed.</p>
     <div class="actions"><a class="btn orange" href="${PRE ? "#notify" : "#shop"}">${PRE ? "Join the launch list" : "Shop packs"}</a>${demo ? `<button type="button" class="btn alt" onclick="playDemo()">▶ Hear a real story</button>` : `<a class="btn alt" href="#ideas">See ideas</a>`}</div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
@@ -445,7 +445,7 @@ ${stepsSection(app)}
   <div class="feats" style="text-align:left">
     <div class="f"><div class="ic" style="background:#e3f3f8">📱</div><h3>No app, ever</h3><p>Stories open right in the phone's web browser. Nothing to download, nothing to update.</p></div>
     <div class="f"><div class="ic" style="background:#fff0e5">🔎</div><h3>Big and clear</h3><p>Large text and big buttons, with a printed step-by-step guide in every pack.</p></div>
-    <div class="f"><div class="ic" style="background:#e6f7e8">✂️</div><h3>Fix it anytime</h3><p>Re-record a story, or trim the quiet parts at the start and end with two simple sliders.</p></div>
+    <div class="f"><div class="ic" style="background:#e6f7e8">✂️</div><h3>Lock it in</h3><p>Trim the quiet parts, then lock the story so no one can record over it by accident.</p></div>
     <div class="f"><div class="ic" style="background:#f1e7f7">🎙️</div><h3>Use recordings you already have</h3><p>Upload a saved voicemail or the sound from a video, not just new recordings.</p></div>
     <div class="f"><div class="ic" style="background:#e3f3f8">🔒</div><h3>Only you can change it</h3><p>Your pack code keeps your stories yours. Listeners can hear them but never change them.</p></div>
     <div class="f"><div class="ic" style="background:#fff0e5">🔋</div><h3>Nothing to charge</h3><p>The phone powers the sticker for a moment when it taps, like a contactless card.</p></div>
