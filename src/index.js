@@ -56,8 +56,8 @@ async function route(req, env) {
   if (p === "/notify" && m === "POST") return notify(req, env);
   if (p === "/thanks" && m === "GET") return thanksPage(req, env);
   if (p === "/gallery" && m === "GET") return galleryPage(env);
-  if (p === "/bulk" && m === "GET") return bulkPage(req, env);
-  if (p === "/bulk" && m === "POST") return bulkQuote(req, env);
+  // Bulk orders are paused while we launch the keepsake set. Turn back on by restoring these two lines.
+  if (p === "/bulk") return Response.redirect(new URL("/#shop", req.url).toString(), 302);
   if (p === "/notify-prompts" && m === "GET") return promptsList(env);
   if (p === "/insert" && m === "GET") return insertSheet(req, env);
   if ((r0 = p.match(/^\/for\/([a-z-]+)$/)) && m === "GET") { const res = await industryPage(req, env, r0[1]); if (res) return res; }
@@ -94,6 +94,7 @@ async function route(req, env) {
   if (p === "/login" && m === "GET") return loginPage(req, env);
   if (p === "/logout") return redirect("/", clearUserCookie());
   if (p === "/my" && m === "GET") return myStories(req, env);
+  if ((r0 = p.match(/^\/login\/link\/([a-f0-9]+)$/)) && m === "GET") return useLoginLink(req, env, r0[1]);
   if (p === "/api/login/start" && m === "POST") return loginStart(req, env);
   if (p === "/api/login/verify" && m === "POST") return loginVerify(req, env);
   if (p === "/pack/recover" && m === "GET") return recoverPage(req, env);
@@ -114,6 +115,9 @@ async function route(req, env) {
   if (p === "/admin/bulk" && m === "POST") return adminCreateBulk(req, env);
   if (p === "/admin/recovery" && m === "POST") return adminRecoveryDone(req, env);
   if (p === "/admin/codes" && m === "POST") return adminMakeCodes(req, env);
+  if (p === "/admin/people" && m === "POST") return adminPeopleAction(req, env);
+  if (p === "/admin/login-link" && m === "POST") return adminLoginLink(req, env);
+  if (p === "/admin/reset-coin" && m === "POST") return adminResetCoin(req, env);
   if (p === "/admin/codes.csv" && m === "GET") return adminCodesCsv(req, env);
   if (p === "/admin/bulk-requests.csv" && m === "GET") return adminBulkCsv(req, env);
 
@@ -1239,14 +1243,104 @@ async function sha256(s) {
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 // Admin password: either the ADMIN_TOKEN secret, or a SHA-256 hash stored in the settings table.
-async function adminOk(req, env, url) {
+// Main admin (Matt): ADMIN_TOKEN secret or the hash in settings. Extra admins (like Kevin) each get
+// their own password, stored as a hash in admin_people, and can be removed any time.
+async function adminWho(req, env, url) {
   const tok = url.searchParams.get("token") || req.headers.get("X-Admin-Token");
-  if (!tok) return false;
-  if (env.ADMIN_TOKEN && tok === env.ADMIN_TOKEN) return true;
+  if (!tok) return null;
+  if (env.ADMIN_TOKEN && tok === env.ADMIN_TOKEN) return { owner: true, name: "Matt" };
   try {
+    const h = await sha256(tok);
     const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'admin_token_sha256'").first();
-    return !!row && row.value === (await sha256(tok));
-  } catch { return false; }
+    if (row && row.value === h) return { owner: true, name: "Matt" };
+    await ensureAdminPeople(env);
+    const p = await env.DB.prepare("SELECT name FROM admin_people WHERE token_hash = ?").bind(h).first();
+    if (p) return { owner: false, name: p.name };
+  } catch {}
+  return null;
+}
+async function adminOk(req, env, url) { return !!(await adminWho(req, env, url)); }
+let adminPeopleReady = false;
+async function ensureAdminPeople(env) {
+  if (adminPeopleReady) return;
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS login_links (token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL, created_at INTEGER NOT NULL)"),
+  ]);
+  adminPeopleReady = true;
+}
+const randHex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => x.toString(16).padStart(2, "0")).join("");
+const TEST_BATCH_RE = /^test/i;
+
+// Owner only: add or remove an extra admin. The new password is shown once on the result page.
+async function adminPeopleAction(req, env) {
+  const url = new URL(req.url), who = await adminWho(req, env, url);
+  if (!who) return denied(env);
+  if (!who.owner) return html(env, "Admin", `<div class="card center"><p>Only the main admin can add or remove admins.</p></div>`, 403);
+  await ensureAdminPeople(env);
+  const f = await req.formData(), tok = encodeURIComponent(url.searchParams.get("token"));
+  if (f.get("remove")) {
+    await env.DB.prepare("DELETE FROM admin_people WHERE id = ?").bind(parseInt(f.get("remove"), 10) || 0).run();
+    return redirect(`/admin?token=${tok}#people`);
+  }
+  const name = String(f.get("name") || "").trim().slice(0, 40) || "Admin";
+  const pw = randomCode(16);
+  await env.DB.prepare("INSERT INTO admin_people (name, token_hash, created_at) VALUES (?,?,?)").bind(name, await sha256(pw), now()).run();
+  const site = env.CANONICAL_HOST ? `https://${env.CANONICAL_HOST}` : url.origin, link = `${site}/admin?token=${pw}`;
+  return html(env, "New admin", `<div class="card"><h1>Admin access for ${esc(name)}</h1>
+    <p>Copy this now. It won't be shown again. If it gets lost, remove ${esc(name)} and add them again.</p>
+    <p><b>Password:</b> <code style="font-size:18px">${esc(pw)}</code></p>
+    <p><b>Sign-in link:</b><br><code style="word-break:break-all">${esc(link)}</code></p>
+    <p class="small muted">They can open the link, or go to ${esc(site)}/admin and type the password.</p>
+    <a class="btn block" href="/admin?token=${tok}#people">Back to admin</a></div>`);
+}
+
+// Test sign-in link: signs a phone in to a customer account without an email code. For testing only.
+async function adminLoginLink(req, env) {
+  const url = new URL(req.url);
+  if (!(await adminOk(req, env, url))) return denied(env);
+  await ensureAdminPeople(env); await ensureAccounts(env);
+  const f = await req.formData();
+  const email = cleanEmail(f.get("email"));
+  const tok = encodeURIComponent(url.searchParams.get("token"));
+  if (!EMAIL_RE.test(email)) return redirect(`/admin?token=${tok}#testing`);
+  const t = randHex(24);
+  await env.DB.prepare("INSERT INTO login_links (token_hash, email, expires, created_at) VALUES (?,?,?,?)").bind(await sha256(t), email, now() + 14 * 86400000, now()).run();
+  const link = `${env.CANONICAL_HOST ? `https://${env.CANONICAL_HOST}` : url.origin}/login/link/${t}`;
+  return html(env, "Test sign-in link", `<div class="card"><h1>Test sign-in link</h1>
+    <p>Opening this link on any phone signs it in as <b>${esc(email)}</b>, with no email code. Works for 14 days, on as many phones as you like.</p>
+    <p><code style="word-break:break-all">${esc(link)}</code></p>
+    <p class="small muted">For testing only. Don't give these to customers.</p>
+    <a class="btn block" href="/admin?token=${tok}#testing">Back to admin</a></div>`);
+}
+async function useLoginLink(req, env, t) {
+  await ensureAdminPeople(env); await ensureAccounts(env);
+  if (!/^[a-f0-9]{48}$/.test(t)) return redirect("/login");
+  const row = await env.DB.prepare("SELECT * FROM login_links WHERE token_hash = ?").bind(await sha256(t)).first();
+  if (!row || row.expires < now()) return html(env, "Link expired", `<div class="card center"><h1>This test link has expired</h1><p><a href="/login">Sign in with your email</a></p></div>`, 400);
+  await env.DB.prepare("INSERT OR IGNORE INTO users (email, created_at) VALUES (?,?)").bind(row.email, now()).run();
+  const user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(row.email).first();
+  const tok = randHex(32);
+  await env.DB.prepare("INSERT INTO sessions (token_hash, user_id, created_at) VALUES (?,?,?)").bind(await sha256(tok), user.id, now()).run();
+  return redirect("/my", userCookie(tok));
+}
+
+// Reset a TEST coin so it can be claimed again (removes its story). Only works on batches whose name starts with "Test".
+async function adminResetCoin(req, env) {
+  const url = new URL(req.url);
+  if (!(await adminOk(req, env, url))) return denied(env);
+  await ensureAccounts(env);
+  const f = await req.formData(), code = String(f.get("code") || "");
+  const row = await env.DB.prepare("SELECT * FROM tag_codes WHERE code = ?").bind(code).first();
+  if (row && TEST_BATCH_RE.test(row.batch || "")) {
+    const tag = await getTag(env, code);
+    if (tag?.audio_key) await dropAudio(env, tag.audio_key, code);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM tags WHERE id = ?").bind(code),
+      env.DB.prepare("UPDATE tag_codes SET claimed_at = NULL, user_id = NULL WHERE code = ?").bind(code),
+    ]);
+  }
+  return redirect(`/admin?token=${encodeURIComponent(url.searchParams.get("token"))}#testing`);
 }
 const denied = (env) => html(env, "Admin", `<div class="card center"><h1>Admin</h1><p class="muted">Enter your admin password.</p>
   <form method="get" action="/admin"><input type="password" name="token" autocomplete="current-password" required style="width:100%;font:18px Mulish,sans-serif;padding:12px;border:2px solid #cfd4d8;border-radius:10px"><div style="height:12px"></div><button class="btn block">Sign in</button></form></div>`, 401);
@@ -1270,6 +1364,10 @@ async function adminHome(req, env) {
   await ensureAccounts(env);
   const { results: codeBatches } = await env.DB.prepare("SELECT batch, COUNT(*) AS n, SUM(claimed_at IS NOT NULL) AS claimed, MIN(created_at) AS at FROM tag_codes GROUP BY batch ORDER BY at DESC LIMIT 30").all();
   const acctUsers = (await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first())?.n || 0;
+  const who = await adminWho(req, env, url);
+  await ensureAdminPeople(env);
+  const { results: people } = await env.DB.prepare("SELECT id, name, created_at FROM admin_people ORDER BY created_at").all();
+  const { results: testCoins } = await env.DB.prepare("SELECT c.code, c.batch, c.claimed_at, u.email, t.title FROM tag_codes c LEFT JOIN users u ON u.id = c.user_id LEFT JOIN tags t ON t.id = c.code WHERE c.batch LIKE 'Test%' ORDER BY c.rowid LIMIT 40").all();
   await ensureRecovery(env);
   const { results: recov } = await env.DB.prepare("SELECT * FROM recovery_requests WHERE sent = 0 ORDER BY created_at DESC LIMIT 20").all();
   return html(env, "Admin", `
@@ -1295,6 +1393,21 @@ async function adminHome(req, env) {
       <table>${recov.map((r) => `<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.email)}<br><span class="small muted">${esc(r.codes)}</span></td>
         <td><a class="btn ghost" href="mailto:${esc(r.email)}?subject=${encodeURIComponent("Your Tapsakes pack code")}&body=${encodeURIComponent(recoveryText(origin, r.codes.split(",")))}">Email</a>
         <form method="post" action="/admin/recovery?token=${tok}" style="display:inline"><input type="hidden" name="id" value="${r.id}"><button class="btn ghost">Sent</button></form></td></tr>`).join("")}</table></div>` : ""}
+
+    <div class="card" id="testing"><h2>Testing</h2>
+      <p class="small muted">Open a test coin's link on your phone to act like you tapped it. You can also write a test coin's link onto a blank NFC tag with NFC Tools. Reset puts a test coin back to blank so you can try again.</p>
+      ${testCoins.length ? `<table>${testCoins.map((c) => `<tr><td><a href="/t/${c.code}" target="_blank">${c.code}</a><div class="small muted">${c.claimed_at ? `${esc(c.title || "Story")} · ${esc(c.email || "")}` : "Blank"}</div></td>
+        <td>${c.claimed_at ? `<form method="post" action="/admin/reset-coin?token=${tok}" style="margin:0"><input type="hidden" name="code" value="${c.code}"><button class="btn ghost">Reset</button></form>` : ""}</td></tr>`).join("")}</table>`
+        : `<p class="small">No test coins yet. In "Tag codes for the factory" below, make a batch named <b>Test coins</b> with 10 codes.</p>`}
+      <h3 style="margin-top:18px">Test sign-in link</h3>
+      <p class="small muted">Signs a phone in as a customer email without the email code. Good for testing before email is set up.</p>
+      <form method="post" action="/admin/login-link?token=${tok}" class="row"><input type="email" name="email" placeholder="tester@example.com" required aria-label="Test email"><button class="btn">Make link</button></form>
+      <p class="small muted" style="margin-top:8px">Old-style test packs: use any code from a "Test packs" batch at <a href="/pack" target="_blank">/pack</a>.</p></div>
+
+    ${who?.owner ? `<div class="card" id="people"><h2>Admin people</h2>
+      <p class="small muted">Give someone their own admin password. You can remove it any time without changing yours.</p>
+      ${people.length ? `<table>${people.map((pp) => `<tr><td>${esc(pp.name)}<div class="small muted">added ${esc(fmtDate(pp.created_at))}</div></td><td><form method="post" action="/admin/people?token=${tok}" style="margin:0"><input type="hidden" name="remove" value="${pp.id}"><button class="btn ghost">Remove</button></form></td></tr>`).join("")}</table>` : ""}
+      <form method="post" action="/admin/people?token=${tok}" class="row" style="margin-top:10px"><input type="text" name="name" placeholder="Name, e.g. Kevin" required maxlength="40" aria-label="Name"><button class="btn">Add admin</button></form></div>` : ""}
 
     <div class="card"><h2>Tag codes for the factory</h2>
       <p class="small muted">Each coin gets its own random code, written into the chip and locked at the factory. Make a batch, then send the CSV to the factory only. ${acctUsers} customer account${acctUsers === 1 ? "" : "s"} so far.</p>
@@ -1482,7 +1595,7 @@ function icon(b64, type = "image/png") {
 }
 function sitemap(env) {
   const base = `https://${env.CANONICAL_HOST || "tapsakes.com"}`;
-  const paths = ["/", "/gallery", "/bulk", ...INDUSTRIES.map((i) => `/for/${i.slug}`), "/help", "/privacy", "/terms", "/shipping"];
+  const paths = ["/", "/gallery", ...INDUSTRIES.map((i) => `/for/${i.slug}`), "/help", "/privacy", "/terms", "/shipping"];
   const day = "2026-12-08";
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${base}${p}</loc><lastmod>${day}</lastmod><priority>${p === "/" ? "1.0" : p.startsWith("/for/") ? "0.8" : "0.4"}</priority></url>`).join("\n")}\n</urlset>\n`;
   return new Response(xml, { headers: { "Content-Type": "application/xml" } });
@@ -1606,6 +1719,8 @@ async function stripeVerify(body, header, secret) {
 }
 
 function packsForAmount(env, cents) {
+  const set = parseFloat(env.PRICE_SET || "34.99");
+  for (let n = 1; n <= 5; n++) if (Math.round(set * n * 100) === cents) return n;
   const tiers = [[1, env.PRICE_10 || "24.99"], [2, env.PRICE_20 || "44.99"], [3, env.PRICE_30 || "59.99"]];
   for (const [n, price] of tiers) if (Math.round(parseFloat(price) * 100) === cents) return n;
   return 1;

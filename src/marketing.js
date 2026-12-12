@@ -238,11 +238,11 @@ ${ldTags}
 <meta name="theme-color" content="#7B2D3B"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3"><link rel="apple-touch-icon" href="/icon-180.png?v=3">
 ${FONTS}<style>${CSS}${IDEAS_CSS}${GALLERY_CSS}</style></head><body>
 <nav><div class="w"><a class="brand" href="/">${LOGO}${esc(app)}</a>
-  <div class="links"><a href="/gallery">Gallery</a><a href="/#ideas">Ideas</a><a href="/bulk">Bulk</a><a href="/#how">How it works</a><a href="/my">My stories</a><a class="cta" href="/#shop">Shop</a></div></div></nav>
+  <div class="links"><a href="/gallery">Gallery</a><a href="/#ideas">Ideas</a><a href="/#how">How it works</a><a href="/my">My stories</a><a class="cta" href="/#shop">Shop</a></div></div></nav>
 ${banner}
 ${body}
 <footer><div class="w"><form class="signup" method="post" action="/notify" style="margin:0 0 26px;max-width:560px;flex-basis:100%"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="Email for 10 free story prompts" required aria-label="Email"><button class="btn">Get the prompts</button></form></div><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Tap a keepsake. Hear its story.</div>
-<div><a href="/#ideas">Ideas</a><a href="/bulk">Bulk orders</a><a href="/help">Help</a><a href="/my">My stories</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.FACEBOOK_URL ? `<a href="${esc(env.FACEBOOK_URL)}" target="_blank" rel="noopener">Facebook</a>` : ""}${env.META_PIXEL_ID || env.GA4_ID ? `<a href="#" onclick="tsCookies();return false">Cookie settings</a>` : ""}${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
+<div><a href="/#ideas">Ideas</a><a href="/help">Help</a><a href="/my">My stories</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.FACEBOOK_URL ? `<a href="${esc(env.FACEBOOK_URL)}" target="_blank" rel="noopener">Facebook</a>` : ""}${env.META_PIXEL_ID || env.GA4_ID ? `<a href="#" onclick="tsCookies();return false">Cookie settings</a>` : ""}${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
 ${tracking(env, track)}
 ${env.ANALYTICS_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${env.ANALYTICS_TOKEN}"}'></script>` : ""}</body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
@@ -276,33 +276,26 @@ function holidayNote(now = new Date()) {
 
 function offerStrip(env) {
   const c = holidayCutoff();
-  const per = (parseFloat(env.PRICE_30 || "59.99") / 30).toFixed(2);
-  return `<div class="offer"><div><b>10 stories for $${esc(env.PRICE_10 || "24.99")}</b><span>As low as $${per} a story</span></div><div><b>Free shipping</b><span>${PRE ? "Launching soon" : "Ships in 1 business day"}</span></div>${c ? `<div><b>🎄 Order by ${esc(c.short)}</b><span>for Christmas</span></div>` : ""}</div>
+  return `<div class="offer"><div><b>Keepsake set $${esc(env.PRICE_SET || "34.99")}</b><span>10 story coins + 2 album labels</span></div><div><b>Free shipping</b><span>${PRE ? "Launching soon" : "Ships in 1 business day"}</span></div>${c ? `<div><b>🎄 Order by ${esc(c.short)}</b><span>for Christmas</span></div>` : ""}</div>
   <p class="havecode">Already saved stories? <a href="/my">See my stories</a></p>`;
 }
 
 function shopSection(env, interest = "general") {
   const app = env.APP_NAME || "Tapsakes";
-  const tiers = [
-    { packs: 1, price: env.PRICE_10 || "24.99", link: env.BUY_URL_10 || "" },
-    { packs: 2, price: env.PRICE_20 || "44.99", link: env.BUY_URL_20 || "" },
-    { packs: 3, price: env.PRICE_30 || "59.99", link: env.BUY_URL_30 || "", best: true },
-  ].filter((t) => t.link || !(env.BUY_URL_10));
-  const base = parseFloat(env.PRICE_10 || "24.99");
-  const live = !!env.BUY_URL_10 && !PRE;
-  const buyBtn = (t) => PRE ? `<a class="btn${t.best ? " orange" : ""}" style="width:100%" href="#notify">Join the launch list</a>` : t.link ? `<a class="btn${t.best ? " orange" : ""}" style="width:100%" href="${esc(t.link)}" data-buy="${t.packs}" data-price="${esc(t.price)}">${t.packs === 1 ? "Buy 1 pack" : `Buy ${t.packs} packs`} · $${esc(t.price)}</a>` : `<a class="btn" style="width:100%" href="#notify">Get notified when it's ready</a>`;
-  const card = (t) => {
-    const n = t.packs * 10, save = Math.round(base * t.packs - parseFloat(t.price));
-    return `<div class="prod${t.best ? " best" : ""}">${t.best ? `<div class="badge">Most popular</div>` : ""}${packMockup(n)}<h3>${t.packs === 1 ? "1 pack" : `${t.packs} packs`} <span style="font-weight:400;color:var(--muted)">· ${n} stickers</span></h3><div class="price">$${esc(t.price)}</div><div class="per">$${(parseFloat(t.price) / n).toFixed(2)} per story${save > 0 ? ` · <b style="color:#1f7a3a">Save $${save}</b>` : ""}</div>
-      <ul class="incl"><li>${n} ${esc(app)} stickers</li><li>No codes to type. Tap a sticker and record</li><li>One story per sticker, saved for good</li><li>Simple step-by-step card</li><li>Unlimited listening, no monthly fees</li><li><b>Free shipping</b></li></ul>
-      ${buyBtn(t)}</div>`;
-  };
+  const price = env.PRICE_SET || "34.99", link = env.BUY_URL_SET || "";
+  const live = !!link && !PRE;
+  const buy = PRE ? `<a class="btn orange" style="width:100%" href="#notify">Join the launch list</a>`
+    : link ? `<a class="btn orange" style="width:100%" href="${esc(link)}" data-buy="1" data-price="${esc(price)}">Buy the keepsake set · $${esc(price)}</a>`
+    : `<a class="btn" style="width:100%" href="#notify">Get notified when it's ready</a>`;
   return `<section class="shop" id="shop"><div class="w center">
-  <div class="eyebrow">Shop</div><h2>How many stories will you tell?</h2>
-  <p class="lead">Most families fill a pack faster than they expect. One sticker per page, photo or keepsake.</p>
-  <div class="prods ${tiers.length === 3 ? "three" : tiers.length === 1 ? "one" : ""}" style="text-align:left">${tiers.map(card).join("")}</div>
-  <div class="callout" style="max-width:760px;margin-left:auto;margin-right:auto"><b>Need 100 or more stickers that all play one message?</b> Authors, events, businesses and memorials. Bulk pricing from $0.75 a sticker. <a href="/bulk">See bulk orders</a></div>
-  ${live ? `${holidayNote()}<div class="buyfacts"><span>🚚 <b>Free shipping.</b> Ships the same or next business day by USPS, then arrives in 3 to 7 business days.</span><span>🎁 <b>Gifting?</b> Enter their address at checkout and it ships straight to them.</span><span>✅ <b>Sticker not working?</b> We mail a free replacement.</span><span>↩️ Unopened packs can be returned within 30 days. <a href="/shipping">Details</a></span></div>` : (PRE ? signupForm("launch", "Launching soon", "Join the launch list and we'll email you the day packs are ready to order.") : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready."))}
+  <div class="eyebrow">Shop</div><h2>The ${esc(app)} Keepsake Set</h2>
+  <p class="lead">A rose keepsake folder holding 10 story coins. Tap, record, and place each coin beside a photo.</p>
+  <div class="prods one" style="text-align:left"><div class="prod best">
+    <img src="/img/tapsakes-folder-set.jpg" alt="${esc(app)} keepsake folder, closed and open with 12 coins" style="width:100%;height:auto;border-radius:12px;display:block;margin-bottom:14px">
+    <h3>Keepsake Set <span style="font-weight:400;color:var(--muted)">· Burgundy Rose</span></h3><div class="price">$${esc(price)}</div><div class="per">10 stories, each saved for good</div>
+    <ul class="incl"><li>10 story coins that play a voice when tapped</li><li>2 album label coins: "This album has stories you can hear"</li><li>Rose keepsake folder with step-by-step instructions inside</li><li>No app, no codes. Tap a coin and record</li><li>Unlimited listening, no monthly fees</li><li><b>Free shipping</b></li></ul>
+    ${buy}</div></div>
+  ${live ? `${holidayNote()}<div class="buyfacts"><span>🚚 <b>Free shipping.</b> Ships the same or next business day by USPS, then arrives in 3 to 7 business days.</span><span>🎁 <b>Gifting?</b> Enter their address at checkout and it ships straight to them.</span><span>✅ <b>Sticker not working?</b> We mail a free replacement.</span><span>↩️ Unopened packs can be returned within 30 days. <a href="/shipping">Details</a></span></div>` : (PRE ? signupForm("launch", "Launching soon", "Join the launch list and we'll email you the day the keepsake set is ready to order.") : signupForm(interest, "Packs are coming soon", "Leave your email and we'll let you know the day they're ready."))}
 </div></section>`;
 }
 
@@ -404,7 +397,7 @@ const HOME_FAQ = [
     ["What if a sticker stops working?", "Email us a photo and we'll mail you a free replacement."],
     ["Can I send a pack as a gift?", "Yes. At checkout, enter their name and address as the shipping address and it goes straight to them."],
     ["How fast does it ship?", "Orders ship the same or next business day by USPS from Arizona, then arrive in 3 to 7 business days. Shipping is free."],
-    ["What is your return policy?", "Unopened packs can be returned within 30 days. Once a pack's code has been used, the sale is final, but we'll always replace a sticker that doesn't work."],
+    ["What is your return policy?", "Unopened sets can be returned within 30 days. Once a story has been saved on any coin in a set, the sale is final, but we'll always replace a coin that doesn't work."],
 ];
 
 const PROMPTS_CTA = `<section class="prompts-cta"><div class="w center">
@@ -676,10 +669,10 @@ export function legalPage(req, env, which) {
 // Stripe payment links redirect here after payment: /thanks?packs=1|2|3
 export function thanksPage(req, env) {
   const n = Math.max(1, Math.min(3, parseInt(new URL(req.url).searchParams.get("packs") || "1", 10) || 1));
-  const price = { 1: env.PRICE_10 || "24.99", 2: env.PRICE_20 || "44.99", 3: env.PRICE_30 || "59.99" }[n];
+  const price = (parseFloat(env.PRICE_SET || "34.99") * n).toFixed(2);
   const body = `<section><div class="w center" style="max-width:640px">
   <div class="eyebrow">Order received</div><h1 style="font-size:40px">Thank you!</h1>
-  <p class="lead">Your ${n === 1 ? "pack ships" : `${n} packs ship`} the same or next business day by USPS. Stripe is emailing your receipt now.</p>
+  <p class="lead">Your ${n === 1 ? "keepsake set ships" : `${n} keepsake sets ship`} the same or next business day by USPS. Stripe is emailing your receipt now.</p>
   <p class="lead">While you wait, pick the first few stories you want to capture.</p>
   <p><a class="btn orange" href="/notify-prompts">See 10 story prompts</a></p>
 </div></section>`;
