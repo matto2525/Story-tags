@@ -385,7 +385,7 @@ const HOME_FAQ = [
     ["Do the people listening need an app?", "No. They hold their phone on the sticker and the story opens in their web browser. They press play. That's it."],
     ["Which phones work?", "iPhone XS and newer, and most Android phones from the last several years. Older iPhones (7, 8, X) work too by turning on the tag reader in Control Center. Our guide shows how."],
     ["How long can a story be?", "Up to 5 minutes per sticker. Most of the best stories are one to three minutes."],
-    ["Can I change a story later?", "No. Once you save a story, it’s permanent, so no one can ever record over it by accident. Before you save, listen back, trim it and re-record as many times as you like."],
+    ["Can I change a story later?", "For 24 hours after you save it, yes. Tap the coin and choose “Redo this story.” After that it’s locked in for good, so no one can ever record over it by accident."],
     ["Do the stickers need batteries or charging?", "Never. The phone powers the sticker for the moment it's being tapped, the same way a contactless payment card works."],
     ["What can I stick them on?", "Paper, cardstock, wood, plastic, glass and fabric-covered boards. Metal blocks the signal, so put the sticker on a non-metal spot or a small card instead."],
     ["What if I get a new phone?", "Your stories are saved to your email, not your phone. On any phone, go to tapsakes.com/my and sign in with a code we email you."],
@@ -393,7 +393,7 @@ const HOME_FAQ = [
     ["How long will my stories stay online?", "There are no monthly fees, and stories stay up as long as Tapsakes is running. Every story is backed up every night."],
     ["Can I keep my own copy of a story?", "Yes. On your My stories page, tap “Save a copy” next to any story to download the audio file to your phone or computer."],
     ["What happens if Tapsakes ever shuts down?", "We'd post a notice on this website and email customers with as much warning as we can, so you have time to save a copy of every story."],
-    ["Who can hear my stories?", "Anyone who taps the sticker. Story links are random and hidden from search engines, but they aren't password protected, so don't record anything you need kept private. Saved stories can't be changed by anyone, including you."],
+    ["Who can hear my stories?", "Anyone who taps the sticker. Story links are random and hidden from search engines, but they aren't password protected, so don't record anything you need kept private. Saved stories lock 24 hours after saving, and then no one can change them."],
     ["What if a sticker stops working?", "Email us a photo and we'll mail you a free replacement."],
     ["Can I send a pack as a gift?", "Yes. At checkout, enter their name and address as the shipping address and it goes straight to them."],
     ["How fast does it ship?", "Orders ship the same or next business day by USPS from Arizona, then arrive in 3 to 7 business days. Shipping is free."],
@@ -439,7 +439,7 @@ ${stepsSection(app)}
   <div class="feats" style="text-align:left">
     <div class="f"><div class="ic" style="background:#e3f3f8">📱</div><h3>No app, ever</h3><p>Stories open right in the phone's web browser. Nothing to download, nothing to update.</p></div>
     <div class="f"><div class="ic" style="background:#fff0e5">🔎</div><h3>Big and clear</h3><p>Large text and big buttons, with a printed step-by-step guide in every pack.</p></div>
-    <div class="f"><div class="ic" style="background:#e6f7e8">✂️</div><h3>Saved for good</h3><p>Listen, trim the quiet parts and re-record until it’s right. Once saved, no one can record over it.</p></div>
+    <div class="f"><div class="ic" style="background:#e6f7e8">✂️</div><h3>Locked in for good</h3><p>Listen, trim and re-record until it’s right. You get 24 hours to redo it after saving, then no one can record over it.</p></div>
     <div class="f"><div class="ic" style="background:#f1e7f7">🎙️</div><h3>Use recordings you already have</h3><p>Upload a saved voicemail or the sound from a video, not just new recordings.</p></div>
     <div class="f"><div class="ic" style="background:#e3f3f8">🔒</div><h3>Yours, by email</h3><p>No codes or passwords. Your stories save to your email, and listeners can hear them but never change them.</p></div>
     <div class="f"><div class="ic" style="background:#fff0e5">🔋</div><h3>Nothing to charge</h3><p>The phone powers the sticker for a moment when it taps, like a contactless card.</p></div>
@@ -602,7 +602,7 @@ const LEGAL = {
       <li><b>Basic technical logs</b> kept by our hosting provider to keep the service running and secure, and a simple count of how many times each story is played.</li>
     </ul>
     <h3>Who can hear your stories</h3>
-    <p><b>Anyone who taps the sticker, or has its web link, can listen.</b> That's how ${app} works without an app. Please don't record anything you want kept private. Saved stories can't be changed by anyone.</p>
+    <p><b>Anyone who taps the sticker, or has its web link, can listen.</b> That's how ${app} works without an app. Please don't record anything you want kept private. Saved stories lock 24 hours after saving, and then no one can change them.</p>
     <h3>How we use it</h3>
     <p>To run ${app}: storing and playing your stories, shipping your order, and answering your questions. We don't sell your information.</p>
     <h3 id="cookies">Analytics and ads cookies</h3>
@@ -622,7 +622,7 @@ const LEGAL = {
     <h3>What you can record</h3>
     <p>You're responsible for what you upload. Only record or upload audio you have the right to share, and get permission from the people you record when you can. Don't upload anything illegal, hateful, threatening, or sexually explicit. We may remove content that breaks these rules.</p>
     <h3>Owning a sticker</h3>
-    <p>Each sticker holds one story. Whoever first saves a story on a sticker owns it, and it's linked to their email. Saved stories are permanent and can't be recorded over or replaced. If you give someone a blank sticker, it becomes theirs when they save a story on it. Keep your email account secure, since it's how you sign in to see your stories.</p>
+    <p>Each sticker holds one story. Whoever first saves a story on a sticker owns it, and it's linked to their email. The owner can redo a story for 24 hours after first saving it. After that it is locked and can't be recorded over or replaced. If you give someone a blank sticker, it becomes theirs when they save a story on it. Keep your email account secure, since it's how you sign in to see your stories.</p>
     <h3>Keeping stories available</h3>
     <p>We work hard to keep your stories playing for years to come, but no online service can promise it will never go down or change. If we ever plan to shut ${app} down, we'll post a notice on this website and email customers we have addresses for, with as much advance notice as we reasonably can.</p>
     <h3>Phones and stickers</h3>

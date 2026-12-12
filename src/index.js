@@ -204,6 +204,10 @@ async function sessionUser(req, env) {
   await ensureAccounts(env);
   return env.DB.prepare("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?").bind(await sha256(tok)).first();
 }
+// The owner can redo a story for 24 hours after first saving it. After that it is locked for good.
+const REDO_MS = 24 * 3600000;
+const canRedo = (tag, user) => !!(tag && user && tag.audio_key && tag.user_id === user.id && now() - tag.created_at < REDO_MS);
+const redoUntil = (tag) => new Date(tag.created_at + REDO_MS).toLocaleString("en-US", { timeZone: "America/Phoenix", weekday: "short", hour: "numeric", minute: "2-digit" });
 const cleanEmail = (v) => String(v || "").trim().toLowerCase().slice(0, 120);
 
 // Step 1 of sign-in: email a 6-digit code.
@@ -291,7 +295,7 @@ async function myStories(req, env) {
   return html(env, "My stories", `
     <div class="center"><h1>My stories</h1><p class="muted">${esc(user.email)}</p></div>
     <div class="card">${tags.length ? `<ul class="list">${items}</ul>` : `<p class="muted center">No stories yet. Tap a new Tapsakes coin with your phone to record one.</p>`}</div>
-    <div class="card"><h2>Add a story</h2><p class="muted small">Tap any new Tapsakes coin with your phone. It opens the recorder. Each coin holds one story, saved for good.</p></div>
+    <div class="card"><h2>Add a story</h2><p class="muted small">Tap any new Tapsakes coin with your phone. It opens the recorder. Each coin holds one story. You can redo it for 24 hours, then it's locked in for good.</p></div>
     <p class="center small"><a href="/logout">Sign out</a></p>
     <script>let cur=null,btn=null;const au=new Audio();au.onended=()=>{if(btn)btn.textContent='▶'};
     document.querySelectorAll('.mini').forEach(b=>b.onclick=()=>{if(btn===b&&!au.paused){au.pause();b.textContent='▶';return}
@@ -303,7 +307,8 @@ async function saveClaim(req, env, id, code) {
   const user = await sessionUser(req, env);
   if (!user) return json({ error: "Please confirm your email first." }, 401);
   const existing = await getTag(env, id);
-  if (existing && existing.audio_key) return json({ error: "This coin already has a story. Saved stories can't be replaced." }, 409);
+  const redo = canRedo(existing, user);
+  if (existing && existing.audio_key && !redo) return json({ error: "This coin's story is locked in for good. Stories can only be redone in the first 24 hours." }, 409);
   if (code.claimed_at && code.user_id !== user.id) return json({ error: "Someone else already saved a story on this coin." }, 409);
 
   const len = parseInt(req.headers.get("Content-Length") || "0", 10);
@@ -332,8 +337,14 @@ async function saveClaim(req, env, id, code) {
     if (!code.claimed_at) await env.DB.prepare("UPDATE tag_codes SET claimed_at = NULL, user_id = NULL WHERE code = ?").bind(id).run();
     return json({ error: "Saving failed. Please try again." }, 500);
   }
-  await env.DB.prepare("INSERT OR REPLACE INTO tags (id, pack_code, user_id, title, author, audio_key, mime, bytes, duration, plays, locked, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,0,1,?,?)")
-    .bind(id, ACCT_PACK, user.id, title, author, key, mime, file.size, duration, t, t).run();
+  if (redo) {
+    await env.DB.prepare("UPDATE tags SET title=?, author=?, audio_key=?, mime=?, bytes=?, duration=?, updated_at=? WHERE id=?")
+      .bind(title, author, key, mime, file.size, duration, t, id).run();
+    if (existing.audio_key !== key) await dropAudio(env, existing.audio_key, id);
+  } else {
+    await env.DB.prepare("INSERT OR REPLACE INTO tags (id, pack_code, user_id, title, author, audio_key, mime, bytes, duration, plays, locked, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,0,1,?,?)")
+      .bind(id, ACCT_PACK, user.id, title, author, key, mime, file.size, duration, t, t).run();
+  }
   return json({ ok: true, url: `/t/${id}` });
 }
 
@@ -563,7 +574,7 @@ async function tagPage(req, env, id) {
     const tag = await getTag(env, id);
     const user = await sessionUser(req, env);
     const mine = !!(user && tag && tag.user_id === user.id);
-    if (tag && tag.audio_key) return playerPage(env, tag, mine, new URL(req.url).searchParams.has("saved") && mine, null, true);
+    if (tag && tag.audio_key) return playerPage(env, tag, mine, new URL(req.url).searchParams.has("saved") && mine, null, true, canRedo(tag, user) ? redoUntil(tag) : null);
     if (code.claimed_at && !(user && code.user_id === user.id))
       return html(env, "No story yet", `<div class="card center">${mosaicTiles(16, seedFrom(id))}<h1>No story yet</h1><p class="muted">Someone is saving a story on this coin. Check back soon.</p></div>`);
     return redirect(`/t/${id}/record`);
@@ -592,7 +603,7 @@ async function tagPage(req, env, id) {
   return redirect(`/t/${id}/record`);
 }
 
-function playerPage(env, tag, isOwner, saved, unlockMsg, acct) {
+function playerPage(env, tag, isOwner, saved, unlockMsg, acct, redoOpen) {
   const title = tag.title || "A Tapsakes story";
   const body = `
   ${saved ? `<div class="ok center">Your story is saved! Anyone who taps this ${acct ? "coin" : "tag"} will hear it.</div>` : ""}
@@ -610,8 +621,13 @@ function playerPage(env, tag, isOwner, saved, unlockMsg, acct) {
   <div class="times"><span id="cur">0:00</span><span id="dur">${fmtTime(tag.duration)}</span></div>
   <p class="center small muted" style="margin-top:18px">Recorded ${fmtDate(tag.updated_at)}</p>
   ${isOwner && acct ? `<div class="card"><h2>You made this story</h2><p class="muted small">Only you see this box. Everyone else just sees the play button.</p>
-    <p><b>&#128274; Saved for good.</b> This story can't be recorded over or replaced.</p>
+    ${redoOpen ? `<p>You can redo this story until <b>${esc(redoOpen)}</b> (Arizona time). After that it's locked in for good.</p>
+    <a class="btn ghost block" href="/t/${tag.id}/record?edit=1">Redo this story</a><div style="height:10px"></div>`
+    : `<p><b>&#128274; Locked in for good.</b> This story can't be recorded over or replaced.</p>`}
     <a class="btn ghost block" href="/a/${tag.id}?dl=1">Save a copy to my phone</a><div style="height:10px"></div><a class="btn block" href="/my">See all my stories</a></div>` : ""}
+  ${!isOwner && acct ? `<div class="card center" style="margin-top:22px"><p style="margin:0 0 6px;font-weight:700">Want to hear your family's voices next to your photos too?</p>
+    <p class="small muted" style="margin:0 0 12px">Tapsakes coins play a recorded story when you tap them. No app needed.</p>
+    <a class="btn ghost block" href="/?ref=player">Make one for your family</a></div>` : ""}
   ${isOwner && !acct ? `<div class="card"><h2>You made this story</h2><p class="muted small">Only you see this box, because this phone is signed in to your pack. Everyone else just sees the play button.</p>
     ${tag.locked ? `<p><b>&#128274; Locked.</b> This story is safe and can't be recorded over.</p>
     ${unlockMsg ? `<div class="err">${unlockMsg === "wait" ? TOO_MANY : "That isn't this pack's code. Check the card and try again."}</div>` : ""}<details${unlockMsg ? " open" : ""}><summary class="small muted">Need to change it?</summary><form method="post" action="/api/t/${tag.id}/unlock" style="margin-top:10px"><label class="small">Type your pack code to unlock</label><input name="code" autocomplete="off" placeholder="XXXX-XXXX" required><div style="height:10px"></div><button class="btn ghost block">Unlock this story</button></form></details>`
@@ -678,7 +694,7 @@ function helpPage(req, env) {
 
   <div class="card"><h2>Other questions</h2>
     <ul>
-      <li><b>Can I change a story?</b> No. Saved stories are permanent, so listen back and re-record before you tap Save.</li>
+      <li><b>Can I change a story?</b> For 24 hours after you save it, yes: tap the coin and choose <b>Redo this story</b>. After that it's locked in for good, so no one can record over it.</li>
       <li><b>Do listeners need an app or the code?</b> No. Anyone can tap and listen. Only you can change your stories.</li>
       <li><b>New phone?</b> Go to <a href="/my">tapsakes.com/my</a> and sign in with your email.</li>
       <li><b>Lost your card?</b> Keep a photo of it on your phone. ${support ? `For help, contact ${esc(support)}.` : ""}</li>
@@ -716,8 +732,8 @@ async function recordPage(req, env, id) {
   let pack = null, tag = null, signedIn = false;
   if (acct) {
     tag = await getTag(env, id);
-    if (tag && tag.audio_key) return redirect(`/t/${id}`);
     const user = await sessionUser(req, env);
+    if (tag && tag.audio_key && !(canRedo(tag, user) && new URL(req.url).searchParams.has("edit"))) return redirect(`/t/${id}`);
     if (acct.claimed_at && !(user && acct.user_id === user.id)) return redirect(`/t/${id}`);
     signedIn = !!user;
   } else {
@@ -736,7 +752,7 @@ async function recordPage(req, env, id) {
   const seen = new Set(), reuse = mine.filter((t) => !seen.has(t.audio_key) && seen.add(t.audio_key)).slice(0, 12);
 
   const body = `
-  <div class="center"><h1>${tag ? "Record a new version" : "Tell the story"}</h1>
+  <div class="center"><h1>${tag && tag.audio_key ? "Record a new version" : "Tell the story"}</h1>
   <p class="muted">Three quick steps: name it, record it, save it. Talk like you're telling someone you love, sitting right next to you.</p></div>
   ${reuse.length ? `<div class="card" id="reuse"><h2 style="margin-top:0">Same story as another sticker?</h2>
     <p class="small muted" style="margin-top:0">Put a story you already recorded on this sticker too. No need to record it again.</p>
@@ -775,7 +791,7 @@ async function recordPage(req, env, id) {
   <div class="card hidden" id="reviewCard">
     <h2>Step 3: Listen, then save</h2>
     <p class="small muted">Happy with it? Tap <b>Save story</b>. Want to try again? Tap <b>Re-record</b>.</p>
-    ${acct ? `<p class="small"><b>Saved stories are permanent.</b> Once you save, this coin keeps this story and it can't be recorded over. Listen first and re-record as many times as you like.</p>` : ""}
+    ${acct ? `<p class="small"><b>Take your time.</b> After you save, you have 24 hours to redo it. Then it's locked in for good, so no one can ever record over it.</p>` : ""}
     <audio id="preview" controls style="width:100%"></audio>
     <div id="trimBox" class="hidden">
       <h2 style="margin-top:20px">Trim the start or end <span class="muted small" style="font-weight:400">(optional)</span></h2>
