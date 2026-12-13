@@ -1,6 +1,6 @@
-# Tapsakes
+# Story Pips
 
-Live at https://tapsakes.com (store website), https://tapsakes.com/help (guide), https://tapsakes.com/insert (printable pack insert), https://tapsakes.com/admin?token=... (admin).
+Live at https://storypips.com (store website), https://storypips.com/help (guide), https://storypips.com/admin?token=... (admin). The old domain tapsakes.com stays attached and redirects here.
 
 Tap an NFC tag on a scrapbook page and hear the story behind it. No app needed.
 

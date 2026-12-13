@@ -2,7 +2,7 @@ import { STICKER_FACE } from "./brand.js";
 // Industry pages content + simple illustrations. Each page is built from one entry here.
 
 const STK = (x, y, r = 16) => `<g transform="translate(${x},${y})">
-  <circle r="${r + 6}" fill="none" stroke="#7B2D3B" stroke-width="2.5" opacity=".45"><animate attributeName="r" from="${r}" to="${r * 1.7}" dur="2.2s" repeatCount="indefinite"/><animate attributeName="opacity" from=".6" to="0" dur="2.2s" repeatCount="indefinite"/></circle>
+  <circle r="${r + 6}" fill="none" stroke="#1F3A5F" stroke-width="2.5" opacity=".45"><animate attributeName="r" from="${r}" to="${r * 1.7}" dur="2.2s" repeatCount="indefinite"/><animate attributeName="opacity" from=".6" to="0" dur="2.2s" repeatCount="indefinite"/></circle>
   <g transform="translate(${-r},${-r}) scale(${(2 * r) / 260})">${STICKER_FACE(260).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "")}</g>
 </g>`;
 
@@ -12,7 +12,7 @@ export const ART = {
   scrapbooks: svg(`
     <g transform="rotate(-4 200 150)"><rect x="80" y="38" width="240" height="224" rx="6" fill="#fff" filter="drop-shadow(0 8px 14px rgba(0,0,0,.12))"/>
     <rect x="98" y="56" width="110" height="92" rx="3" fill="#c9a38a"/><path d="M98 120 L150 96 L208 128 L208 148 L98 148Z" fill="#b48a5a"/>
-    <rect x="214" y="56" width="88" height="56" rx="3" fill="#f0b27a"/><rect x="214" y="118" width="40" height="30" rx="3" fill="#A87B3D"/><rect x="262" y="118" width="40" height="30" rx="3" fill="#7B2D3B"/>
+    <rect x="214" y="56" width="88" height="56" rx="3" fill="#f0b27a"/><rect x="214" y="118" width="40" height="30" rx="3" fill="#B08A3E"/><rect x="262" y="118" width="40" height="30" rx="3" fill="#1F3A5F"/>
     <rect x="98" y="154" width="64" height="44" rx="3" fill="#5E7A66"/><rect x="168" y="154" width="134" height="88" rx="3" fill="#e9c79c"/><rect x="98" y="204" width="64" height="38" rx="3" fill="#3F5A4A"/></g>
     ${STK(298, 238, 17)}`),
   memorials: svg(`
@@ -31,10 +31,10 @@ export const ART = {
     <path d="M310 176 V152 M310 176 L328 186" stroke="#5b4a3a" stroke-width="3.5" stroke-linecap="round"/>
     ${STK(165, 196, 18)}`),
   family: svg(`
-    <rect x="62" y="64" width="150" height="190" rx="8" fill="#7B2D3B"/><rect x="62" y="64" width="16" height="190" fill="#5E1F2B"/>
+    <rect x="62" y="64" width="150" height="190" rx="8" fill="#1F3A5F"/><rect x="62" y="64" width="16" height="190" fill="#152A46"/>
     <circle cx="146" cy="128" r="30" fill="#f4c542"/><path d="M96 220 Q146 168 196 220Z" fill="#5E7A66"/><text x="92" y="98" font-family="Mulish,sans-serif" font-weight="800" font-size="15" fill="#fff">Goodnight, Moon Bear</text>
     <rect x="232" y="78" width="120" height="150" rx="4" fill="#fff" transform="rotate(5 292 153)"/>
-    <g transform="rotate(5 292 153)"><circle cx="270" cy="118" r="16" fill="none" stroke="#A87B3D" stroke-width="5"/><path d="M262 160 l10 -26 l10 26 M290 120 h40 M300 104 l14 28" stroke="#3F5A4A" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M250 200 q40 -30 80 0" stroke="#5E7A66" stroke-width="6" fill="none" stroke-linecap="round"/></g>
+    <g transform="rotate(5 292 153)"><circle cx="270" cy="118" r="16" fill="none" stroke="#B08A3E" stroke-width="5"/><path d="M262 160 l10 -26 l10 26 M290 120 h40 M300 104 l14 28" stroke="#3F5A4A" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M250 200 q40 -30 80 0" stroke="#5E7A66" stroke-width="6" fill="none" stroke-linecap="round"/></g>
     ${STK(186, 230, 17)}${STK(326, 214, 15)}`),
   weddings: svg(`
     <rect x="70" y="60" width="260" height="180" rx="10" fill="#fff" filter="drop-shadow(0 8px 14px rgba(0,0,0,.1))"/><rect x="198" y="60" width="4" height="180" fill="#eee7df"/>
@@ -74,29 +74,29 @@ export const ART = {
 
 export const INDUSTRIES = [
   {
-    slug: "scrapbooks", name: "Scrapbooks & photo albums", color: "#7B2D3B", short: "Let every page tell the story behind the photos.",
+    slug: "scrapbooks", name: "Scrapbooks & photo albums", color: "#1F3A5F", short: "Let every page tell the story behind the photos.",
     eyebrow: "For scrapbookers", title: "Let your pages <b>tell their stories</b>",
-    lead: "Photos show what happened. Your voice tells why. Add a Tapsake to a finished page and record the story behind it, so anyone who taps it hears it from you.",
+    lead: "Photos show what happened. Your voice tells why. Add a Story Pip to a finished page and record the story behind it, so anyone who taps it hears it from you.",
     uses: [["Family albums", "The people, the places, and the stories nobody wrote down."], ["Travel journals", "What it smelled like, what went wrong, and why you'd go back."], ["Heritage pages", "Explain old photos while you still remember who's who."], ["Yearbooks and memory books", "A message for each season, each year, each milestone."]],
     prompts: ["Who is in this photo, and how are they related to you?", "What happened just before or just after it was taken?", "What were you feeling that day?", "What do you want the person tapping this to know?"],
-    note: "Use the Tapsakes story coins. They're thin and flat, so pages still close and stack.",
+    note: "Use Story Pips. They're thin and flat, so pages still close and stack.",
     faqs: [["Will it make my album bulky?", "No. Each coin is a thin, flat circle, and it fits in a corner of a page."], ["Can I put one on every page?", "Yes. Each coin plays its own story. A pack covers 10 pages, and you can get as many packs as you need."]],
     product: "coins",
   },
   {
     slug: "memorials", name: "Memorials & remembrance", color: "#8a7a66", short: "Hear their story, or their voice, from a photo, urn or memory box.",
     eyebrow: "For remembering", title: "Remembered <b>in their own words</b>",
-    lead: "A name and two dates can't hold a whole life. Add a Tapsake to a memorial photo, urn or memory box, and family can tap it to hear stories about the person, or their actual voice from a saved voicemail or video.",
+    lead: "A name and two dates can't hold a whole life. Add a Story Pip to a memorial photo, urn or memory box, and family can tap it to hear stories about the person, or their actual voice from a saved voicemail or video.",
     uses: [["Memorial photos and frames", "A coin on the back of the frame, with their story or voice."], ["Urns and memory boxes", "A coin inside the lid or on the base."], ["Funeral programs and guest books", "Let guests hear the eulogy again, or share their own memory."], ["Remembrance albums", "A page for each memory, told by the people who loved them."], ["Pet memorials", "For the friends who were family, too."]],
     prompts: ["Upload a saved voicemail, or the audio from a favorite video.", "Tell the story everyone always asked them to tell.", "What would they want people to remember?", "Invite family members to each record a short memory."],
-    note: "Tapsakes coins are made for indoor keepsakes. Place them on a flat, non-metal spot, like the back of a frame or the inside of a box lid.",
+    note: "Story Pips are made for indoor keepsakes. Place them on a flat, non-metal spot, like the back of a frame or the inside of a box lid.",
     faqs: [["Can I use a recording of their real voice?", "Yes. On the recording screen, choose Upload an audio file. Saved voicemails and the sound from phone videos both work."], ["Can I put one on a headstone?", "Not yet. Our coins are made for indoor keepsakes and aren't built for sun and rain."], ["Can I change it later?", "You can redo it for 24 hours after saving. After that it's locked in for good, so no one can record over it."]],
     product: "coins",
   },
   {
     slug: "heirlooms", name: "Heirlooms & family treasures", color: "#b07a4a", short: "Grandpa's watch, the quilt, the recipe box. Keep the story with the thing.",
     eyebrow: "For family treasures", title: "Every heirloom has a story. <b>Keep it attached.</b>",
-    lead: "When things get passed down, the stories usually don't. Put a Tapsake under a chair seat, inside a jewelry box, or on the back of a frame, and the story travels with the treasure.",
+    lead: "When things get passed down, the stories usually don't. Put a Story Pip under a chair seat, inside a jewelry box, or on the back of a frame, and the story travels with the treasure.",
     uses: [["Recipe boxes and cookbooks", "Grandma's pie recipe, in Grandma's voice, with her tips."], ["Quilts and handmade gifts", "Who made it, for whom, and what each fabric came from."], ["Furniture and tools", "The rocking chair three generations were rocked in."], ["Jewelry, watches and keepsakes", "Where it came from and why it matters."], ["Family Bibles and documents", "The family tree, read aloud by someone who knew them."]],
     prompts: ["Where did this come from, and who owned it first?", "What is your favorite memory involving it?", "Why should the family keep it?", "Is there anything special about how to care for it?"],
     note: "Place coins somewhere flat and out of sight, like under a seat, inside a lid or on the back of a frame. Not for items that go through the washer.",
@@ -106,7 +106,7 @@ export const INDUSTRIES = [
   {
     slug: "family", name: "Grandparents & grandkids", color: "#5E7A66", short: "Bedtime stories in Grandma's voice, any night of the week.",
     eyebrow: "For families near and far", title: "Grandma's voice, <b>any night of the week</b>",
-    lead: "Read a picture book aloud once and put a Tapsake inside the cover. Now your grandkids can hear you read it at bedtime, even from across the country.",
+    lead: "Read a picture book aloud once and put a Story Pip inside the cover. Now your grandkids can hear you read it at bedtime, even from across the country.",
     uses: [["Bedtime storybooks", "Record yourself reading the whole book, page turns and all."], ["Kids' artwork", "Let your child explain their masterpiece in their own words."], ["Baby books", "First words, first laughs, and the story of the day they were born."], ["Letters for the future", "A message to open at graduation, a wedding, or their 18th birthday."]],
     prompts: ["Read the book slowly, and say \"turn the page\" when it's time.", "Tell them what you loved about this book as a child.", "Add a goodnight message at the end.", "Ask your grandchild to describe their drawing, and record them."],
     note: "Put the coin inside the front cover of a book or on the back of artwork. Children can tap it themselves on a parent's phone.",
@@ -116,10 +116,10 @@ export const INDUSTRIES = [
   {
     slug: "weddings", name: "Weddings & celebrations", color: "#e86a9a", short: "Vows, toasts and blessings, right on the album page.",
     eyebrow: "For the big days", title: "Hear the vows <b>every time you open the album</b>",
-    lead: "The photos capture how it looked. Tapsakes capture how it sounded: the vows, the toasts, Dad's blessing, and the guests' wishes.",
+    lead: "The photos capture how it looked. Story Pips capture how it sounded: the vows, the toasts, Dad's blessing, and the guests' wishes.",
     uses: [["Wedding albums", "Your vows and the best toast, right next to the photos."], ["Audio guest books", "Guests record a short wish for the couple."], ["Anniversary books", "The story of how you met, told by both of you."], ["Milestone birthdays and retirements", "Messages from friends and family, one per page."]],
     prompts: ["Read your vows again, or upload the audio from the ceremony video.", "Tell the story of how you met.", "Ask each parent to record a blessing.", "What advice would you give a couple on their wedding day?"],
-    note: "Tapsakes story coins work in albums and guest books. For a guest book, get 2 or 3 sets.",
+    note: "Story Pips work in albums and guest books. For a guest book, get 2 or 3 sets.",
     faqs: [["Can I use audio from our wedding video?", "Yes. Save the audio from the video on your phone or computer, then choose Upload an audio file."], ["Can guests record at the reception?", "Yes. Set up a page with a coin and your pack code, and guests can take turns."]],
     product: "coins",
   },
@@ -136,7 +136,7 @@ export const INDUSTRIES = [
   {
     slug: "holidays", name: "Holidays & gifts", color: "#c8453a", short: "An ornament that says something new every year.",
     eyebrow: "For giving", title: "A gift that <b>says something</b>",
-    lead: "Add a Tapsake to an ornament, a card or a gift tag and record a personal message. Ornaments are especially fun: record a new message every year and listen back each Christmas.",
+    lead: "Add a Story Pip to an ornament, a card or a gift tag and record a personal message. Ornaments are especially fun: record a new message every year and listen back each Christmas.",
     uses: [["Christmas ornaments", "A message from the year it was hung, to hear again every December."], ["Greeting cards", "Birthday songs, holiday wishes, or just I love you."], ["Gift tags", "Explain why you picked it, or the story behind a handmade gift."], ["Time capsules", "Messages to open years from now."]],
     prompts: ["What happened in our family this year?", "What are you thankful for?", "A message for whoever opens this ornament next year.", "Sing the song you always sing together."],
     note: "Press the coin on the back of an ornament or inside a card. Curved surfaces work if the coin can lie mostly flat.",
@@ -146,7 +146,7 @@ export const INDUSTRIES = [
   {
     slug: "baby-books", name: "Baby books & first years", color: "#e8906a", short: "Their first laugh, first words, and the stories you tell them.",
     eyebrow: "For new parents and grandparents", title: "Their first years, <b>out loud</b>",
-    lead: "A baby book holds the dates and the photos. A Tapsake holds the sound: the first giggle, the lullaby you sang, or a message from Grandpa for when they're grown.",
+    lead: "A baby book holds the dates and the photos. A Story Pip holds the sound: the first giggle, the lullaby you sang, or a message from Grandpa for when they're grown.",
     uses: [["Baby books", "First laugh, first word, first time they said your name."], ["Nursery frames", "A lullaby or bedtime blessing they can tap again and again."], ["Messages for later", "A letter in your voice, for them to hear at 18 or on their wedding day."], ["Grandparent welcomes", "Grandma and Grandpa say hello from the very first page."]],
     prompts: ["Tell the story of the day they were born.", "Sing the song you sing at bedtime.", "What do you hope for them?", "Record their own babbling or first words with your phone, then upload it."],
     note: "The coins are thin and flat, so baby books still close. Keep them away from little mouths, like any small item.",
@@ -156,7 +156,7 @@ export const INDUSTRIES = [
   {
     slug: "family-history", name: "Family history & genealogy", color: "#6B4F2E", short: "Your tree has names and dates. Give your ancestors' stories a voice.",
     eyebrow: "For family historians", title: "Give your family tree <b>a voice</b>",
-    lead: "Records tell you who, when and where. The stories tell you why. Place a Tapsakes coin beside an ancestor's photo, a pedigree chart or a heritage page, and anyone who taps it with a phone hears the story, told by someone who knew it.",
+    lead: "Records tell you who, when and where. The stories tell you why. Place a Story Pip beside an ancestor's photo, a pedigree chart or a heritage page, and anyone who taps it with a phone hears the story, told by someone who knew it.",
     uses: [["Ancestor photos and heritage albums", "Who's in the photo, how they're related, and the story behind it."], ["Interviews with living relatives", "Record Grandma's memories now, then place them right next to her pages."], ["Pedigree charts and family group sheets", "A coin by each family line, telling where they came from."], ["Old voice recordings", "Upload a saved voicemail, cassette transfer or the sound from a home video."], ["Family reunions and history nights", "Let everyone hear the stories at the table, not just read them."]],
     prompts: ["What do you know about where this family came from, and why they left?", "Tell a story your parents or grandparents told you about their parents.", "What's a family saying, recipe or tradition, and who started it?", "Who in this photo do you remember, and what were they like?"],
     note: "Each set comes with 10 story coins and 2 album label coins. No app, no codes: tap a coin, record, and save it with your email. Already have family recordings? Upload them instead of recording new ones.",
@@ -166,7 +166,7 @@ export const INDUSTRIES = [
   {
     slug: "veterans", name: "Veterans & military", color: "#2c4a7a", short: "Service stories on shadow boxes, flags and photos.",
     eyebrow: "For those who served", title: "Their service, <b>in their own words</b>",
-    lead: "Medals and photos only say so much. Add a Tapsake to a shadow box, flag case or service photo and let the veteran, or the family, tell what it meant.",
+    lead: "Medals and photos only say so much. Add a Story Pip to a shadow box, flag case or service photo and let the veteran, or the family, tell what it meant.",
     uses: [["Shadow boxes and flag cases", "What each medal and patch was for."], ["Service photos", "Who's in the photo, where it was, and what happened next."], ["Oral history projects", "Record veterans' stories before they're lost."], ["Memorial displays", "Remember those who served, in the voices of people who knew them."]],
     prompts: ["Where and when did you serve?", "Tell about someone you served with.", "What does this medal or patch mean to you?", "What do you want your grandchildren to understand?"],
     note: "Put the coin on the back or inside of a shadow box or frame. It works through thin glass and wood.",

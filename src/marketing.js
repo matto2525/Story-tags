@@ -1,16 +1,16 @@
 import { HEART, STICKER_FACE } from "./brand.js";
-// Tapsakes public website: landing/store page, waitlist signups, printable pack insert.
+// Story Pips public website: landing/store page, waitlist signups, printable pack insert.
 
 import { INDUSTRIES, ART, bySlug } from "./industries.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Mulish:wght@300;400;600;700;800;900&family=Caveat:wght@600&display=swap" rel="stylesheet">`;
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Mulish:wght@300;400;600;700;800;900&family=Caveat:wght@600&display=swap" rel="stylesheet">`;
 
-const LOGO = HEART(30, "#7B2D3B", "lg");
+const LOGO = HEART(30, "#1F3A5F", "lg");
 
-// A round Tapsake coin as it looks on a page.
+// A round Story Pip as it looks on a page.
 const STICKER = (size = 64) => STICKER_FACE(size);
 
 // Scrapbook page mockup: a 12x12 mosaic grid layout with photo blocks, a title strip and a coin.
@@ -31,7 +31,7 @@ function phoneMockup(demo) {
   const fmt = (d) => { d = Math.round(d || 0); return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, "0")}`; };
   const play = `<svg class="pl" viewBox="0 0 24 24" width="30" height="30" fill="#fff"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><svg class="pz" viewBox="0 0 24 24" width="28" height="28" fill="#fff"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>`;
   return `<div class="phone"><div class="notch"></div><div class="screen">
-    <div class="ps-top">${LOGO}<b>Tapsakes</b></div>
+    <div class="ps-top">${LOGO}<b>Story Pips</b></div>
     <div class="ps-tiles">${Array.from({ length: 16 }, (_, i) => `<i class="${["t", "o", "", "g", "p", "", "t", "", "o", "g", "", "p", "t", "", "o", ""][i]}"></i>`).join("")}</div>
     <div class="ps-title">${demo ? esc(demo.title || "A sample story") : "Wild horses at Salt River"}</div>
     <div class="ps-by">${demo ? (demo.author ? `Told by ${esc(demo.author)}` : "Tap play to listen") : "Told by Grandma"}</div>
@@ -52,20 +52,20 @@ async function getDemo(env) {
 // Product pack mockup: envelope-style pack with card + coins.
 function packMockup(n) {
   const coins = Array.from({ length: n }, () => STICKER(n > 10 ? 22 : 30)).join("");
-  return `<div class="pack"><div class="pack-head">${LOGO}<b>Tapsakes</b><span>${n} coins</span></div>
+  return `<div class="pack"><div class="pack-head">${LOGO}<b>Story Pips</b><span>${n} coins</span></div>
     <div class="pack-sheet" style="grid-template-columns:repeat(${n > 10 ? 10 : 5},1fr)">${coins}</div>
     <div class="pack-card"><div><b>Tap any coin to start</b><span>No codes to type</span></div><div class="qr-fake"></div></div></div>`;
 }
 
 const CSS = `
-:root{--teal:#7B2D3B;--teal-d:#5E1F2B;--orange:#A87B3D;--green:#5E7A66;--purple:#3F5A4A;--ink:#2B2623;--muted:#5b6068;--line:#E8DFD0;--cream:#FBF7F0}
+:root{--teal:#1F3A5F;--teal-d:#152A46;--orange:#B08A3E;--green:#5E7A66;--purple:#3F5A4A;--ink:#2B2623;--muted:#5b6068;--line:#E8DFD0;--cream:#FBF7F0}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:84px}body{margin:0;font-family:Mulish,system-ui,sans-serif;color:var(--ink);font-size:18px;line-height:1.6;background:#fff;-webkit-font-smoothing:antialiased}
 a{color:var(--teal-d)}img,svg{max-width:100%}
 .w{max-width:1120px;margin:0 auto;padding:0 22px}
 .lg{display:inline-block;vertical-align:middle;flex:none}
 nav{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.95);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
 nav .w{display:flex;align-items:center;gap:22px;height:68px}
-.brand{display:flex;align-items:center;gap:10px;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:25px;text-decoration:none;color:#7B2D3B;letter-spacing:-.2px}
+.brand{display:flex;align-items:center;gap:10px;font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-weight:600;font-size:30px;text-decoration:none;color:#1F3A5F;letter-spacing:-.2px}
 nav .links{margin-left:auto;display:flex;gap:22px;align-items:center}
 nav .links a{color:var(--ink);text-decoration:none;font-weight:600;font-size:16px}
 nav .links a.cta{background:var(--teal);color:#fff;padding:10px 18px;border-radius:99px}
@@ -73,7 +73,7 @@ nav .links a.cta{background:var(--teal);color:#fff;padding:10px 18px;border-radi
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:99px;padding:16px 28px;font:700 18px Mulish,sans-serif;text-decoration:none;cursor:pointer;background:var(--teal);color:#fff;min-height:58px}
 .btn.alt{background:#fff;color:var(--teal-d);border:2px solid var(--teal)}.btn.orange{background:var(--orange)}
 h1,h2,h3{letter-spacing:-.4px;line-height:1.15}
-h1{font-family:Fraunces,Georgia,serif;font-size:clamp(36px,5.6vw,58px);font-weight:500;line-height:1.1;margin:0 0 18px}h1 b{color:#7B2D3B;font-weight:600}
+h1{font-family:Fraunces,Georgia,serif;font-size:clamp(36px,5.6vw,58px);font-weight:500;line-height:1.1;margin:0 0 18px}h1 b{color:#1F3A5F;font-weight:600}
 h1 b{font-weight:800;color:var(--teal-d)}
 h2{font-family:Fraunces,Georgia,serif;font-size:clamp(28px,4vw,40px);font-weight:500;margin:0 0 14px}
 h3{font-size:21px;font-weight:800;margin:0 0 8px}
@@ -91,14 +91,14 @@ section{padding:84px 0}
 .shopgrid{display:grid;grid-template-columns:1.1fr .9fr;gap:34px;align-items:start;margin-top:30px;text-align:left}@media(max-width:900px){.shopgrid{grid-template-columns:1fr}}
 .shopimg img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 14px 40px rgba(60,30,30,.12)}.shopimg .incl{margin-top:18px}
 .opts{display:flex;flex-direction:column;gap:14px}.opt{position:relative;background:#fff;border:2px solid var(--line);border-radius:18px;padding:18px 20px;display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:center}
-.opt.best{border-color:#7B2D3B;box-shadow:0 12px 30px rgba(123,45,59,.14)}.opt .badge{position:absolute;top:-11px;left:18px;background:#7B2D3B;color:#fff;font-size:12px;font-weight:800;letter-spacing:.06em;padding:3px 10px;border-radius:999px}
+.opt.best{border-color:#1F3A5F;box-shadow:0 12px 30px rgba(123,45,59,.14)}.opt .badge{position:absolute;top:-11px;left:18px;background:#1F3A5F;color:#fff;font-size:12px;font-weight:800;letter-spacing:.06em;padding:3px 10px;border-radius:999px}
 .opt>b{font-size:20px}.opt .sub{grid-column:1;color:var(--muted);font-size:15px}.opt .price{grid-column:2;grid-row:1/3;font-size:28px;font-weight:800;margin:0}.opt .per{grid-column:1/3;font-size:14px;color:var(--muted);margin:6px 0 10px}.opt .btn{grid-column:1/3}
 .safe{margin-top:40px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 24px}.safe h3{margin:0 0 12px;font-size:22px}
 .safe-g{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}@media(max-width:900px){.safe-g{grid-template-columns:1fr 1fr}}@media(max-width:520px){.safe-g{grid-template-columns:1fr}}.safe-g b{display:block;font-size:16px;margin-bottom:4px}.safe-g span{font-size:15px;color:var(--muted);line-height:1.45}
 .gift2{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:30px}@media(max-width:860px){.gift2{grid-template-columns:1fr}}.gift2 .g{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px}
-.gift2 .gt{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#7B2D3B}.gift2 h3{font-size:22px;margin:8px 0}.gift2 ul{margin:12px 0 0;padding-left:20px}.gift2 li{margin:4px 0}
-.codebox{display:inline-flex;flex-direction:column;gap:2px;margin:18px 0 4px;padding:12px 18px;border:2px dashed #7B2D3B;border-radius:14px;background:#fff}.codebox span{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase}.codebox b{font-size:28px;letter-spacing:.08em;color:#7B2D3B}.codebox small{font-size:13px;color:var(--muted)}
-.hero-photo{max-width:480px;margin:0 auto;width:100%}.hero-vid{display:none}@media(min-width:901px){.hero-photo:has(.hero-vid){max-width:none}.hero-vid{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16);background:#efe7dc}.hero-pic{display:none}.watch{display:none}}@media(max-width:900px){.hero-photo{max-width:320px}}.hero-photo img{display:block;width:100%;height:auto;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16)}
+.gift2 .gt{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#1F3A5F}.gift2 h3{font-size:22px;margin:8px 0}.gift2 ul{margin:12px 0 0;padding-left:20px}.gift2 li{margin:4px 0}
+.codebox{display:inline-flex;flex-direction:column;gap:2px;margin:18px 0 4px;padding:12px 18px;border:2px dashed #1F3A5F;border-radius:14px;background:#fff}.codebox span{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase}.codebox b{font-size:28px;letter-spacing:.08em;color:#1F3A5F}.codebox small{font-size:13px;color:var(--muted)}
+.hero-photo{max-width:480px;margin:0 auto;width:100%}.hero-vid{display:none}@media(min-width:901px){.hero-photo:has(.hero-vid){max-width:none}.hero-vid{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16);background:#efe7dc}.hero-vid~.hero-pic{display:none}.watch{display:none}}@media(max-width:900px){.hero-photo{max-width:320px}}.hero-photo img{display:block;width:100%;height:auto;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16)}
 .how-split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;margin-top:34px}@media(max-width:860px){.how-split{grid-template-columns:1fr}}
 .how-photo img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(60,30,30,.12)}.steps3.col{display:flex;flex-direction:column;gap:16px;margin:0}
 .demo-vid{display:block;width:100%;max-width:960px;margin:30px auto 0;border-radius:18px;box-shadow:0 18px 50px rgba(60,30,30,.14);background:#efe7dc;aspect-ratio:16/9}
@@ -216,11 +216,11 @@ function faqLd(items) {
 function tracking(env, extra = "") {
   const px = String(env.META_PIXEL_ID || "").replace(/\D/g, ""), ga = String(env.GA4_ID || "").replace(/[^A-Z0-9-]/gi, "");
   if (!px && !ga) return "";
-  return `<div id="ck" class="ck" hidden><p>We use cookies to see which ads and pages help people find ${"Tapsakes"}. <a href="/privacy#cookies">Details</a></p><div><button type="button" class="btn alt" data-ck="no">No thanks</button><button type="button" class="btn" data-ck="yes">OK</button></div></div>
+  return `<div id="ck" class="ck" hidden><p>We use cookies to see which ads and pages help people find ${"Story Pips"}. <a href="/privacy#cookies">Details</a></p><div><button type="button" class="btn alt" data-ck="no">No thanks</button><button type="button" class="btn" data-ck="yes">OK</button></div></div>
 <script>(function(){var PX="${px}",GA="${ga}",K="ts_consent",q=[];
 function get(){try{return localStorage.getItem(K)}catch(e){return null}}function set(v){try{localStorage.setItem(K,v)}catch(e){}}
 window.tsTrack=function(fb,gname,data){q.push([fb,gname,data]);if(window.tsOn)flush()};
-function flush(){while(q.length){var e=q.shift();if(PX&&window.fbq&&e[0])fbq("track",e[0],e[2]?{value:e[2].value,currency:"USD",num_items:e[2].packs}:{});if(GA&&window.gtag&&e[1])gtag("event",e[1],e[2]?{value:e[2].value,currency:"USD",items:[{item_id:"pack10",item_name:"Tapsakes 10-pack",quantity:e[2].packs}]}:{})}}
+function flush(){while(q.length){var e=q.shift();if(PX&&window.fbq&&e[0])fbq("track",e[0],e[2]?{value:e[2].value,currency:"USD",num_items:e[2].packs}:{});if(GA&&window.gtag&&e[1])gtag("event",e[1],e[2]?{value:e[2].value,currency:"USD",items:[{item_id:"pack10",item_name:"Story Pips 10-pack",quantity:e[2].packs}]}:{})}}
 function load(){if(window.tsOn)return;window.tsOn=1;
 if(GA){var s=document.createElement("script");s.async=1;s.src="https://www.googletagmanager.com/gtag/js?id="+GA;document.head.appendChild(s);window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};gtag("js",new Date());gtag("config",GA)}
 if(PX){!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");fbq("init",PX);fbq("track","PageView")}
@@ -234,8 +234,8 @@ ${extra}})();</script>`;
 }
 
 function page(env, { title, desc, body, banner = "", path = "/", ld = [], track = "" }) {
-  const app = env.APP_NAME || "Tapsakes";
-  const base = `https://${env.CANONICAL_HOST || "tapsakes.com"}`;
+  const app = env.APP_NAME || "Story Pips";
+  const base = `https://${env.CANONICAL_HOST || "storypips.com"}`;
   const canonical = base + path;
   const org = { "@context": "https://schema.org", "@type": "Organization", name: app, url: base, logo: `${base}/icon-512.png`, email: env.SUPPORT_CONTACT || undefined, sameAs: env.FACEBOOK_URL ? [env.FACEBOOK_URL] : undefined };
   const site = { "@context": "https://schema.org", "@type": "WebSite", name: app, url: base };
@@ -249,7 +249,7 @@ function page(env, { title, desc, body, banner = "", path = "/", ld = [], track 
 <meta property="og:image" content="${base}/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${base}/og.jpg">
 ${ldTags}
-<meta name="theme-color" content="#7B2D3B"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3"><link rel="apple-touch-icon" href="/icon-180.png?v=3">
+<meta name="theme-color" content="#1F3A5F"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3"><link rel="apple-touch-icon" href="/icon-180.png?v=3">
 ${FONTS}<style>${CSS}${IDEAS_CSS}${GALLERY_CSS}</style></head><body>
 <nav><div class="w"><a class="brand" href="/">${LOGO}${esc(app)}</a>
   <div class="links"><a href="/gallery">Gallery</a><a href="/#ideas">Ideas</a><a href="/#how">How it works</a><a href="/my">My stories</a><a class="cta" href="/#shop">Shop</a></div></div></nav>
@@ -303,7 +303,7 @@ function setOptions(env) {
 }
 
 function shopSection(env, interest = "general") {
-  const app = env.APP_NAME || "Tapsakes";
+  const app = env.APP_NAME || "Story Pips";
   const opts = setOptions(env), one = parseFloat(opts[0].price);
   const anyLive = !PRE && opts.some((o) => o.link);
   const card = (o) => {
@@ -331,7 +331,7 @@ function shopSection(env, interest = "general") {
 function safeBlock() {
   return `<div class="safe"><h3>Your stories are safe</h3><div class="safe-g">
     <div><b>🔒 Locked in for good</b><span>After 24 hours, no one can record over a story. Not a curious grandchild, not anyone.</span></div>
-    <div><b>📧 Saved to your email</b><span>Every story is tied to your email, so you can find them all at tapsakes.com/my on any phone.</span></div>
+    <div><b>📧 Saved to your email</b><span>Every story is tied to your email, so you can find them all at storypips.com/my on any phone.</span></div>
     <div><b>📥 Keep your own copy</b><span>Download any of your stories to your phone or computer with one tap, so a copy lives with your family too.</span></div>
     <div><b>☁️ Backed up</b><span>Stories are stored with Cloudflare and backed up separately, so one problem can't erase them.</span></div>
   </div></div>`;
@@ -364,7 +364,7 @@ function stepsSection(app) {
   <div class="center"><div class="eyebrow">How it works</div><h2>Tap, talk, done</h2>
   <p class="lead">If you can take a phone call, you can record a story. Big buttons, simple steps, nothing to install.</p></div>
   <div class="how-split">
-    <div class="how-photo"><picture><source srcset="/img/coin-in-hand.webp" type="image/webp"><img src="/img/coin-in-hand.jpg" alt="A story coin being peeled out of the keepsake folder" width="1000" height="750" loading="lazy"></picture></div>
+    <div class="how-photo"><picture><source srcset="/img/coin-in-hand.webp" type="image/webp"><img src="/img/coin-in-hand.jpg" alt="Inside the Story Pips folder: simple steps on the left, 10 Story Pips and 2 album labels on the right" width="1000" height="750" loading="lazy"></picture></div>
     <div class="steps3 col">
       <div class="step"><div class="n" style="background:var(--teal)">1</div><h3>Tap a coin</h3><p>Hold your phone on any coin from the folder. The recorder opens. No app, no codes.</p></div>
       <div class="step"><div class="n" style="background:var(--orange)">2</div><h3>Tell the story</h3><p>Press the big round button and talk. Listen back, trim it, and save it with your email. You get 24 hours to redo it, then it's locked in for good.</p></div>
@@ -373,7 +373,7 @@ function stepsSection(app) {
   </div></div></section>`;
 }
 
-// Example pages (Mosaic Moments layouts, used with permission) with a Tapsake added. Images live in /public/gallery.
+// Example pages (Mosaic Moments layouts, used with permission) with a Story Pip added. Images live in /public/gallery.
 const GALLERY = [
   ["thanksgiving", "Thanksgiving 2021", "Dad's famous strawberry crepes, in his words"],
   ["blessing-day", "Blessing Day", "A message from Mom and Dad on her big day"],
@@ -388,8 +388,8 @@ const GALLERY_CSS = `.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:1
 .credit{font-size:14px;color:var(--muted);margin-top:18px}.credit a{color:var(--teal-d)}
 dialog.lb{border:0;padding:0;border-radius:18px;max-width:min(92vw,820px);background:#fff}dialog.lb::backdrop{background:rgba(30,20,20,.7)}dialog.lb img{display:block;width:100%;height:auto}dialog.lb p{margin:0;padding:12px 16px;font-size:16px}dialog.lb button{position:absolute;top:8px;right:8px;border:0;background:#fff;border-radius:99px;width:40px;height:40px;font-size:22px;cursor:pointer}`;
 function gallery(limit = GALLERY.length) {
-  return `<div class="gal">${GALLERY.slice(0, limit).map(([k, t, d]) => `<button type="button" data-full="/gallery/${k}.jpg" data-cap="${esc(t)}: ${esc(d)}"><img src="/gallery/${k}-sm.jpg" alt="${esc(t)} scrapbook page with a Tapsakes story coin" loading="lazy" width="520" height="520"><b>${esc(t)}</b><span>${esc(d)}</span></button>`).join("")}</div>
-  <p class="credit">Example pages by <a href="https://www.mosaicmoments.com/" target="_blank" rel="noopener">Mosaic Moments</a>, shown with a Tapsakes story coin added.</p>
+  return `<div class="gal">${GALLERY.slice(0, limit).map(([k, t, d]) => `<button type="button" data-full="/gallery/${k}.jpg" data-cap="${esc(t)}: ${esc(d)}"><img src="/gallery/${k}-sm.jpg" alt="${esc(t)} scrapbook page with a Story Pips story coin" loading="lazy" width="520" height="520"><b>${esc(t)}</b><span>${esc(d)}</span></button>`).join("")}</div>
+  <p class="credit">Example pages by <a href="https://www.mosaicmoments.com/" target="_blank" rel="noopener">Mosaic Moments</a>, shown with a Story Pips story coin added.</p>
   <dialog class="lb" id="lb"><button type="button" aria-label="Close" onclick="this.closest('dialog').close()">×</button><img alt=""><p></p></dialog>
   <script>(function(){var d=document.getElementById("lb");document.querySelectorAll(".gal button").forEach(function(b){b.onclick=function(){d.querySelector("img").src=b.dataset.full;d.querySelector("p").textContent=b.dataset.cap;d.showModal()}});d.onclick=function(e){if(e.target===d)d.close()}})();</script>`;
 }
@@ -398,7 +398,7 @@ export function galleryPage(env) {
   const body = `<section><div class="w center"><div class="eyebrow">Gallery</div><h1 style="font-size:46px">See it on real pages</h1>
   <p class="lead">One small coin, and the page tells its own story. Tap any page to see it bigger.</p>${gallery()}
   <p style="margin-top:30px"><a class="btn orange" href="/#shop">${PRE ? "Join the launch list" : "Shop the set"}</a></p></div></section>`;
-  return page(env, { title: "Gallery: Tapsakes on real scrapbook pages | Tapsakes", desc: "Examples of Tapsakes audio story coins on real scrapbook pages.", body, path: "/gallery" });
+  return page(env, { title: "Gallery: Story Pips on real scrapbook pages | Story Pips", desc: "Examples of Story Pips audio story coins on real scrapbook pages.", body, path: "/gallery" });
 }
 
 function ideasGrid(exclude) {
@@ -441,11 +441,11 @@ const HOME_FAQ = [
     ["Can I change a story later?", "For 24 hours after you save it, yes. Tap the coin and choose “Redo this story.” After that it’s locked in for good, so no one can ever record over it by accident."],
     ["Do the coins need batteries or charging?", "Never. The phone powers the coin for the moment it's being tapped, the same way a contactless payment card works."],
     ["What can I stick them on?", "Paper, cardstock, wood, plastic, glass and fabric-covered boards. Metal blocks the signal, so put the coin on a non-metal spot or a small card instead."],
-    ["What if I get a new phone?", "Your stories are saved to your email, not your phone. On any phone, go to tapsakes.com/my and sign in with a code we email you."],
+    ["What if I get a new phone?", "Your stories are saved to your email, not your phone. On any phone, go to storypips.com/my and sign in with a code we email you."],
     ["Can I give coins as a gift?", "Yes. Each coin stands on its own. Whoever saves the first story on a coin owns it, so you can hand blank coins to anyone."],
-    ["How long will my stories stay online?", "There are no monthly fees, and stories stay up as long as Tapsakes is running. Every story is backed up every night."],
+    ["How long will my stories stay online?", "There are no monthly fees, and stories stay up as long as Story Pips is running. Every story is backed up every night."],
     ["Can I keep my own copy of a story?", "Yes. On your My stories page, tap “Save a copy” next to any story to download the audio file to your phone or computer."],
-    ["What happens if Tapsakes ever shuts down?", "We'd post a notice on this website and email customers with as much warning as we can, so you have time to save a copy of every story."],
+    ["What happens if Story Pips ever shuts down?", "We'd post a notice on this website and email customers with as much warning as we can, so you have time to save a copy of every story."],
     ["Who can hear my stories?", "Anyone who taps the coin. Story links are random and hidden from search engines, but they aren't password protected, so don't record anything you need kept private. Saved stories lock 24 hours after saving, and then no one can change them."],
     ["What if a coin stops working?", "Email us a photo and we'll mail you a free replacement."],
     ["Are the coins safe around little kids?", "Coins are small parts and can be a choking hazard. Keep them away from children under 3, and place them on pages and keepsakes out of reach of babies and toddlers."],
@@ -464,7 +464,7 @@ const PROMPTS_CTA = `<section class="prompts-cta"><div class="w center">
 export async function landing(req, env) {
   const url = new URL(req.url);
   const demo = await getDemo(env);
-  const app = env.APP_NAME || "Tapsakes";
+  const app = env.APP_NAME || "Story Pips";
   const body = `
 <header class="hero"><div class="w">
   <div>
@@ -475,7 +475,7 @@ export async function landing(req, env) {
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
     ${offerStrip(env)}
   </div>
-  <div class="hero-photo"><video class="hero-vid" muted loop playsinline preload="none" poster="/video/tap-to-hear-poster.jpg" aria-label="A coin is peeled from the folder, placed by a photo, and tapped with a phone to play a story"></video><script>(function(){if(!matchMedia("(min-width:901px)").matches)return;var v=document.querySelector(".hero-vid");v.src="/video/tap-to-hear.mp4";v.play().catch(function(){})})()</script><picture class="hero-pic"><source srcset="/img/cover.webp" type="image/webp"><img src="/img/cover.jpg" alt="Tapsakes keepsake folder with a gold heart, Memories you can hear" width="900" height="1200" fetchpriority="high"></picture></div>
+  <div class="hero-photo"><!-- Hero video paused until it is re-shot with the Story Pips design. --><picture class="hero-pic"><source srcset="/img/cover.webp" type="image/webp"><img src="/img/cover.jpg" alt="Story Pips keepsake folder: blue watercolor flowers, A story in every heart" width="900" height="1200" fetchpriority="high"></picture></div>
 </div></header>
 
 ${stepsSection(app)}
@@ -523,7 +523,7 @@ export async function industryPage(req, env, slug) {
   const ind = bySlug(slug);
   if (!ind) return null;
   const url = new URL(req.url);
-  const app = env.APP_NAME || "Tapsakes";
+  const app = env.APP_NAME || "Story Pips";
   const waitlist = ind.product === "waitlist";
   const faqs = [...ind.faqs, ["Do the people listening need an app?", "No. They tap with their phone and the story opens in the web browser."], ["How long can a story be?", "Up to 5 minutes per coin."]];
   const body = `
@@ -583,7 +583,7 @@ const STORY_PROMPTS = [
 ];
 
 function promptsPage(env) {
-  const app = env.APP_NAME || "Tapsakes";
+  const app = env.APP_NAME || "Story Pips";
   const body = `<section><div class="w" style="max-width:720px">
   <div class="center"><div class="eyebrow">Your free list</div><h1 style="font-size:40px">10 questions to ask Mom or Dad</h1>
   <p class="lead">Ask one at a time, let them wander, and press record. The best stories usually come after the first answer.</p></div>
@@ -609,7 +609,7 @@ export async function notify(req, env) {
 
 // Printable large-print insert: two half-letter (5.5 x 8.5 in) guides per letter sheet.
 export function insertSheet(req, env) {
-  const app = esc(env.APP_NAME || "Tapsakes");
+  const app = esc(env.APP_NAME || "Story Pips");
   const host = esc(new URL(req.url).host);
   const one = `<div class="ins">
     <div class="top">${LOGO}<b>${app}</b><span>Every page has a story</span></div>
@@ -630,7 +630,7 @@ export function insertSheet(req, env) {
     <div class="help"><b>Need help?</b> Visit <b>${host}/help</b><br><small>Keep your pack card somewhere safe. It's the key to changing your stories.</small></div>
   </div>`;
   const doc = `<!doctype html><html><head><meta charset="utf-8"><title>${app} pack insert</title>${FONTS}<style>
-  :root{--teal:#7B2D3B;--teal-d:#5E1F2B;--orange:#A87B3D;--green:#5E7A66;--purple:#3F5A4A}
+  :root{--teal:#1F3A5F;--teal-d:#152A46;--orange:#B08A3E;--green:#5E7A66;--purple:#3F5A4A}
   @page{size:letter landscape;margin:0}
   body{margin:0;font-family:Mulish,sans-serif;color:#2f3338}
   .sheet{width:11in;height:8.5in;display:flex}
@@ -658,7 +658,7 @@ const LEGAL = {
     <ul>
       <li><b>Your stories.</b> The audio you record or upload, plus the title and "told by" name you type in.</li>
       <li><b>Your email and sign-in.</b> When you save a story, we ask for your email and send a code to confirm it. That email is your account, so you can find your stories on any phone. We save a small cookie on your phone so you stay signed in.</li>
-      <li><b>Your email,</b> if you join our launch list or email us. We only use it to reply and to send Tapsakes news, and you can unsubscribe anytime.</li>
+      <li><b>Your email,</b> if you join our launch list or email us. We only use it to reply and to send Story Pips news, and you can unsubscribe anytime.</li>
       <li><b>Order details,</b> like your name and shipping address, when you buy. Payments are handled by our payment processor. We never see or store your full card number.</li>
       <li><b>Basic technical logs</b> kept by our hosting provider to keep the service running and secure, and a simple count of how many times each story is played.</li>
     </ul>
@@ -667,7 +667,7 @@ const LEGAL = {
     <h3>How we use it</h3>
     <p>To run ${app}: storing and playing your stories, shipping your order, and answering your questions. We don't sell your information.</p>
     <h3 id="cookies">Analytics and ads cookies</h3>
-    <p>On our shop pages (not on story pages), we ask before using Google Analytics and the Meta (Facebook) Pixel. If you tap OK, they set cookies that tell us which pages and ads bring visitors, and let us show Tapsakes ads to people who visited. If you tap No thanks, they don't load. You can change your choice anytime with "Cookie settings" at the bottom of any shop page. Story pages and the recorder never load these tools.</p>
+    <p>On our shop pages (not on story pages), we ask before using Google Analytics and the Meta (Facebook) Pixel. If you tap OK, they set cookies that tell us which pages and ads bring visitors, and let us show Story Pips ads to people who visited. If you tap No thanks, they don't load. You can change your choice anytime with "Cookie settings" at the bottom of any shop page. Story pages and the recorder never load these tools.</p>
     <h3>Where it's stored</h3>
     <p>Stories and account information are stored with our cloud hosting provider, Cloudflare, in the United States.</p>
     <h3>Removing your stories</h3>
@@ -718,12 +718,12 @@ const LEGAL = {
 };
 
 export function legalPage(req, env, which) {
-  const app = esc(env.APP_NAME || "Tapsakes");
-  const contact = env.SUPPORT_CONTACT || "help@tapsakes.com";
+  const app = esc(env.APP_NAME || "Story Pips");
+  const contact = env.SUPPORT_CONTACT || "help@storypips.com";
   const mail = `<a href="mailto:${esc(contact)}">${esc(contact)}</a>`;
   const [title, body] = LEGAL[which];
   return page(env, {
-    title: `${title} | ${env.APP_NAME || "Tapsakes"}`, desc: `${title} for ${env.APP_NAME || "Tapsakes"} tap-to-play audio story coins.`, path: `/${which}`,
+    title: `${title} | ${env.APP_NAME || "Story Pips"}`, desc: `${title} for ${env.APP_NAME || "Story Pips"} tap-to-play audio story coins.`, path: `/${which}`,
     body: `<section style="padding-top:56px"><div class="w legal" style="max-width:760px">
       <div class="eyebrow">${app}</div><h1 style="font-size:44px">${esc(title)}</h1>
       <p class="muted" style="color:var(--muted)">Last updated December 9, 2026</p>${body(app, mail)}</div></section>
@@ -742,7 +742,7 @@ export function thanksPage(req, env) {
   <p><a class="btn orange" href="/notify-prompts">See 10 story prompts</a></p>
 </div></section>`;
   const track = `var k="ts_thanks_"+location.search;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}tsTrack("Purchase","purchase",{value:${parseFloat(price)},packs:${n}});`;
-  return page(env, { title: "Thank you | Tapsakes", desc: "Order received.", body, path: "/thanks", track });
+  return page(env, { title: "Thank you | Story Pips", desc: "Order received.", body, path: "/thanks", track });
 }
 export function promptsList(env) { return promptsPage(env); }
 
@@ -759,15 +759,15 @@ const money = (n) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: n 
 const BULK_CSS = `.btiers{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-top:40px}
 @media(max-width:980px){.btiers{grid-template-columns:repeat(2,1fr)}}@media(max-width:520px){.btiers{grid-template-columns:1fr}}
 .btier{background:#fff;border:2px solid var(--line);border-radius:20px;padding:22px 18px;position:relative;text-align:center}
-.btier.best{border-color:var(--burgundy,#7B2D3B)}
+.btier.best{border-color:var(--burgundy,#1F3A5F)}
 .btier .q{font-family:Fraunces,serif;font-size:34px;font-weight:700;color:var(--ink)}.btier .q span{display:block;font-family:Mulish,sans-serif;font-size:15px;font-weight:600;color:var(--muted)}
-.btier .e{font-size:26px;font-weight:800;color:#7B2D3B;margin-top:12px}.btier .e span{font-size:15px;font-weight:600;color:var(--muted)}
+.btier .e{font-size:26px;font-weight:800;color:#1F3A5F;margin-top:12px}.btier .e span{font-size:15px;font-weight:600;color:var(--muted)}
 .btier .t{color:var(--muted);margin-top:4px;font-size:16px}
 .btier .badge{position:absolute;top:-13px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;padding:4px 10px}
 .bex{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:24px;padding:32px;margin-top:20px;text-align:left}
 @media(max-width:820px){.bex{grid-template-columns:1fr}}
 .bex table{width:100%;border-collapse:collapse;font-size:18px}.bex td{padding:10px 0;border-bottom:1px solid var(--line)}.bex td:last-child{text-align:right;font-weight:700}
-.bex tr.tot td{border-bottom:0;font-size:22px;color:#7B2D3B}
+.bex tr.tot td{border-bottom:0;font-size:22px;color:#1F3A5F}
 .buses{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:34px;text-align:left}@media(max-width:900px){.buses{grid-template-columns:1fr 1fr}}@media(max-width:520px){.buses{grid-template-columns:1fr}}
 .buses.two-ways{grid-template-columns:1fr 1fr;max-width:900px;margin-left:auto;margin-right:auto}@media(max-width:620px){.buses.two-ways{grid-template-columns:1fr}}
 .buse{background:#fff;border-radius:18px;padding:22px;border:1px solid var(--line)}.buse b{display:block;font-size:19px;margin-bottom:6px}.buse p{margin:0;color:var(--muted);font-size:16px}
@@ -786,7 +786,7 @@ const BULK_FAQ = [
 
 export function bulkPage(req, env) {
   const url = new URL(req.url);
-  const app = env.APP_NAME || "Tapsakes";
+  const app = env.APP_NAME || "Story Pips";
   const sent = url.searchParams.has("sent");
   const tiers = BULK_TIERS.map((t) => `<div class="btier${t.best ? " best" : ""}">${t.best ? `<div class="badge">Popular</div>` : ""}<div class="q">${t.qty.toLocaleString("en-US")}<span>coins</span></div><div class="e">$${t.each.toFixed(2)}<span> each</span></div><div class="t">${money(t.qty * t.each)} total</div></div>`).join("");
   const ex = BULK_TIERS.find((t) => t.qty === 500);
@@ -803,7 +803,7 @@ export function bulkPage(req, env) {
     <h2>Two ways to buy</h2>
     <div class="buses two-ways">
       <div class="buse"><b>Individual packs: 10, 20 or 30 coins</b><p>For families and personal keepsakes. Give every coin its own story, or put the same story on all of them. From $2.00 a coin. <a href="/#shop">See packs</a></p></div>
-      <div class="buse" style="border-color:#7B2D3B"><b>Bulk: 100 to 2,000+ coins, one story</b><p>For authors, events, businesses and groups. One recording plays on every coin. From $0.75 a coin.</p></div>
+      <div class="buse" style="border-color:#1F3A5F"><b>Bulk: 100 to 2,000+ coins, one story</b><p>For authors, events, businesses and groups. One recording plays on every coin. From $0.75 a coin.</p></div>
     </div>
   </div></section>
 
@@ -886,10 +886,10 @@ export async function bulkQuote(req, env) {
   return new Response(null, { status: 303, headers: { Location: "/bulk?sent=1#quote" } });
 }
 
-// Landing page for the Mosaic Moments insert cards and emails: tapsakes.com/mm
+// Landing page for the Mosaic Moments insert cards and emails: storypips.com/mm
 export function mosaicPage(req, env) {
   const url = new URL(req.url);
-  const app = env.APP_NAME || "Tapsakes";
+  const app = env.APP_NAME || "Story Pips";
   const code = env.MOSAIC_CODE || "MOSAIC20";
   const body = `
 <header class="hero"><div class="w">
@@ -901,7 +901,7 @@ export function mosaicPage(req, env) {
     <div class="actions"><a class="btn orange" href="${PRE ? "#notify" : "#shop"}">${PRE ? "Join the launch list" : "Shop the set"}</a><a class="btn alt" href="#how">See how it works</a></div>
     <div class="trust"><span>Thin enough for album pages</span><span>Photo-safe, acid-free adhesive</span><span>No batteries</span></div>
   </div>
-  <div class="hero-photo"><picture><source srcset="/img/coin-in-hand.webp" type="image/webp"><img src="/img/coin-in-hand.jpg" alt="A story coin being peeled from the keepsake folder" width="1000" height="750"></picture></div>
+  <div class="hero-photo"><picture><source srcset="/img/coin-in-hand.webp" type="image/webp"><img src="/img/coin-in-hand.jpg" alt="Inside the Story Pips folder with 10 Story Pips and 2 album labels" width="1000" height="750"></picture></div>
 </div></header>
 
 <section class="feat" id="watch"><div class="w center"><div class="eyebrow">See it work</div><h2>Peel, place, tap, listen</h2>

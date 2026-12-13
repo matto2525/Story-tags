@@ -3,15 +3,19 @@ main = "src/index.js"
 compatibility_date = "2024-11-01"
 workers_dev = true
 
+# storypips.com is the main address. tapsakes.com stays attached forever: early test coins and printed
+# cards point at it, and the worker 301-redirects it to storypips.com (same path).
 routes = [
+  { pattern = "storypips.com", custom_domain = true },
+  { pattern = "www.storypips.com", custom_domain = true },
   { pattern = "tapsakes.com", custom_domain = true },
   { pattern = "www.tapsakes.com", custom_domain = true }
 ]
 
 [vars]
-APP_NAME = "Tapsakes"
+APP_NAME = "Story Pips"
 # Main web address. Other addresses (www, workers.dev) redirect here.
-CANONICAL_HOST = "tapsakes.com"
+CANONICAL_HOST = "storypips.com"
 # Cloudflare Web Analytics (privacy-friendly visitor counts)
 ANALYTICS_TOKEN = "a54232fa276a46c1b8476c8eea0b80bc"
 # Ads and analytics (load only after the visitor taps OK on the cookie banner). Leave empty to turn off.
@@ -22,7 +26,7 @@ PRELAUNCH = "1"
 FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61597346583506"
 # Max recording length in seconds
 MAX_SECONDS = "300"
-# Shown on the help page, e.g. "help@tapsakes.com or (555) 555-5555"
+# Shown on the help page, e.g. "help@storypips.com or (555) 555-5555"
 SUPPORT_CONTACT = "help@tapsakes.com"
 # Store: prices shown on the website, and Stripe Payment Link URLs for the Buy buttons.
 # Leave BUY_URL_* empty to show a "notify me" email signup instead.

@@ -1,4 +1,4 @@
-// Tapsakes: tap an NFC sticker on a keepsake, hear the story behind it.
+// Story Pips: tap an NFC sticker on a keepsake, hear the story behind it.
 import { landing, notify, insertSheet, industryPage, legalPage, thanksPage, promptsList, galleryPage, mosaicPage, setFlags, bulkPage, bulkQuote } from "./marketing.js";
 import { OG_JPG } from "./og.js";
 import { HEART } from "./brand.js";
@@ -38,7 +38,8 @@ export default {
 async function route(req, env) {
   const url = new URL(req.url);
   // Send www and the old workers.dev address to the main domain, so sign-ins stay in one place.
-  if (env.CANONICAL_HOST && url.hostname !== env.CANONICAL_HOST && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
+  // The Stripe webhook is answered on any host: Stripe does not follow redirects.
+  if (env.CANONICAL_HOST && url.hostname !== env.CANONICAL_HOST && url.hostname !== "localhost" && url.hostname !== "127.0.0.1" && !url.pathname.startsWith("/api/stripe/")) {
     url.hostname = env.CANONICAL_HOST; url.protocol = "https:"; url.port = "";
     return Response.redirect(url.toString(), req.method === "GET" || req.method === "HEAD" ? 301 : 308);
   }
@@ -224,8 +225,8 @@ async function loginStart(req, env) {
   const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000, code = String(n).padStart(6, "0");
   await env.DB.prepare("INSERT OR REPLACE INTO email_codes (email, code_hash, expires, tries, sent_at) VALUES (?,?,?,0,?)")
     .bind(email, await sha256(email + "|" + code), now() + 15 * 60000, now()).run();
-  const sent = await sendMail(env, email, `${code} is your Tapsakes code`,
-    `Your Tapsakes code is ${code}\n\nType it on the page you have open. It works for 15 minutes.\n\nIf you didn't ask for this, you can ignore this email.\n\nTapsakes`);
+  const sent = await sendMail(env, email, `${code} is your Story Pips code`,
+    `Your Story Pips code is ${code}\n\nType it on the page you have open. It works for 15 minutes.\n\nIf you didn't ask for this, you can ignore this email.\n\nStory Pips`);
   if (!sent && env.DEV_LOGIN_CODES === "1") return json({ ok: true, dev_code: code }); // local testing only
   if (!sent) return json({ error: "We couldn't send the email right now. Please try again in a few minutes." }, 503);
   return json({ ok: true });
@@ -295,8 +296,8 @@ async function myStories(req, env) {
       <button class="mini" data-src="/a/${t.id}?v=${t.updated_at}" aria-label="Play">▶</button></li>`).join("");
   return html(env, "My stories", `
     <div class="center"><h1>My stories</h1><p class="muted">${esc(user.email)}</p></div>
-    <div class="card">${tags.length ? `<ul class="list">${items}</ul>` : `<p class="muted center">No stories yet. Tap a new Tapsakes coin with your phone to record one.</p>`}</div>
-    <div class="card"><h2>Add a story</h2><p class="muted small">Tap any new Tapsakes coin with your phone. It opens the recorder. Each coin holds one story. You can redo it for 24 hours, then it's locked in for good.</p></div>
+    <div class="card">${tags.length ? `<ul class="list">${items}</ul>` : `<p class="muted center">No stories yet. Tap a new Story Pip with your phone to record one.</p>`}</div>
+    <div class="card"><h2>Add a story</h2><p class="muted small">Tap any new Story Pip with your phone. It opens the recorder. Each coin holds one story. You can redo it for 24 hours, then it's locked in for good.</p></div>
     <p class="center small"><a href="/logout">Sign out</a></p>
     <script>let cur=null,btn=null;const au=new Audio();au.onended=()=>{if(btn)btn.textContent='▶'};
     document.querySelectorAll('.mini').forEach(b=>b.onclick=()=>{if(btn===b&&!au.paused){au.pause();b.textContent='▶';return}
@@ -428,7 +429,7 @@ function fmtDate(ms) {
 /* ---------------- layout ---------------- */
 
 const CSS = `
-:root{--teal:#7B2D3B;--teal-d:#5E1F2B;--orange:#A87B3D;--green:#5E7A66;--purple:#3F5A4A;--ink:#2B2623;--muted:#5b6068;--line:#E8DFD0;--bg:#FBF7F0}
+:root{--teal:#1F3A5F;--teal-d:#152A46;--orange:#B08A3E;--green:#5E7A66;--purple:#3F5A4A;--ink:#2B2623;--muted:#5b6068;--line:#E8DFD0;--bg:#FBF7F0}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font-family:Mulish,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;line-height:1.55;font-size:18px}
@@ -436,7 +437,7 @@ a{color:var(--teal-d)}
 .wrap{max-width:560px;margin:0 auto;padding:20px 18px 48px}
 header.top{display:flex;align-items:center;gap:10px;padding:14px 18px;background:#fff;border-bottom:1px solid var(--line)}
 header.top a{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
-.brand{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:21px;color:#7B2D3B}
+.brand{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-weight:600;font-size:26px;color:#1F3A5F}
 .logo i{width:9px;height:9px;border-radius:2px;display:block}
 .logo{flex:none;display:block}
 h1{font-family:Fraunces,Georgia,serif;font-weight:500;font-size:31px;line-height:1.2;margin:6px 0 10px;letter-spacing:-.2px}
@@ -496,10 +497,10 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 `;
 
 function html(env, title, body, status = 200, extraHead = "") {
-  const app = env.APP_NAME || "Tapsakes";
+  const app = env.APP_NAME || "Story Pips";
   const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#7B2D3B">
+<meta name="theme-color" content="#1F3A5F">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png?v=3">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3">
@@ -507,9 +508,9 @@ function html(env, title, body, status = 200, extraHead = "") {
 <title>${esc(title)} · ${esc(app)}</title>
 <meta name="description" content="${esc(app)} tap-to-play audio story coins. Record a story once, and anyone who taps it with a phone hears it. No app needed.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Mulish:wght@300;400;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Mulish:wght@300;400;700;900&display=swap" rel="stylesheet">
 <style>${CSS}</style>${extraHead}</head><body>
-<header class="top"><a href="${"/"}">${HEART(30, "#7B2D3B", "logo")}<span class="brand">${esc(app)}</span></a></header>
+<header class="top"><a href="${"/"}">${HEART(30, "#1F3A5F", "logo")}<span class="brand">${esc(app)}</span></a></header>
 <main class="wrap">${body}</main>
 <footer><a href="/help" style="font-weight:700">Need help? Tap here</a><br>${esc(app)} · Every page has a story</footer>
 ${env.ANALYTICS_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${env.ANALYTICS_TOKEN}"}'></script>` : ""}</body></html>`;
@@ -534,7 +535,7 @@ async function home(req, env) {
   return html(env, "Home", `
   ${mosaicTiles(24, 3)}
   <div class="center"><h1>Every page has a story</h1>
-  <p class="muted">Tap a Tapsake with your phone to hear the story behind it.</p></div>
+  <p class="muted">Tap a Story Pip with your phone to hear the story behind it.</p></div>
   <div class="card">
     <h2>How it works</h2>
     <ol class="steps">
@@ -600,7 +601,7 @@ async function tagPage(req, env, id) {
 }
 
 function playerPage(env, tag, isOwner, saved, unlockMsg, acct, redoOpen) {
-  const title = tag.title || "A Tapsakes story";
+  const title = tag.title || "A Story Pips story";
   const body = `
   ${saved ? `<div class="ok center">Your story is saved! Anyone who taps this ${acct ? "coin" : "tag"} will hear it.</div>` : ""}
   ${mosaicTiles(24, seedFrom(tag.id))}
@@ -616,14 +617,14 @@ function playerPage(env, tag, isOwner, saved, unlockMsg, acct, redoOpen) {
   <div class="bar" id="bar"><div id="fill"></div></div>
   <div class="times"><span id="cur">0:00</span><span id="dur">${fmtTime(tag.duration)}</span></div>
   <p class="center small muted" style="margin-top:18px">Recorded ${fmtDate(tag.updated_at)}</p>
-  ${!isOwner && env.SUPPORT_CONTACT && /@/.test(env.SUPPORT_CONTACT) ? `<p class="center small" style="margin-top:4px"><a class="muted" href="mailto:${esc(env.SUPPORT_CONTACT.match(/[^\s,;]+@[^\s,;]+/)[0])}?subject=${encodeURIComponent("Report story " + tag.id)}&body=${encodeURIComponent("Story link: https://" + (env.CANONICAL_HOST || "tapsakes.com") + "/t/" + tag.id + "\n\nWhat's wrong with this story?\n")}">Report this story</a></p>` : ""}
+  ${!isOwner && env.SUPPORT_CONTACT && /@/.test(env.SUPPORT_CONTACT) ? `<p class="center small" style="margin-top:4px"><a class="muted" href="mailto:${esc(env.SUPPORT_CONTACT.match(/[^\s,;]+@[^\s,;]+/)[0])}?subject=${encodeURIComponent("Report story " + tag.id)}&body=${encodeURIComponent("Story link: https://" + (env.CANONICAL_HOST || "storypips.com") + "/t/" + tag.id + "\n\nWhat's wrong with this story?\n")}">Report this story</a></p>` : ""}
   ${isOwner && acct ? `<div class="card"><h2>You made this story</h2><p class="muted small">Only you see this box. Everyone else just sees the play button.</p>
     ${redoOpen ? `<p>You can redo this story until <b>${esc(redoOpen)}</b> (Arizona time). After that it's locked in for good.</p>
     <a class="btn ghost block" href="/t/${tag.id}/record?edit=1">Redo this story</a><div style="height:10px"></div>`
     : `<p><b>&#128274; Locked in for good.</b> This story can't be recorded over or replaced.</p>`}
     <a class="btn ghost block" href="/a/${tag.id}?dl=1">Save a copy to my phone</a><div style="height:10px"></div><a class="btn block" href="/my">See all my stories</a></div>` : ""}
   ${!isOwner && acct ? `<div class="card center" style="margin-top:22px"><p style="margin:0 0 6px;font-weight:700">Want to hear your family's voices next to your photos too?</p>
-    <p class="small muted" style="margin:0 0 12px">Tapsakes coins play a recorded story when you tap them. No app needed.</p>
+    <p class="small muted" style="margin:0 0 12px">Story Pips play a recorded story when you tap them. No app needed.</p>
     <a class="btn ghost block" href="/?ref=player">Make one for your family</a></div>` : ""}
   ${isOwner && !acct ? `<div class="card"><h2>You made this story</h2><p class="muted small">Only you see this box, because this phone is signed in to your pack. Everyone else just sees the play button.</p>
     ${tag.locked ? `<p><b>&#128274; Locked.</b> This story is safe and can't be recorded over.</p>
@@ -651,7 +652,7 @@ function playerPage(env, tag, isOwner, saved, unlockMsg, acct, redoOpen) {
 
 function helpPage(req, env) {
   const support = env.SUPPORT_CONTACT || "";
-  return html(env, "How to use Tapsakes: simple guide", `<div class="help">
+  return html(env, "How to use Story Pips: simple guide", `<div class="help">
   <div class="center"><h1>Simple guide</h1><p class="muted">Everything you need to listen to and record stories.</p></div>
 
   <div class="card"><h2>To listen to a story</h2>
@@ -693,7 +694,7 @@ function helpPage(req, env) {
     <ul>
       <li><b>Can I change a story?</b> For 24 hours after you save it, yes: tap the coin and choose <b>Redo this story</b>. After that it's locked in for good, so no one can record over it.</li>
       <li><b>Do listeners need an app or the code?</b> No. Anyone can tap and listen. Only you can change your stories.</li>
-      <li><b>New phone?</b> Go to <a href="/my">tapsakes.com/my</a> and sign in with your email.</li>
+      <li><b>New phone?</b> Go to <a href="/my">storypips.com/my</a> and sign in with your email.</li>
       <li><b>Lost your card?</b> Keep a photo of it on your phone. ${support ? `For help, contact ${esc(support)}.` : ""}</li>
     </ul></div>
 
@@ -862,8 +863,8 @@ async function recordPage(req, env, id) {
     const g=c.getContext('2d'),d=buf.getChannelData(0),step=Math.max(1,Math.floor(d.length/(w/3))),a=sS()/buf.duration*w,b=sE()/buf.duration*w;
     let peak=0.01;for(let i=0;i<d.length;i+=Math.max(1,Math.floor(d.length/5000)))peak=Math.max(peak,Math.abs(d[i]));
     for(let x=0;x<w;x+=3){const st=Math.floor(x/w*d.length);let m=0;for(let j=0;j<step&&st+j<d.length;j++)m=Math.max(m,Math.abs(d[st+j]));
-      const bh=Math.max(2*dpr,m/peak*(h-8*dpr));g.fillStyle=(x>=a&&x<=b)?'#7B2D3B':'#cfd6da';g.fillRect(x,(h-bh)/2,2*dpr,bh)}
-    g.fillStyle='#A87B3D';g.fillRect(a-1*dpr,0,3*dpr,h);g.fillRect(b-2*dpr,0,3*dpr,h);
+      const bh=Math.max(2*dpr,m/peak*(h-8*dpr));g.fillStyle=(x>=a&&x<=b)?'#1F3A5F':'#cfd6da';g.fillRect(x,(h-bh)/2,2*dpr,bh)}
+    g.fillStyle='#B08A3E';g.fillRect(a-1*dpr,0,3*dpr,h);g.fillRect(b-2*dpr,0,3*dpr,h);
   }
   $('tStart').oninput=()=>upd('tStart');$('tEnd').oninput=()=>upd('tEnd');window.addEventListener('resize',draw);
   $('playSel').onclick=()=>{const p=$('preview');p.currentTime=sS();stopAt=sE();p.play()};
@@ -1042,7 +1043,7 @@ async function streamAudio(req, env, id) {
   const base = { "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=3600", ETag: head.httpEtag };
   if (new URL(req.url).searchParams.get("dl") === "1") {
     const ext = type.includes("wav") ? "wav" : type.includes("webm") ? "webm" : type.includes("mpeg") ? "mp3" : "m4a";
-    const name = (tag.title || "Tapsakes story").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) || "Tapsakes story";
+    const name = (tag.title || "Story Pips story").replace(/[^\w\- ]+/g, "").trim().slice(0, 60) || "Story Pips story";
     base["Content-Disposition"] = `attachment; filename="${name}.${ext}"`;
   }
 
@@ -1099,7 +1100,7 @@ async function packDashboard(req, env) {
       ${t.audio_key ? `<button class="mini" data-src="/a/${t.id}?v=${t.updated_at}" aria-label="Play">▶</button>` : ""}</li>`).join("");
   const grid = Array.from({ length: pack.size }, (_, i) => `<i class="${i < used ? ["t", "o", "g", "p"][i % 4] : ""}"></i>`).join("");
   return html(env, "My pack", `
-    <div class="center"><h1>My ${esc(env.APP_NAME || "Tapsakes")}</h1><p class="muted">Pack ${esc(fmtPack(pack.code))}</p></div>
+    <div class="center"><h1>My ${esc(env.APP_NAME || "Story Pips")}</h1><p class="muted">Pack ${esc(fmtPack(pack.code))}</p></div>
     <div class="mosaic" style="grid-template-columns:repeat(10,1fr);max-width:300px">${grid}</div>
     ${/^Bulk/.test(pack.batch || "") ? `<p class="center"><b>One story on every sticker.</b> ${esc((pack.batch.match(/x(\d+)$/) || [])[1] ? Number(pack.batch.match(/x(\d+)$/)[1]).toLocaleString("en-US") + " stickers play" : "Your stickers play")} this story. Change it anytime and they all update.</p>` : `<p class="center"><b>${used}</b> of ${pack.size} tags used · <b>${left}</b> left</p>`}
     <div class="card">
@@ -1148,12 +1149,12 @@ async function ensureRecovery(env) {
 const EMAIL_RE = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/i;
 const maskEmail = (e) => { const [u, d] = String(e).split("@"); return (u.length <= 2 ? u[0] + "*" : u.slice(0, 2) + "*".repeat(Math.min(6, u.length - 2))) + "@" + d; };
 function recoveryText(origin, codes) {
-  return `Here ${codes.length > 1 ? "are your Tapsakes pack codes" : "is your Tapsakes pack code"}:\n\n${codes.map((c) => `${fmtPack(c)}\nOpen your pack: ${origin}/p/${c}`).join("\n\n")}\n\nKeep this email somewhere safe. Anyone with this code can record and change your stories.\n\nIf you didn't ask for this, you can ignore this email.\n\nTapsakes`;
+  return `Here ${codes.length > 1 ? "are your Story Pips pack codes" : "is your Story Pips pack code"}:\n\n${codes.map((c) => `${fmtPack(c)}\nOpen your pack: ${origin}/p/${c}`).join("\n\n")}\n\nKeep this email somewhere safe. Anyone with this code can record and change your stories.\n\nIf you didn't ask for this, you can ignore this email.\n\nStory Pips`;
 }
 // Sends email through Brevo (brevo.com) when the BREVO_API_KEY secret is set, or Resend (RESEND_API_KEY) as a fallback.
-// Returns true if it sent. From address: MAIL_FROM_EMAIL (default help@tapsakes.com), name: MAIL_FROM_NAME (default Tapsakes).
+// Returns true if it sent. From address: MAIL_FROM_EMAIL (default help@tapsakes.com), name: MAIL_FROM_NAME (default Story Pips).
 async function sendMail(env, to, subject, text) {
-  const fromEmail = env.MAIL_FROM_EMAIL || "help@tapsakes.com", fromName = env.MAIL_FROM_NAME || "Tapsakes";
+  const fromEmail = env.MAIL_FROM_EMAIL || "help@tapsakes.com", fromName = env.MAIL_FROM_NAME || "Story Pips";
   try {
     if (env.BREVO_API_KEY) {
       const r = await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -1213,11 +1214,11 @@ async function recoverSend(req, env) {
   const { results } = await env.DB.prepare("SELECT code FROM packs WHERE email = ? AND merged_into IS NULL LIMIT 10").bind(email).all();
   if (results.length) {
     const codes = results.map((r) => r.code), origin = new URL(req.url).origin;
-    const sent = await sendMail(env, email, "Your Tapsakes pack code", recoveryText(origin, codes));
+    const sent = await sendMail(env, email, "Your Story Pips pack code", recoveryText(origin, codes));
     await env.DB.prepare("INSERT INTO recovery_requests (email, codes, created_at, sent) VALUES (?,?,?,?)").bind(email, codes.join(","), now(), sent ? 1 : 0).run();
   }
   // Same answer either way, so no one can use this page to check which emails have packs.
-  return html(env, "Lost your card?", recoverForm("If that email is saved on a Tapsakes pack, your code is on its way. Check your inbox and spam folder.", true));
+  return html(env, "Lost your card?", recoverForm("If that email is saved on a Story Pips pack, your code is on its way. Check your inbox and spam folder.", true));
 }
 
 async function adminMakeCodes(req, env) {
@@ -1242,7 +1243,7 @@ async function adminCodesCsv(req, env) {
   const batch = url.searchParams.get("batch") || "";
   const { results } = await env.DB.prepare("SELECT code FROM tag_codes WHERE batch = ? ORDER BY rowid").bind(batch).all();
   const host = env.CANONICAL_HOST || url.host;
-  return csv([["number", "code", "url"]].concat(results.map((r, i) => [i + 1, r.code, `https://${host}/t/${r.code}`])), `tapsakes-tag-urls-${batch.replace(/[^\w-]+/g, "-")}.csv`);
+  return csv([["number", "code", "url"]].concat(results.map((r, i) => [i + 1, r.code, `https://${host}/t/${r.code}`])), `storypips-tag-urls-${batch.replace(/[^\w-]+/g, "-")}.csv`);
 }
 
 async function adminRecoveryDone(req, env) {
@@ -1409,7 +1410,7 @@ async function adminHome(req, env) {
     ${recov.length ? `<div class="card"><h2>Lost pack codes to email</h2>
       <p class="small muted">${env.BREVO_API_KEY || env.RESEND_API_KEY ? "These didn't send automatically. Send them by hand, then tap Sent." : "Automatic emails are off until a BREVO_API_KEY secret is set. Tap Email to send the code from your mail app, then tap Sent."}</p>
       <table>${recov.map((r) => `<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.email)}<br><span class="small muted">${esc(r.codes)}</span></td>
-        <td><a class="btn ghost" href="mailto:${esc(r.email)}?subject=${encodeURIComponent("Your Tapsakes pack code")}&body=${encodeURIComponent(recoveryText(origin, r.codes.split(",")))}">Email</a>
+        <td><a class="btn ghost" href="mailto:${esc(r.email)}?subject=${encodeURIComponent("Your Story Pips pack code")}&body=${encodeURIComponent(recoveryText(origin, r.codes.split(",")))}">Email</a>
         <form method="post" action="/admin/recovery?token=${tok}" style="display:inline"><input type="hidden" name="id" value="${r.id}"><button class="btn ghost">Sent</button></form></td></tr>`).join("")}</table></div>` : ""}
 
     <div class="card" id="testing"><h2>Testing</h2>
@@ -1498,13 +1499,13 @@ async function adminCards(req, env) {
   const { results: packs } = one
     ? await env.DB.prepare("SELECT * FROM packs WHERE code = ?").bind(one).all()
     : await env.DB.prepare("SELECT * FROM packs WHERE COALESCE(batch,'') = ? ORDER BY created_at, code").bind(batch).all();
-  const app = esc(env.APP_NAME || "Tapsakes");
+  const app = esc(env.APP_NAME || "Story Pips");
   const origin = url.origin;
   if (url.searchParams.get("style") === "labels") return codeLabels(packs, batch, origin.replace(/^http:\/\/(?!localhost)/, "https://"), app);
   const cards = packs.map((p) => `
     <div class="pc">
       <div class="pc-l">
-        <div class="pc-brand">${HEART(18, "#7B2D3B", "logo")}${app}</div>
+        <div class="pc-brand">${HEART(18, "#1F3A5F", "logo")}${app}</div>
         <div class="pc-sub">${p.size} tags · Every page has a story</div>
         <ol>
           <li>Stick a tag on your page</li>
@@ -1516,10 +1517,10 @@ async function adminCards(req, env) {
       <div class="pc-r"><div class="qr" data-url="${esc(origin)}/start"></div><div class="pc-scan">scan, then type your code</div></div>
     </div>`).join("");
   const page = `<!doctype html><html><head><meta charset="utf-8"><title>Pack cards · ${esc(batch)}</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Mulish:wght@300;400;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Mulish:wght@300;400;700;900&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
   <style>
-  :root{--teal:#7B2D3B;--orange:#A87B3D;--green:#5E7A66;--purple:#3F5A4A}
+  :root{--teal:#1F3A5F;--orange:#B08A3E;--green:#5E7A66;--purple:#3F5A4A}
   body{font-family:Mulish,sans-serif;margin:0;padding:20px;color:#3b3f45}
   .bar{margin-bottom:16px}.bar button{font:700 15px Mulish;padding:10px 18px;border-radius:99px;border:0;background:var(--teal);color:#fff;cursor:pointer}
   .sheet{display:grid;grid-template-columns:repeat(2,3.5in);gap:0;justify-content:start}
@@ -1530,7 +1531,7 @@ async function adminCards(req, env) {
   .logo{flex:none;display:block}
   .pc-sub{font-size:7pt;color:#7a7f87;margin:1px 0 4px}
   ol{margin:0;padding-left:13px;font-size:7.5pt;line-height:1.35}
-  .pc-code{margin-top:auto;font-weight:700;font-size:15pt;letter-spacing:2px;color:#5E1F2B}
+  .pc-code{margin-top:auto;font-weight:700;font-size:15pt;letter-spacing:2px;color:#152A46}
   .pc-r{width:1.05in;display:flex;flex-direction:column;align-items:center;justify-content:center}
   .qr svg,.qr img{width:1in;height:1in;display:block}
   .pc-scan{font-size:6.5pt;color:#7a7f87;margin-top:2px}
@@ -1554,12 +1555,12 @@ function codeLabels(packs, batch, origin, app) {
   <style>
   @page{size:letter;margin:0}
   body{font-family:Mulish,sans-serif;margin:0;color:#33373d}
-  .bar{padding:14px 20px;font-size:14px}.bar button{font:800 15px Mulish;padding:10px 18px;border-radius:99px;border:0;background:#7B2D3B;color:#fff;cursor:pointer}
+  .bar{padding:14px 20px;font-size:14px}.bar button{font:800 15px Mulish;padding:10px 18px;border-radius:99px;border:0;background:#1F3A5F;color:#fff;cursor:pointer}
   .sheet{width:8.5in;padding:.5in .1875in 0;box-sizing:border-box;display:grid;grid-template-columns:repeat(3,2.625in);grid-auto-rows:1in;column-gap:.125in}
   .lb{width:2.625in;height:1in;box-sizing:border-box;padding:.1in .12in;display:flex;align-items:center;gap:.1in;overflow:hidden}
   .lb:nth-child(30n){page-break-after:always}
   .qr svg{width:.78in;height:.78in;display:block}
-  .tx{min-width:0}.br{font-size:7.5pt;font-weight:800}.cd{font-size:15pt;font-weight:800;letter-spacing:1.5px;color:#5E1F2B;line-height:1.15}.sm{font-size:6.5pt;color:#7a7f87}
+  .tx{min-width:0}.br{font-size:7.5pt;font-weight:800}.cd{font-size:15pt;font-weight:800;letter-spacing:1.5px;color:#152A46;line-height:1.15}.sm{font-size:6.5pt;color:#7a7f87}
   @media screen{.lb{outline:1px dashed #ddd}}
   @media print{.bar{display:none}}
   </style></head><body>
@@ -1598,12 +1599,12 @@ function csv(rows, name) {
 /* ---------------- home-screen icon ---------------- */
 
 function manifest(env) {
-  const app = env.APP_NAME || "Tapsakes";
+  const app = env.APP_NAME || "Story Pips";
   // display "browser" keeps the home-screen shortcut in the normal browser, so the
   // pack sign-in is shared with what opens when someone taps a tag.
   return new Response(JSON.stringify({
     name: app, short_name: app, start_url: "/pack", display: "browser",
-    background_color: "#F6EFE3", theme_color: "#7B2D3B",
+    background_color: "#F6EFE3", theme_color: "#1F3A5F",
     icons: [{ src: "/icon-180.png", sizes: "180x180", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png" }],
   }), { headers: { "Content-Type": "application/manifest+json" } });
 }
@@ -1612,7 +1613,7 @@ function icon(b64, type = "image/png") {
   return new Response(bin, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400" } });
 }
 function sitemap(env) {
-  const base = `https://${env.CANONICAL_HOST || "tapsakes.com"}`;
+  const base = `https://${env.CANONICAL_HOST || "storypips.com"}`;
   const paths = ["/", "/gallery", ...INDUSTRIES.map((i) => `/for/${i.slug}`), "/help", "/privacy", "/terms", "/shipping"];
   const day = "2026-12-08";
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${base}${p}</loc><lastmod>${day}</lastmod><priority>${p === "/" ? "1.0" : p.startsWith("/for/") ? "0.8" : "0.4"}</priority></url>`).join("\n")}\n</urlset>\n`;
@@ -1808,7 +1809,7 @@ async function adminOrders(req, env) {
     <h1>Orders</h1>
     <p class="muted small">Unused pack codes ready to ship: <b>${free10}</b> ten-packs, <b>${free20}</b> twenty-packs. <a href="/admin?token=${tok}">Back to admin</a></p>
     <div class="card"><h2>Stripe auto-import</h2>
-      ${(await stripeSecret(env)) ? `<p class="small ok">Connected. Paid orders appear here by themselves.${(await getSetting(env, "stripe_last_event")) ? ` Last message from Stripe: ${esc(await getSetting(env, "stripe_last_event"))}.` : " No messages from Stripe yet."}</p>` : `<p class="small muted">Not connected yet. In Stripe, add a webhook to <b>https://tapsakes.com/api/stripe/webhook</b> for the event <b>checkout.session.completed</b>, then paste its signing secret here.</p>`}
+      ${(await stripeSecret(env)) ? `<p class="small ok">Connected. Paid orders appear here by themselves.${(await getSetting(env, "stripe_last_event")) ? ` Last message from Stripe: ${esc(await getSetting(env, "stripe_last_event"))}.` : " No messages from Stripe yet."}</p>` : `<p class="small muted">Not connected yet. In Stripe, add a webhook to <b>https://storypips.com/api/stripe/webhook</b> for the event <b>checkout.session.completed</b>, then paste its signing secret here.</p>`}
       <form method="post" action="/admin/orders?token=${tok}" class="row" style="align-items:center"><input type="hidden" name="action" value="whsec">
         <input type="password" name="whsec" placeholder="whsec_..." autocomplete="off"><button class="btn" style="flex:0 0 auto">Save</button></form></div>
     <div class="card"><h2>Add an order</h2>
@@ -1887,7 +1888,7 @@ function adminEncode(req, env) {
   })();
 }
 
-const FAV_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#7B2D3B"/><g fill="#F6EFE3"><rect x="11.1" y="22" width="4.6" height="16.0" rx="2.3"/><rect x="17.3" y="15" width="4.6" height="27.5" rx="2.3"/><rect x="23.5" y="13" width="4.6" height="34.0" rx="2.3"/><rect x="29.7" y="18" width="4.6" height="33.5" rx="2.3"/><rect x="35.9" y="13" width="4.6" height="34.0" rx="2.3"/><rect x="42.1" y="15" width="4.6" height="27.5" rx="2.3"/><rect x="48.3" y="22" width="4.6" height="16.0" rx="2.3"/></g></svg>`;
+const FAV_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1F3A5F"/><g fill="#F6EFE3"><rect x="11.1" y="22" width="4.6" height="16.0" rx="2.3"/><rect x="17.3" y="15" width="4.6" height="27.5" rx="2.3"/><rect x="23.5" y="13" width="4.6" height="34.0" rx="2.3"/><rect x="29.7" y="18" width="4.6" height="33.5" rx="2.3"/><rect x="35.9" y="13" width="4.6" height="34.0" rx="2.3"/><rect x="42.1" y="15" width="4.6" height="27.5" rx="2.3"/><rect x="48.3" y="22" width="4.6" height="16.0" rx="2.3"/></g></svg>`;
 const FAV_32 = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADTklEQVR4AexVW0iTYRh+/n8qlgcssFAwTYOwNbSi8BCFZIUaRZdeWFGgdKLEC8tBaWREQlcRFUFlFBTY6cKyujULtAw1QrvQDouJ6WzqmJv/3/d+c3POz/2bOq/62ft97+F5n/fh+w+T4XVVp2TGGfXZNcb1OU1GQ47ZaMhVF8YYF3EybprhNRIeAVWG3ILxmKguyPI5SNIuQFqBBbsYF3EybppBs9zUXECVPnu3BDQyS3QXQrXTDGaNbhHyGcPWZZDkO6Ea6If3dvW67OWyTlEPShIS/ABDUmKnkOiQ5AMyJDUrJBMCIWWzZYYLSkBmUR5SNxtY2/Qf5TIKtk9PakdZMnvik/3hdGFh2LhvJ1ZlpGPlmmQUVZZhf/Vp6MLDPW2Eodyes0c5hrDUQ3kPSORIUrIsynvnUjbpUVBxBHuNxxAZHcVLkTFR0IXpuE+LLiIclCOfMISlHuqlnD/TFBAZE8373TsPJpfSe3UovVs3GU1tS2LdPS7BU5WZnqaAmS2uTEJ6GuJXJyE+NQmJzHdlg1+FAoiw/MUt5JUVz8pot456ajbriMf3dfJPlIC4iNO3RrFQwNptW7A0Lhb6HTmEmZfp83M5V1rWBiGPUIBt2MrBznEH3+ez2EfGePv4mI3vvotQgC8olPF/AcITUBSFn7o6ufNgjouqqrxTVVw7D7wWoYBvLZ8w0PcLrU+avKBzc1sbXnGu7uY2IYFQwOCP37hZUoG2Z2+ETcEkiYO4LCazsE0owBtp7umFw2ZH3+cv3mm//s/Obt5j7unzi6OipgC6FdeLT6HBeJXwAdmjyiugHurVatAUQAQjgxYoExOgneIx9qFyOpzkcnPaHRgdGgY9cH/7B6ZhOcDPEpAAd/+f7yY8KL+I+uPnoXq9IeTfP1mDh6w2ZOpHMFdQAoi4t60TJMT9iaUc+ZTr/dhFYVAms2MTP54aNHQ73l6rBxkdvwZcWKbZdALtwmoAyQ+PG0EWAHQ2SLsMCXMWgPlebLasOJQbjMfCbLF/FpotX/76vpc90ocXezqgHqLZMg2u7Wx5yv4qCpmZKA6l0QxmhbUd757THC6AnEsdzS8jrKN6KMoFqOprpjC4F5pIBOZKqf2ck3HTDJrlygP/AAAA//9WcJvCAAAABklEQVQDAMSzSH4HSMtAAAAAAElFTkSuQmCC";
 
 /* ---------------- admin stats ---------------- */
@@ -1909,7 +1910,7 @@ function dayBars(days, map, opts = {}) {
   const bars = vals.map((v, i) => {
     const h = v ? Math.max(3, (v / max) * (H - 4)) : 0, x = i * (bw + gap);
     const label = `${new Date(days[i] + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}: ${fmt(v)}`;
-    return `<g class="bar"><rect x="${x.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" fill="transparent"><title>${label}</title></rect>${h ? `<path d="M${x.toFixed(1)},${H} v-${(h - 3).toFixed(1)} q0,-3 3,-3 h${(bw - 6).toFixed(1)} q3,0 3,3 v${(h - 3).toFixed(1)} z" fill="#7B2D3B"><title>${label}</title></path>` : ""}</g>`;
+    return `<g class="bar"><rect x="${x.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" fill="transparent"><title>${label}</title></rect>${h ? `<path d="M${x.toFixed(1)},${H} v-${(h - 3).toFixed(1)} q0,-3 3,-3 h${(bw - 6).toFixed(1)} q3,0 3,3 v${(h - 3).toFixed(1)} z" fill="#1F3A5F"><title>${label}</title></path>` : ""}</g>`;
   }).join("");
   const first = new Date(days[0] + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   return `<svg viewBox="0 -18 ${W} ${H + 40}" width="100%" role="img" aria-label="${esc(opts.name || "")} per day, last ${days.length} days" style="display:block">
