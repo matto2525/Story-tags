@@ -1152,9 +1152,9 @@ function recoveryText(origin, codes) {
   return `Here ${codes.length > 1 ? "are your Story Pips pack codes" : "is your Story Pips pack code"}:\n\n${codes.map((c) => `${fmtPack(c)}\nOpen your pack: ${origin}/p/${c}`).join("\n\n")}\n\nKeep this email somewhere safe. Anyone with this code can record and change your stories.\n\nIf you didn't ask for this, you can ignore this email.\n\nStory Pips`;
 }
 // Sends email through Brevo (brevo.com) when the BREVO_API_KEY secret is set, or Resend (RESEND_API_KEY) as a fallback.
-// Returns true if it sent. From address: MAIL_FROM_EMAIL (default help@tapsakes.com), name: MAIL_FROM_NAME (default Story Pips).
+// Returns true if it sent. From address: MAIL_FROM_EMAIL (default help@storypips.com), name: MAIL_FROM_NAME (default Story Pips).
 async function sendMail(env, to, subject, text) {
-  const fromEmail = env.MAIL_FROM_EMAIL || "help@tapsakes.com", fromName = env.MAIL_FROM_NAME || "Story Pips";
+  const fromEmail = env.MAIL_FROM_EMAIL || "help@storypips.com", fromName = env.MAIL_FROM_NAME || "Story Pips";
   try {
     if (env.BREVO_API_KEY) {
       const r = await fetch("https://api.brevo.com/v3/smtp/email", {
