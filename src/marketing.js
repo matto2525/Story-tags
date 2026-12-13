@@ -101,7 +101,7 @@ section{padding:84px 0}
 .hero-photo{max-width:480px;margin:0 auto;width:100%}.hero-vid{display:none}@media(min-width:901px){.hero-photo:has(.hero-vid){max-width:none}.hero-vid{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16);background:#efe7dc}.hero-vid~.hero-pic{display:none}.watch{display:none}}@media(max-width:900px){.hero-photo{max-width:320px}}.hero-photo img{display:block;width:100%;height:auto;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16)}
 .how-split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;margin-top:34px}@media(max-width:860px){.how-split{grid-template-columns:1fr}}
 .how-photo img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(60,30,30,.12)}.steps3.col{display:flex;flex-direction:column;gap:16px;margin:0}
-.demo-vid{display:block;width:100%;max-width:960px;margin:30px auto 0;border-radius:18px;box-shadow:0 18px 50px rgba(60,30,30,.14);background:#efe7dc;aspect-ratio:16/9}
+.demo-vid{display:block;width:100%;height:auto;max-width:960px;margin:30px auto 0;border-radius:18px;box-shadow:0 18px 50px rgba(60,40,30,.12);background:#F7F0E6}
 .hero-art{position:relative;height:520px;max-width:520px;width:100%;margin:0 auto}
 @media(max-width:520px){.hero-art{height:420px}}
 /* scrapbook page */
@@ -482,7 +482,7 @@ ${stepsSection(app)}
 
 <section class="feat watch" id="watch"><div class="w center"><div class="eyebrow">See it work</div><h2>Peel, place, tap, listen</h2>
   <p class="lead">Each coin comes in the keepsake folder. Place it beside a photo, and anyone who taps it hears the story.</p>
-  <video class="demo-vid" autoplay muted loop playsinline preload="metadata" poster="/video/tap-to-hear-poster.jpg" aria-label="A coin is peeled from the folder, placed by a photo, and tapped with a phone to play a story"><source src="/video/tap-to-hear.mp4" type="video/mp4"></video>
+  <picture><source media="(max-width:700px)" srcset="/img/how-it-works-m.webp" type="image/webp"><source media="(max-width:700px)" srcset="/img/how-it-works-m.jpg"><source srcset="/img/how-it-works.webp" type="image/webp"><img class="demo-vid" src="/img/how-it-works.jpg" alt="How Story Pips work: 1 peel a coin from the folder, 2 place it beside a photo, 3 hold any phone to it, 4 hear the story with no app" width="1920" height="1080" loading="lazy"></picture>
 </div></section>
 
 <section id="gallery"><div class="w center"><div class="eyebrow">Gallery</div><h2>See it on real pages</h2><p class="lead">One small coin, and the page tells its own story.</p>${gallery()}</div></section>
@@ -905,7 +905,7 @@ export function mosaicPage(req, env) {
 </div></header>
 
 <section class="feat" id="watch"><div class="w center"><div class="eyebrow">See it work</div><h2>Peel, place, tap, listen</h2>
-  <video class="demo-vid" autoplay muted loop playsinline preload="metadata" poster="/video/tap-to-hear-poster.jpg" aria-label="A coin is placed by a photo and tapped with a phone to play a story"><source src="/video/tap-to-hear.mp4" type="video/mp4"></video>
+  <picture><source media="(max-width:700px)" srcset="/img/how-it-works-m.webp" type="image/webp"><source media="(max-width:700px)" srcset="/img/how-it-works-m.jpg"><source srcset="/img/how-it-works.webp" type="image/webp"><img class="demo-vid" src="/img/how-it-works.jpg" alt="How Story Pips work: 1 peel a coin from the folder, 2 place it beside a photo, 3 hold any phone to it, 4 hear the story with no app" width="1920" height="1080" loading="lazy"></picture>
 </div></section>
 
 ${stepsSection(app)}
