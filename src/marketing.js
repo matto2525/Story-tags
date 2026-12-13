@@ -221,15 +221,15 @@ footer .w{display:flex;flex-wrap:wrap;gap:18px;align-items:center}footer .w div:
 `;
 
 const SEO = {
-  scrapbooks: ["Audio Story Coins for Scrapbooks & Photo Albums", "Add a tap-to-play audio story coin to any scrapbook page. Record the story behind the photos once, and anyone who taps it with a phone hears it. No app."],
+  scrapbooks: ["Audio Story Coins for Scrapbooks & Photo Albums", "Add an audio story coin you tap with your phone to any scrapbook page. Record the story behind the photos once, and anyone who taps it with a phone hears it. No app."],
   memorials: ["Voice Memorial Coins for Photos, Urns & Memory Boxes", "Keep a loved one's voice with their photo, urn or memory box. Record stories or upload a saved voicemail, and family taps with a phone to listen."],
-  heirlooms: ["Record the Story Behind Family Heirlooms", "Tap-to-play coins that keep the story with the heirloom: recipe boxes, quilts, watches, furniture and family Bibles. Record once, hear it for years."],
+  heirlooms: ["Record the Story Behind Family Heirlooms", "Story coins you tap with a phone that keep the story with the heirloom: recipe boxes, quilts, watches, furniture and family Bibles. Record once, hear it for years."],
   family: ["Recordable Storybook Coins for Grandparents", "Record yourself reading a picture book and add a coin inside the cover. Grandkids tap it with a phone to hear you read at bedtime. No app."],
   weddings: ["Audio Story Coins for Wedding Albums & Guest Books", "Put your vows, toasts and blessings right on the album page. Guests and family tap with a phone to hear them. Great for audio guest books too."],
   "memory-care": ["Family Voice Messages for Senior Living & Memory Care", "Familiar voices on photo boards, memory boxes and life-story books. Families record, and anyone taps with a phone to listen. No batteries, no app."],
   holidays: ["Voice Message Coins for Ornaments, Cards & Gifts", "Add a recorded message to a Christmas ornament, card or gift tag. Whoever you give it to taps it with a phone to hear your voice. No app needed."],
   "baby-books": ["Audio Story Coins for Baby Books & Nursery Keepsakes", "Add a first laugh, a lullaby or a message from Grandma to any baby book page. Tap with a phone to hear it. No app, no batteries."],
-  veterans: ["Record Veterans' Stories for Shadow Boxes, Flags & Photos", "Let veterans and families tell what the medals and photos mean. Add a tap-to-play coin to a shadow box or flag case and record the story."],
+  veterans: ["Record Veterans' Stories for Shadow Boxes, Flags & Photos", "Let veterans and families tell what the medals and photos mean. Add a story coin you tap with a phone to a shadow box or flag case and record the story."],
 };
 
 function jsonLd(obj) { return `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>`; }
@@ -345,7 +345,7 @@ function shopSection(env, interest = "general") {
   <p class="lead">A rose keepsake folder holding 10 story coins and 2 album labels. Tap, record, and place each coin beside a photo.</p>
   <div class="shopgrid">
     <div class="shopimg"><picture><source srcset="/img/inside.webp" type="image/webp"><img src="/img/inside.jpg" alt="Inside the ${esc(app)} keepsake folder: instructions on the left, 10 story coins and 2 album label coins on the right" width="1200" height="900" loading="lazy"></picture>
-      <ul class="incl"><li>10 story coins that play a voice when tapped</li><li>2 album label coins: "This album has stories you can hear"</li><li>Rose keepsake folder with step-by-step instructions inside</li><li>No app, no codes. Tap a coin and record</li><li>Free US shipping</li></ul><p class="note" style="margin:6px 0 0">Sales tax is added at checkout where required. Small parts: not for children under 3.</p></div>
+      <ul class="incl"><li>10 story coins: tap one with a phone to hear its story</li><li>2 album label coins: "This album has stories you can hear"</li><li>Rose keepsake folder with step-by-step instructions inside</li><li>No app, no codes. Tap a coin and record</li><li>Free US shipping</li></ul><p class="note" style="margin:6px 0 0">Sales tax is added at checkout where required. Small parts: not for children under 3.</p></div>
     <div class="opts">${opts.map(card).join("")}
       <p class="note" style="margin:6px 0 0;text-align:left">Saving stories from both sides of the family? Get a set for each grandparent.</p></div>
   </div>
@@ -496,7 +496,7 @@ export async function landing(req, env) {
   <div>
     <div class="eyebrow">Tap a keepsake. Hear its story.</div>
     <h1>Hear their voice <b>right next to the photo</b></h1>
-    <p class="lead">Grandma telling the story behind the photo. Dad's toast at the wedding. ${esc(app)} are small story coins that play a recorded voice when anyone taps them with a phone. No app needed.</p>
+    <p class="lead">Grandma telling the story behind the photo. Dad's toast at the wedding. ${esc(app)} are small story coins you place beside a photo. Tap one with your phone and the recorded voice plays right on your phone. No app needed.</p>
     <div class="actions"><a class="btn orange" href="${PRE ? "#notify" : "#shop"}">${PRE ? "Join the launch list" : "Shop the set"}</a>${demo ? `<button type="button" class="btn alt" onclick="playDemo()">▶ Hear a real story</button>` : `<a class="btn alt" href="#ideas">See ideas</a>`}</div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
     ${offerStrip(env)}
@@ -547,7 +547,7 @@ ${PROMPTS_CTA}
   ${faqBlock(HOME_FAQ)}
 </div></section>
 ${havePack}`;
-  return page(env, { title: `${app} | Audio Story Coins That Play Your Story When Tapped`, desc: `${app} are tap-to-play audio story coins for scrapbooks, photos and keepsakes. Record a story once, and anyone who taps it with a phone hears it in your voice. No app.`, body, banner: joinedBanner(url), path: "/", ld: [faqLd(HOME_FAQ)] });
+  return page(env, { title: `${app} | Story Coins You Tap With Your Phone to Hear the Story`, desc: `${app} are tap-with-your-phone audio story coins for scrapbooks, photos and keepsakes. Record a story once, and anyone who taps it with a phone hears it in your voice. No app.`, body, banner: joinedBanner(url), path: "/", ld: [faqLd(HOME_FAQ)] });
 }
 
 export async function industryPage(req, env, slug) {
@@ -754,7 +754,7 @@ export function legalPage(req, env, which) {
   const mail = `<a href="mailto:${esc(contact)}">${esc(contact)}</a>`;
   const [title, body] = LEGAL[which];
   return page(env, {
-    title: `${title} | ${env.APP_NAME || "Story Pips"}`, desc: `${title} for ${env.APP_NAME || "Story Pips"} tap-to-play audio story coins.`, path: `/${which}`,
+    title: `${title} | ${env.APP_NAME || "Story Pips"}`, desc: `${title} for ${env.APP_NAME || "Story Pips"} audio story coins you tap with your phone.`, path: `/${which}`,
     body: `<section style="padding-top:56px"><div class="w legal" style="max-width:760px">
       <div class="eyebrow">${app}</div><h1 style="font-size:44px">${esc(title)}</h1>
       <p class="muted" style="color:var(--muted)">Last updated December 9, 2026</p>${body(app, mail)}</div></section>
@@ -807,10 +807,10 @@ const BULK_CSS = `.btiers{display:grid;grid-template-columns:repeat(5,1fr);gap:1
 .bform textarea{min-height:96px}.bform .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:520px){.bform .two{grid-template-columns:1fr}}`;
 
 const BULK_FAQ = [
-  ["Do I record a separate story for each coin?", "No. You record or upload one story, and every coin in your order plays it."],
+  ["Do I record a separate story for each coin?", "No. You record or upload one story, and tapping any coin in your order plays it on the phone."],
   ["Can I use a recording I already have?", "Yes. Upload an audio file from a studio session, an audiobook clip, or a voice memo from your phone. Up to 5 minutes."],
   ["Can I change the recording later?", "Yes. Record a new version anytime and every coin updates at once, even ones already given out."],
-  ["Do listeners need an app or an account?", "No. They hold their phone on the coin and it plays in the phone's web browser. iPhone and Android."],
+  ["Do listeners need an app or an account?", "No. They hold their phone on the coin and the story plays in the phone's web browser. iPhone and Android."],
   ["How do the coins come?", "On their backing, packed in a box, ready to peel and stick inside a book cover, on a card, a program or a product."],
   ["Can different groups hear different messages?", "Yes, as a custom order. For example, one message for VIP copies and another for everyone else."],
 ];
@@ -834,7 +834,7 @@ export function bulkPage(req, env) {
     <h2>Two ways to buy</h2>
     <div class="buses two-ways">
       <div class="buse"><b>Individual packs: 10, 20 or 30 coins</b><p>For families and personal keepsakes. Give every coin its own story, or put the same story on all of them. From $2.00 a coin. <a href="/#shop">See packs</a></p></div>
-      <div class="buse" style="border-color:#1F3A5F"><b>Bulk: 100 to 2,000+ coins, one story</b><p>For authors, events, businesses and groups. One recording plays on every coin. From $0.75 a coin.</p></div>
+      <div class="buse" style="border-color:#1F3A5F"><b>Bulk: 100 to 2,000+ coins, one story</b><p>For authors, events, businesses and groups. Tap any coin and the same recording plays on your phone. From $0.75 a coin.</p></div>
     </div>
   </div></section>
 
@@ -849,7 +849,7 @@ export function bulkPage(req, env) {
     <div class="eyebrow">Example</div><h2>An author's book launch</h2>
     <div class="bex">
       <div><p style="font-size:19px;margin-top:0">An author is giving signed copies to the first 500 readers. She records herself reading the prologue and a short thank-you, once. Every copy gets a coin inside the front cover.</p>
-      <p style="font-size:19px">Readers tap the coin and hear her voice. If she wants to add a note when the sequel comes out, she records a new version and all 500 coins play it.</p></div>
+      <p style="font-size:19px">Readers tap the coin and hear her voice. If she wants to add a note when the sequel comes out, she records a new version and anyone who taps one of the 500 coins hears it on their phone.</p></div>
       <table>
         <tr><td>Coins</td><td>500</td></tr>
         <tr><td>Bulk price each</td><td>$${ex.each.toFixed(2)}</td></tr>
@@ -865,8 +865,8 @@ export function bulkPage(req, env) {
     <div class="buses">
       <div class="buse"><b>1. Pick a size</b><p>Choose a quantity below and tell us about your project.</p></div>
       <div class="buse"><b>2. Record it once</b><p>Record on your phone, or upload a file you already have. Up to 5 minutes.</p></div>
-      <div class="buse"><b>3. We ship them ready</b><p>Every coin is set to play your one story, boxed and ready to stick.</p></div>
-      <div class="buse"><b>4. Update anytime</b><p>Record a new version and every coin plays it, even ones already given out.</p></div>
+      <div class="buse"><b>3. We ship them ready</b><p>Every coin is set to open your one story on any phone that taps it, boxed and ready to stick.</p></div>
+      <div class="buse"><b>4. Update anytime</b><p>Record a new version and every coin opens it, even ones already given out.</p></div>
     </div>
   </div></section>
 

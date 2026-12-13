@@ -515,7 +515,7 @@ function html(env, title, body, status = 200, extraHead = "") {
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3">
 <meta name="apple-mobile-web-app-title" content="${esc(app)}">
 <title>${esc(title)} · ${esc(app)}</title>
-<meta name="description" content="${esc(app)} tap-to-play audio story coins. Record a story once, and anyone who taps it with a phone hears it. No app needed.">
+<meta name="description" content="${esc(app)} audio story coins. Record a story once, and anyone who taps the coin with a phone hears it on that phone. No app needed.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Lora:ital,wght@0,600;1,400&family=Mulish:wght@400;700;900&display=swap" rel="stylesheet">
 <style>${CSS}</style>${extraHead}</head><body>
@@ -629,7 +629,7 @@ function playerPage(env, tag, isOwner, saved, unlockMsg, acct, redoOpen) {
     : `<p><b>&#128274; Locked in for good.</b> This story can't be recorded over or replaced.</p>`}
     <a class="btn ghost block" href="/a/${tag.id}?dl=1">Save a copy to my phone</a><div style="height:10px"></div><a class="btn block" href="/my">See all my stories</a></div>` : ""}
   ${!isOwner && acct ? `<div class="card center" style="margin-top:22px"><p style="margin:0 0 6px;font-weight:700">Want to hear your family's voices next to your photos too?</p>
-    <p class="small muted" style="margin:0 0 12px">Story Pips play a recorded story when you tap them. No app needed.</p>
+    <p class="small muted" style="margin:0 0 12px">Tap a Story Pip with your phone and the recorded story plays on your phone. No app needed.</p>
     <a class="btn ghost block" href="/?ref=player">Make one for your family</a></div>` : ""}
   ${isOwner && !acct ? `<div class="card"><h2>You made this story</h2><p class="muted small">Only you see this box, because this phone is signed in to your pack. Everyone else just sees the play button.</p>
     ${tag.locked ? `<p><b>&#128274; Locked.</b> This story is safe and can't be recorded over.</p>
@@ -1106,7 +1106,7 @@ async function packDashboard(req, env) {
   return html(env, "My pack", `
     <div class="center"><h1>My ${esc(env.APP_NAME || "Story Pips")}</h1><p class="muted">Pack ${esc(fmtPack(pack.code))}</p></div>
     <div class="dots">${grid}</div>
-    ${/^Bulk/.test(pack.batch || "") ? `<p class="center"><b>One story on every sticker.</b> ${esc((pack.batch.match(/x(\d+)$/) || [])[1] ? Number(pack.batch.match(/x(\d+)$/)[1]).toLocaleString("en-US") + " stickers play" : "Your stickers play")} this story. Change it anytime and they all update.</p>` : `<p class="center"><b>${used}</b> of ${pack.size} tags used · <b>${left}</b> left</p>`}
+    ${/^Bulk/.test(pack.batch || "") ? `<p class="center"><b>One story on every sticker.</b> ${esc((pack.batch.match(/x(\d+)$/) || [])[1] ? Number(pack.batch.match(/x(\d+)$/)[1]).toLocaleString("en-US") + " stickers open" : "Your stickers open")} this story. Change it anytime and they all update.</p>` : `<p class="center"><b>${used}</b> of ${pack.size} tags used · <b>${left}</b> left</p>`}
     <div class="card">
       ${used ? `<ul class="list">${items}</ul>` : `<p class="muted center">No stories yet. Stick a tag on a page and tap it with your phone to record its story.</p>`}
     </div>

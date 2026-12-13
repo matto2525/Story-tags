@@ -80,7 +80,7 @@ export const INDUSTRIES = [
     uses: [["Family albums", "The people, the places, and the stories nobody wrote down."], ["Travel journals", "What it smelled like, what went wrong, and why you'd go back."], ["Heritage pages", "Explain old photos while you still remember who's who."], ["Yearbooks and memory books", "A message for each season, each year, each milestone."]],
     prompts: ["Who is in this photo, and how are they related to you?", "What happened just before or just after it was taken?", "What were you feeling that day?", "What do you want the person tapping this to know?"],
     note: "Use Story Pips. They're thin and flat, so pages still close and stack.",
-    faqs: [["Will it make my album bulky?", "No. Each coin is a thin, flat circle, and it fits in a corner of a page."], ["Can I put one on every page?", "Yes. Each coin plays its own story. A pack covers 10 pages, and you can get as many packs as you need."]],
+    faqs: [["Will it make my album bulky?", "No. Each coin is a thin, flat circle, and it fits in a corner of a page."], ["Can I put one on every page?", "Yes. Each coin opens its own story on your phone. A pack covers 10 pages, and you can get as many packs as you need."]],
     product: "coins",
   },
   {
@@ -130,7 +130,7 @@ export const INDUSTRIES = [
     uses: [["Photo and memory boards", "Each photo tells who's in it and why it matters."], ["Memory boxes by the door", "Help residents and staff recognize a room, with a familiar voice."], ["Life-story books", "Residents share their own stories for family to keep."], ["Activity programs", "Reminiscence sessions where residents record their memories."]],
     prompts: ["Say who you are and how you're related, by name.", "Share a happy memory you have together.", "Tell them what you're doing this week and when you'll visit.", "Record a favorite song or prayer you share."],
     note: "Families buy the keepsake set. Communities ordering for many residents can email us about larger orders.",
-    faqs: [["Does the resident need a phone?", "No. Staff or visitors tap the tag with their own phone, and it plays right away."], ["Can families add new messages?", "Yes. Each coin holds one story, so add a new coin for each new message. A saved story can be redone for 24 hours, then it's locked in."]],
+    faqs: [["Does the resident need a phone?", "No. Staff or visitors tap the coin with their own phone, and the story plays on that phone right away."], ["Can families add new messages?", "Yes. Each coin holds one story, so add a new coin for each new message. A saved story can be redone for 24 hours, then it's locked in."]],
     product: "coins", bulk: true,
   },
   {
@@ -150,7 +150,7 @@ export const INDUSTRIES = [
     uses: [["Baby books", "First laugh, first word, first time they said your name."], ["Nursery frames", "A lullaby or bedtime blessing they can tap again and again."], ["Messages for later", "A letter in your voice, for them to hear at 18 or on their wedding day."], ["Grandparent welcomes", "Grandma and Grandpa say hello from the very first page."]],
     prompts: ["Tell the story of the day they were born.", "Sing the song you sing at bedtime.", "What do you hope for them?", "Record their own babbling or first words with your phone, then upload it."],
     note: "The coins are thin and flat, so baby books still close. Keep them away from little mouths, like any small item.",
-    faqs: [["Can I upload a recording I already made?", "Yes. On the recording screen, choose Upload an audio file. The sound from a phone video works too."], ["Can I add more as they grow?", "Yes. Each coin plays its own story, so use one per milestone. Get a couple of packs and you have a lot of firsts covered."]],
+    faqs: [["Can I upload a recording I already made?", "Yes. On the recording screen, choose Upload an audio file. The sound from a phone video works too."], ["Can I add more as they grow?", "Yes. Each coin opens its own story, so use one per milestone. Get a couple of packs and you have a lot of firsts covered."]],
     product: "coins",
   },
   {
