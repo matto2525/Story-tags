@@ -123,7 +123,8 @@ section{padding:84px 0}
 @keyframes haRip2{0%,54%{opacity:0;transform:scale(1)}56%{opacity:.9}69%,100%{opacity:0;transform:scale(2.6)}}
 @keyframes haRip3{0%,61%{opacity:0;transform:scale(1)}63%{opacity:.9}76%,100%{opacity:0;transform:scale(2.6)}}
 @keyframes haEq{to{transform:scaleY(1)}}
-@media(prefers-reduced-motion:reduce){.ha *{animation:none!important}.ha-ph,.ha-rip{display:none}.ha-in{opacity:0}}
+@keyframes haInF{0%,22%{opacity:0}30%,88%{opacity:1}96%,100%{opacity:0}}@keyframes haPhF{0%,36%{opacity:0;transform:rotate(-10deg)}44%,80%{opacity:1;transform:rotate(-10deg)}88%,100%{opacity:0;transform:rotate(-10deg)}}
+@media(prefers-reduced-motion:reduce){.ha .hero-pic img,.ha-eq i{animation:none}.ha-rip{display:none}.ha-in{animation-name:haInF}.ha-ph{animation-name:haPhF}}
 .how-split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;margin-top:34px}@media(max-width:860px){.how-split{grid-template-columns:1fr}}
 .how-photo img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(60,30,30,.12)}.steps3.col{display:flex;flex-direction:column;gap:16px;margin:0}
 .demo-vid{display:block;width:100%;height:auto;max-width:960px;margin:30px auto 0;border-radius:18px;box-shadow:0 18px 50px rgba(60,40,30,.12);background:#F7F0E6}
