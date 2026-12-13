@@ -27,7 +27,7 @@ FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61597346583506"
 # Max recording length in seconds
 MAX_SECONDS = "300"
 # Shown on the help page, e.g. "help@storypips.com or (555) 555-5555"
-SUPPORT_CONTACT = "help@tapsakes.com"
+SUPPORT_CONTACT = "help@storypips.com"
 # Store: prices shown on the website, and Stripe Payment Link URLs for the Buy buttons.
 # Leave BUY_URL_* empty to show a "notify me" email signup instead.
 # Keepsake set (Book Folder, 10 story coins + 2 album labels). Add its Stripe Payment Link to BUY_URL_SET.
