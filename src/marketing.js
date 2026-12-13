@@ -99,6 +99,31 @@ section{padding:84px 0}
 .gift2 .gt{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#1F3A5F}.gift2 h3{font-size:22px;margin:8px 0}.gift2 ul{margin:12px 0 0;padding-left:20px}.gift2 li{margin:4px 0}
 .codebox{display:inline-flex;flex-direction:column;gap:2px;margin:18px 0 4px;padding:12px 18px;border:2px dashed #1F3A5F;border-radius:14px;background:#fff}.codebox span{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase}.codebox b{font-size:28px;letter-spacing:.08em;color:#1F3A5F}.codebox small{font-size:13px;color:var(--muted)}
 .hero-photo{max-width:480px;margin:0 auto;width:100%}.hero-vid{display:none}@media(min-width:901px){.hero-photo:has(.hero-vid){max-width:none}.hero-vid{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16);background:#efe7dc}.hero-vid~.hero-pic{display:none}.watch{display:none}}@media(max-width:900px){.hero-photo{max-width:320px}}.hero-photo img{display:block;width:100%;height:auto;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16)}
+/* animated hero: folder opens, phone taps a pip, story plays (10s loop) */
+.ha{position:relative;aspect-ratio:3/4;border-radius:20px;overflow:hidden;box-shadow:0 24px 60px rgba(60,30,30,.16);background:#efe7dc;container-type:inline-size}
+.hero-photo .ha img{box-shadow:none;border-radius:0}
+.ha .hero-pic img{width:100%;height:100%;object-fit:cover;animation:haCov 10s ease-in-out infinite;transform-origin:50% 40%}
+.ha-in{position:absolute;inset:0;overflow:hidden;opacity:0;animation:haIn 10s ease-in-out infinite}
+.hero-photo .ha-in img{position:absolute;width:200%;max-width:none;height:auto;left:-100%;top:-6.25%}
+.ha-rip{position:absolute;left:45.5%;top:40%;width:0;height:0}
+.ha-rip i{position:absolute;left:-9.5cqw;top:-9.5cqw;width:19cqw;height:19cqw;border-radius:50%;border:.9cqw solid #B08A3E;opacity:0;animation:haRip 10s ease-out infinite}
+.ha-rip i:nth-child(2){animation-name:haRip2}.ha-rip i:nth-child(3){animation-name:haRip3}
+.ha-ph{position:absolute;left:28.5%;top:37%;width:34%;aspect-ratio:1/2;background:#1d2430;border-radius:4.5cqw;padding:1.6cqw;box-shadow:0 3cqw 6cqw rgba(20,30,50,.35);transform-origin:50% 0;opacity:0;animation:haPh 10s ease-in-out infinite}
+.ha-sc{height:100%;background:#F6EFE3;border-radius:3.2cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2cqw;padding:2cqw;text-align:center}
+.ha-lg{width:9cqw;height:auto}
+.ha-sc b{font-family:Lora,Georgia,serif;font-size:3.6cqw;line-height:1.2;color:#1F3A5F}
+.ha-sc span{font-size:2.6cqw;font-weight:700;color:#5b6472}
+.ha-eq{display:flex;gap:1cqw;align-items:center;height:8cqw}
+.ha-eq i{width:1.5cqw;height:100%;border-radius:1cqw;background:#1F3A5F;transform:scaleY(.3);animation:haEq .9s ease-in-out infinite alternate}
+.ha-eq i:nth-child(2){animation-delay:-.2s}.ha-eq i:nth-child(3){animation-delay:-.5s}.ha-eq i:nth-child(4){animation-delay:-.1s}.ha-eq i:nth-child(5){animation-delay:-.7s}.ha-eq i:nth-child(6){animation-delay:-.35s}.ha-eq i:nth-child(7){animation-delay:-.6s}
+@keyframes haCov{0%{transform:scale(1)}25%{transform:scale(1.05)}100%{transform:scale(1.05)}}
+@keyframes haIn{0%,22%{opacity:0;transform:scale(1.04)}30%{opacity:1;transform:scale(1)}88%{opacity:1}96%,100%{opacity:0}}
+@keyframes haPh{0%,33%{opacity:0;transform:translate(70%,60%) rotate(-4deg)}44%{opacity:1;transform:translate(0,4%) rotate(-10deg)}48%{transform:translate(0,0) rotate(-10deg)}80%{opacity:1;transform:translate(0,0) rotate(-10deg)}88%,100%{opacity:0;transform:translate(70%,60%) rotate(-4deg)}}
+@keyframes haRip{0%,47%{opacity:0;transform:scale(1)}49%{opacity:.9}62%,100%{opacity:0;transform:scale(2.6)}}
+@keyframes haRip2{0%,54%{opacity:0;transform:scale(1)}56%{opacity:.9}69%,100%{opacity:0;transform:scale(2.6)}}
+@keyframes haRip3{0%,61%{opacity:0;transform:scale(1)}63%{opacity:.9}76%,100%{opacity:0;transform:scale(2.6)}}
+@keyframes haEq{to{transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){.ha *{animation:none!important}.ha-ph,.ha-rip{display:none}.ha-in{opacity:0}}
 .how-split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;margin-top:34px}@media(max-width:860px){.how-split{grid-template-columns:1fr}}
 .how-photo img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 16px 40px rgba(60,30,30,.12)}.steps3.col{display:flex;flex-direction:column;gap:16px;margin:0}
 .demo-vid{display:block;width:100%;height:auto;max-width:960px;margin:30px auto 0;border-radius:18px;box-shadow:0 18px 50px rgba(60,40,30,.12);background:#F7F0E6}
@@ -475,7 +500,12 @@ export async function landing(req, env) {
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
     ${offerStrip(env)}
   </div>
-  <div class="hero-photo"><!-- Hero video paused until it is re-shot with the Story Pips design. --><picture class="hero-pic"><source srcset="/img/cover.webp" type="image/webp"><img src="/img/cover.jpg" alt="Story Pips keepsake folder: blue watercolor flowers, A story in every heart" width="900" height="1200" fetchpriority="high"></picture></div>
+  <div class="hero-photo"><div class="ha" role="img" aria-label="The Story Pips folder opens, a phone taps a navy Story Pip, and Grandma's recorded story starts playing">
+    <picture class="hero-pic"><source srcset="/img/cover.webp" type="image/webp"><img src="/img/cover.jpg" alt="" width="900" height="1200" fetchpriority="high"></picture>
+    <div class="ha-in" aria-hidden="true"><picture><source srcset="/img/inside.webp" type="image/webp"><img src="/img/inside.jpg" alt="" width="1200" height="900" loading="lazy"></picture></div>
+    <div class="ha-rip" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="ha-ph" aria-hidden="true"><div class="ha-sc">${HEART(30, "#1F3A5F", "ha-lg")}<b>Grandma's fishing trip</b><div class="ha-eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span>&#9654; Playing &middot; 0:42</span></div></div>
+  </div></div>
 </div></header>
 
 ${stepsSection(app)}
