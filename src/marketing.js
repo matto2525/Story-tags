@@ -96,10 +96,6 @@ section{padding:84px 0}
 .safe{margin-top:40px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 24px}.safe h3{margin:0 0 12px;font-size:22px}
 .safe-g{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}@media(max-width:900px){.safe-g{grid-template-columns:1fr 1fr}}@media(max-width:520px){.safe-g{grid-template-columns:1fr}}.safe-g b{display:block;font-size:16px;margin-bottom:4px}.safe-g span{font-size:15px;color:var(--muted);line-height:1.45}
 .gift2{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:30px}@media(max-width:860px){.gift2{grid-template-columns:1fr}}.gift2 .g{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px}
-.gift2 .gimg{display:block;margin:-24px -24px 18px;border-radius:18px 18px 0 0;overflow:hidden}.gift2 .gimg img{display:block;width:100%;height:auto;aspect-ratio:3/2}
-.moods{display:grid;grid-template-columns:repeat(6,1fr);gap:18px;margin-top:30px;text-align:left}.moods figure{margin:0;grid-column:span 2;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 8px 24px rgba(60,40,30,.08)}.moods figure:nth-child(-n+2){grid-column:span 3}
-.moods img{display:block;width:100%;height:auto;aspect-ratio:3/2}.moods figcaption{padding:12px 16px 16px;font-size:17px;line-height:1.4}.moods figcaption b{display:block;font-size:18px;color:#1F3A5F}
-@media(max-width:860px){.moods{grid-template-columns:1fr}.moods figure,.moods figure:nth-child(-n+2){grid-column:auto}}
 .gift2 .gt{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#1F3A5F}.gift2 h3{font-size:22px;margin:8px 0}.gift2 ul{margin:12px 0 0;padding-left:20px}.gift2 li{margin:4px 0}
 .codebox{display:inline-flex;flex-direction:column;gap:2px;margin:18px 0 4px;padding:12px 18px;border:2px dashed #1F3A5F;border-radius:14px;background:#fff}.codebox span{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase}.codebox b{font-size:28px;letter-spacing:.08em;color:#1F3A5F}.codebox small{font-size:13px;color:var(--muted)}
 .hero-photo{max-width:480px;margin:0 auto;width:100%}.hero-vid{display:none}@media(min-width:901px){.hero-photo:has(.hero-vid){max-width:none}.hero-vid{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16);background:#efe7dc}.hero-vid~.hero-pic{display:none}.watch{display:none}}@media(max-width:900px){.hero-photo{max-width:320px}}.hero-photo img{display:block;width:100%;height:auto;border-radius:20px;box-shadow:0 24px 60px rgba(60,30,30,.16)}
@@ -371,10 +367,10 @@ function giftSection() {
   return `<section class="feat" id="gift"><div class="w">
   <div class="center"><div class="eyebrow">Gifting</div><h2>Two ways to give it</h2><p class="lead">Either way, the stories end up right next to the photos, in the voice of the person who lived them.</p></div>
   <div class="gift2">
-    <div class="g"><div class="gimg"><picture><source srcset="/img/mood/teacup-sm.webp 640w, /img/mood/teacup.webp 1200w" sizes="(max-width:860px) 92vw, 560px" type="image/webp"><img src="/img/mood/teacup.jpg" srcset="/img/mood/teacup-sm.jpg 640w, /img/mood/teacup.jpg 1200w" sizes="(max-width:860px) 92vw, 560px" alt="Watercolor of hands unwrapping a blue and white teacup, with a gift tag that has a Story Pip on it" width="1200" height="800" loading="lazy"></picture></div><div class="gt">For Mom, Grandma or Grandpa</div><h3>Give them the coins. Get their stories back.</h3>
+    <div class="g"><div class="gt">For Mom, Grandma or Grandpa</div><h3>Give them the coins. Get their stories back.</h3>
       <p>Hand them the folder and ask for the stories only they can tell. They tap a coin with their phone and talk. No app, no passwords, big buttons.</p>
       <ul><li>Great for Mother's Day, birthdays and reunions</li><li>Set one by the phone with a sticky note of story ideas</li><li>The stories save to their email, so they can't get lost</li></ul></div>
-    <div class="g"><div class="gimg"><picture><source srcset="/img/mood/christmas-sm.webp 640w, /img/mood/christmas.webp 1200w" sizes="(max-width:860px) 92vw, 560px" type="image/webp"><img src="/img/mood/christmas.jpg" srcset="/img/mood/christmas-sm.jpg 640w, /img/mood/christmas.jpg 1200w" sizes="(max-width:860px) 92vw, 560px" alt="Watercolor of a Christmas gift with a velvet bow and a paper tag that has a Story Pip on it" width="1200" height="800" loading="lazy"></picture></div><div class="gt">From you and the kids</div><h3>Record it first. Give it ready to play.</h3>
+    <div class="g"><div class="gt">From you and the kids</div><h3>Record it first. Give it ready to play.</h3>
       <p>Record the grandkids saying what they love about Grandma, or tell the story of a favorite photo. Place the coins in an album and give it ready to tap.</p>
       <ul><li>Each coin is locked 24 hours after you save, so it arrives exactly how you made it</li><li>Anyone can listen without an account</li><li>Ships straight to them, free</li></ul></div>
   </div></div></section>`;
@@ -431,9 +427,25 @@ export function galleryPage(env) {
   return page(env, { title: "Gallery: Story Pips on real scrapbook pages | Story Pips", desc: "Examples of Story Pips audio story coins on real scrapbook pages.", body, path: "/gallery" });
 }
 
+// Watercolor illustrations (Dec 15) for the idea cards; cards without one keep their drawn art.
+const IDEA_PHOTO = {
+  scrapbooks: ["scrapbook", "Watercolor of a scrapbook page with seaside photos and a Story Pip beside them"],
+  memorials: ["memorial", "Watercolor of a framed photo of a smiling gardener beside her gloves and a letter with a Story Pip"],
+  heirlooms: ["teacup", "Watercolor of hands unwrapping a blue and white teacup, with a gift tag that has a Story Pip on it"],
+  family: ["baking", "Watercolor of a grandmother and granddaughter baking star cookies beside a recipe card with a Story Pip"],
+  "memory-care": ["grandma", "Watercolor of a grandmother and her daughter looking through a photo album with a Story Pip on the page"],
+  holidays: ["christmas", "Watercolor of a Christmas gift with a velvet bow and a paper tag that has a Story Pip on it"],
+  "baby-books": ["baby", "Watercolor of a baby book with footprints and a smiling baby photo, with a Story Pip on the page"],
+};
+function ideaArt(slug, big) {
+  const ph = IDEA_PHOTO[slug];
+  if (!ph) return ART[slug];
+  const [n, alt] = ph, sz = big ? "(max-width:600px) 92vw, 520px" : "(max-width:560px) 92vw, (max-width:1000px) 46vw, 290px";
+  return `<picture><source srcset="/img/mood/${n}-sm.webp 640w, /img/mood/${n}.webp 1200w" sizes="${sz}" type="image/webp"><img src="/img/mood/${n}-sm.jpg" srcset="/img/mood/${n}-sm.jpg 640w, /img/mood/${n}.jpg 1200w" sizes="${sz}" alt="${esc(alt)}" width="1200" height="800" loading="lazy"></picture>`;
+}
 function ideasGrid(exclude) {
-  return `<div class="ideas-grid">${INDUSTRIES.filter((i) => i.slug !== exclude).map((i) => `
-    <a class="idea" href="/for/${i.slug}"><div class="idea-art">${ART[i.slug]}</div><div class="idea-body"><h3>${esc(i.name)}</h3><p>${esc(i.short)}</p><span class="more" style="color:${i.color}">See ideas →</span></div></a>`).join("")}</div>`;
+  return `<div class="ideas-grid">${INDUSTRIES.filter((i) => i.slug !== exclude).sort((a, b) => !IDEA_PHOTO[a.slug] - !IDEA_PHOTO[b.slug]).map((i) => `
+    <a class="idea" href="/for/${i.slug}"><div class="idea-art">${ideaArt(i.slug)}</div><div class="idea-body"><h3>${esc(i.name)}</h3><p>${esc(i.short)}</p><span class="more" style="color:${i.color}">See ideas →</span></div></a>`).join("")}</div>`;
 }
 
 const IDEAS_CSS = `
@@ -449,9 +461,9 @@ const IDEAS_CSS = `
 @media(max-width:1000px){.ideas-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.ideas-grid{grid-template-columns:1fr}}
 .idea{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;text-decoration:none;color:var(--ink);display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s}
 .idea:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(40,50,60,.12)}
-.idea-art svg{display:block;width:100%;height:auto}.idea-body{padding:18px 20px 20px}.idea-body h3{font-size:19px}.idea-body p{color:var(--muted);font-size:16px;margin:0 0 10px}
+.idea-art svg{display:block;width:100%;height:auto}.idea-art img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}.idea-body{padding:18px 20px 20px}.idea-body h3{font-size:19px}.idea-body p{color:var(--muted);font-size:16px;margin:0 0 10px}
 .more{font-weight:800;font-size:16px}
-.ind-art{max-width:520px;width:100%;margin:0 auto;border-radius:22px;overflow:hidden;box-shadow:0 18px 50px rgba(40,50,60,.14)}.ind-art svg{display:block;width:100%;height:auto}
+.ind-art{max-width:520px;width:100%;margin:0 auto;border-radius:22px;overflow:hidden;box-shadow:0 18px 50px rgba(40,50,60,.14)}.ind-art svg{display:block;width:100%;height:auto}.ind-art img{display:block;width:100%;height:auto}
 .uses{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:36px}@media(max-width:700px){.uses{grid-template-columns:1fr}}
 .use{background:#fff;border-radius:16px;padding:22px 24px;border-left:6px solid var(--teal)}.use p{color:var(--muted);margin:0;font-size:17px}
 .prompts{list-style:none;padding:0;margin:24px 0 0;counter-reset:q}.prompts li{counter-increment:q;position:relative;padding:14px 0 14px 52px;border-bottom:1px solid var(--line);font-size:19px}
@@ -522,11 +534,6 @@ ${stepsSection(app)}
 
 <section id="gallery"><div class="w center"><div class="eyebrow">Gallery</div><h2>See it on real pages</h2><p class="lead">One small coin, and the page tells its own story.</p>${gallery()}</div></section>
 
-<section id="stories"><div class="w center"><div class="eyebrow">Stories worth keeping</div><h2>Every photo has a story</h2>
-  <p class="lead">Save it in the voice that tells it best. Tap the Story Pip, and the story plays on your phone.</p>
-  <div class="moods"><figure><picture><source srcset="/img/mood/grandma-sm.webp 640w, /img/mood/grandma.webp 1200w" sizes="(max-width:860px) 92vw, 560px" type="image/webp"><img src="/img/mood/grandma.jpg" srcset="/img/mood/grandma-sm.jpg 640w, /img/mood/grandma.jpg 1200w" sizes="(max-width:860px) 92vw, 560px" alt="Watercolor of a grandmother and her daughter looking through a photo album with a Story Pip on the page" width="1200" height="800" loading="lazy"></picture><figcaption><b>Her garden, in her words</b>Grandma tells the story behind the photo, just the way she remembers it.</figcaption></figure><figure><picture><source srcset="/img/mood/baking-sm.webp 640w, /img/mood/baking.webp 1200w" sizes="(max-width:860px) 92vw, 560px" type="image/webp"><img src="/img/mood/baking.jpg" srcset="/img/mood/baking-sm.jpg 640w, /img/mood/baking.jpg 1200w" sizes="(max-width:860px) 92vw, 560px" alt="Watercolor of a grandmother and granddaughter baking star cookies beside a recipe card with a Story Pip" width="1200" height="800" loading="lazy"></picture><figcaption><b>Saturday cookies with Nana</b>Record the recipe and the laughter that came with it.</figcaption></figure><figure><picture><source srcset="/img/mood/scrapbook-sm.webp 640w, /img/mood/scrapbook.webp 1200w" sizes="(max-width:860px) 92vw, 560px" type="image/webp"><img src="/img/mood/scrapbook.jpg" srcset="/img/mood/scrapbook-sm.jpg 640w, /img/mood/scrapbook.jpg 1200w" sizes="(max-width:860px) 92vw, 560px" alt="Watercolor of a scrapbook page with seaside photos and a Story Pip beside them" width="1200" height="800" loading="lazy"></picture><figcaption><b>The summer by the sea</b>Place a Story Pip by the photo, and the trip tells itself.</figcaption></figure><figure><picture><source srcset="/img/mood/baby-sm.webp 640w, /img/mood/baby.webp 1200w" sizes="(max-width:860px) 92vw, 560px" type="image/webp"><img src="/img/mood/baby.jpg" srcset="/img/mood/baby-sm.jpg 640w, /img/mood/baby.jpg 1200w" sizes="(max-width:860px) 92vw, 560px" alt="Watercolor of a baby book with footprints and a smiling baby photo, with a Story Pip on the page" width="1200" height="800" loading="lazy"></picture><figcaption><b>The day you were born</b>Mom and Dad say what that first day felt like.</figcaption></figure><figure><picture><source srcset="/img/mood/memorial-sm.webp 640w, /img/mood/memorial.webp 1200w" sizes="(max-width:860px) 92vw, 560px" type="image/webp"><img src="/img/mood/memorial.jpg" srcset="/img/mood/memorial-sm.jpg 640w, /img/mood/memorial.jpg 1200w" sizes="(max-width:860px) 92vw, 560px" alt="Watercolor of a framed photo of a smiling gardener beside her gloves and a letter with a Story Pip" width="1200" height="800" loading="lazy"></picture><figcaption><b>A voice to keep</b>Keep a loved one’s voice next to the letters and photos they left.</figcaption></figure></div>
-</div></section>
-
 <section class="feat" id="ideas"><div class="w center">
   <div class="eyebrow">Ideas</div><h2>Anything with a story can tell it</h2>
   <p class="lead">Pages, frames, boxes, books and ornaments. Here are some favorite ways people use ${esc(app)}.</p>
@@ -576,7 +583,7 @@ export async function industryPage(req, env, slug) {
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
     ${offerStrip(env)}
   </div>
-  <div class="ind-art">${ART[ind.slug]}</div>
+  <div class="ind-art">${ideaArt(ind.slug, true)}</div>
 </div></header>
 
 <section id="uses" class="feat"><div class="w">
