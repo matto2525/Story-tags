@@ -496,7 +496,7 @@ export async function landing(req, env) {
   <div>
     <div class="eyebrow">Tap a keepsake. Hear its story.</div>
     <h1>Hear their voice <b>right next to the photo</b></h1>
-    <p class="lead">Grandma telling the story behind the photo. Dad's toast at the wedding. ${esc(app)} are small story coins you place beside a photo. Tap one with your phone and the recorded voice plays right on your phone. No app needed.</p>
+    <p class="lead">Grandma telling the story behind the photo. Dad's toast at the wedding. ${esc(app)} are small recordable memory tags you place beside a photo. Tap one with your phone and the recorded voice plays right on your phone. No app needed.</p>
     <div class="actions"><a class="btn orange" href="${PRE ? "#notify" : "#shop"}">${PRE ? "Join the launch list" : "Shop the set"}</a>${demo ? `<button type="button" class="btn alt" onclick="playDemo()">▶ Hear a real story</button>` : `<a class="btn alt" href="#ideas">See ideas</a>`}</div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
     ${offerStrip(env)}
