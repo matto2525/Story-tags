@@ -345,10 +345,10 @@ function shopSection(env, interest = "launch") {
   };
   return `<section class="shop" id="shop"><div class="w center">
   <div class="eyebrow">Shop</div><h2>The ${esc(app)} Keepsake Set</h2>
-  <p class="lead">A rose keepsake folder holding 10 story coins and 2 album labels. Tap, record, and place each coin beside a photo.</p>
+  <p class="lead">A blue floral keepsake folder holding 10 story coins and 2 album labels. Tap, record, and place each coin beside a photo.</p>
   <div class="shopgrid">
     <div class="shopimg"><picture><source srcset="/img/folder-open-sm.webp 760w, /img/folder-open.webp 1500w" sizes="(max-width:900px) 92vw, 600px" type="image/webp"><img src="/img/folder-open.jpg" srcset="/img/folder-open-sm.jpg 760w, /img/folder-open.jpg 1500w" sizes="(max-width:900px) 92vw, 600px" alt="Inside the ${esc(app)} keepsake folder: five simple steps on the left, 10 story coins and 2 album label coins on the right" width="1500" height="1000" loading="lazy"></picture>
-      <ul class="incl"><li>10 story coins: tap one with a phone to hear its story</li><li>2 album label coins: "This album has stories you can hear"</li><li>Rose keepsake folder with step-by-step instructions inside</li><li>No app, no codes. Tap a coin and record</li><li>Free US shipping</li></ul><p class="note" style="margin:6px 0 0">Sales tax is added at checkout where required. Small parts: not for children under 3.</p></div>
+      <ul class="incl"><li>10 story coins: tap one with a phone to hear its story</li><li>2 album label coins: "This album has stories you can hear"</li><li>Blue floral keepsake folder with step-by-step instructions inside</li><li>No app, no codes. Tap a coin and record</li><li>Free US shipping</li></ul><p class="note" style="margin:6px 0 0">Sales tax is added at checkout where required. Small parts: not for children under 3.</p></div>
     <div class="opts">${opts.map(card).join("")}
       <p class="note" style="margin:6px 0 0;text-align:left">Saving stories from both sides of the family? Get a set for each grandparent.</p></div>
   </div>
