@@ -260,7 +260,7 @@ var b=document.getElementById("ck"),c=get();if(c==="yes")load();else if(c!=="no"
 b.addEventListener("click",function(e){var v=e.target.getAttribute("data-ck");if(!v)return;set(v);b.hidden=true;if(v==="yes")load()});
 window.tsCookies=function(){set("");b.hidden=false};
 document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("[data-buy]");if(a)tsTrack("InitiateCheckout","begin_checkout",{value:+a.getAttribute("data-price"),packs:+a.getAttribute("data-buy")})});
-document.addEventListener("submit",function(e){var f=e.target;if(f.action&&f.action.indexOf("/notify")>-1)tsTrack("Lead","generate_lead")});
+document.addEventListener("submit",function(e){var f=e.target;if(f.action&&f.action.indexOf("/notify")>-1&&!f.hasAttribute("data-lead-later"))tsTrack("Lead","generate_lead")});
 ${extra}})();</script>`;
 }
 
@@ -268,7 +268,8 @@ ${extra}})();</script>`;
 const NAV = [["/how-it-works", "How it works"], ["/ideas", "Ideas"], ["/gallery", "Gallery"], ["/gifts", "Gifts"], ["/faq", "Questions"], ["/my", "My stories"]];
 const navLink = (href, name, path) => `<a href="${href}"${path === href || (href === "/ideas" && path.startsWith("/for/")) ? ` aria-current="page"` : ""}>${name}</a>`;
 
-export function page(env, { title, desc, body, banner = "", path = "/", ld = [], track = "" }) {
+// minimal: true drops the site menu and the footer signup, for ad pages with a single next step.
+export function page(env, { title, desc, body, banner = "", path = "/", ld = [], track = "", minimal = false }) {
   const app = env.APP_NAME || "Story Pips";
   const base = `https://${env.CANONICAL_HOST || "storypips.com"}`;
   const canonical = base + path;
@@ -286,16 +287,20 @@ export function page(env, { title, desc, body, banner = "", path = "/", ld = [],
 ${ldTags}
 <meta name="theme-color" content="#1F3A5F"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3"><link rel="apple-touch-icon" href="/icon-180.png?v=3">
 ${FONTS}<style>${CSS}${IDEAS_CSS}${GALLERY_CSS}</style></head><body>
-<nav><div class="w"><a class="brand" href="/">${LOGO}${esc(app)}</a>
+${minimal ? "" : `<nav><div class="w"><a class="brand" href="/">${LOGO}${esc(app)}</a>
   <div class="links">${NAV.map(([h, n]) => navLink(h, n, path)).join("")}<a class="cta" href="/shop"${path === "/shop" ? ` aria-current="page"` : ""}>Shop</a></div>
-  <details class="menu"><summary aria-label="Menu"><span></span><span></span><span></span></summary><div class="menu-p">${[["/shop", "Shop the set"], ...NAV].map(([h, n]) => navLink(h, n, path)).join("")}</div></details></div></nav>
+  <details class="menu"><summary aria-label="Menu"><span></span><span></span><span></span></summary><div class="menu-p">${[["/shop", "Shop the set"], ...NAV].map(([h, n]) => navLink(h, n, path)).join("")}</div></details></div></nav>`}
 ${banner}
 ${body}
-<footer><div class="w"><form class="signup" method="post" action="/notify" style="margin:0 0 26px;max-width:560px;flex-basis:100%"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="Email for 10 free story prompts" required aria-label="Email"><button class="btn">Get the prompts</button></form></div><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Tap a keepsake. Hear its story.</div>
-<div><a href="/shop">Shop</a><a href="/how-it-works">How it works</a><a href="/ideas">Ideas</a><a href="/gifts">Gifts</a><a href="/gallery">Gallery</a><a href="/faq">Questions</a><a href="/help">Help</a><a href="/my">My stories</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.FACEBOOK_URL ? `<a href="${esc(env.FACEBOOK_URL)}" target="_blank" rel="noopener">Facebook</a>` : ""}${env.META_PIXEL_ID || env.GA4_ID ? `<a href="#" onclick="tsCookies();return false">Cookie settings</a>` : ""}${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
+${minimal ? minimalFooter(env) : `<footer><div class="w"><form class="signup" method="post" action="/notify" style="margin:0 0 26px;max-width:560px;flex-basis:100%"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="Email for 10 free story prompts" required aria-label="Email"><button class="btn">Get the prompts</button></form></div><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Tap a keepsake. Hear its story.</div>
+<div><a href="/shop">Shop</a><a href="/how-it-works">How it works</a><a href="/ideas">Ideas</a><a href="/gifts">Gifts</a><a href="/gallery">Gallery</a><a href="/faq">Questions</a><a href="/help">Help</a><a href="/my">My stories</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.FACEBOOK_URL ? `<a href="${esc(env.FACEBOOK_URL)}" target="_blank" rel="noopener">Facebook</a>` : ""}${env.META_PIXEL_ID || env.GA4_ID ? `<a href="#" onclick="tsCookies();return false">Cookie settings</a>` : ""}${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>`}
 ${tracking(env, track)}
 ${env.ANALYTICS_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${env.ANALYTICS_TOKEN}"}'></script>` : ""}</body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+function minimalFooter(env) {
+  return `<footer><div class="w"><div>${esc(env.APP_NAME || "Story Pips")}</div><div><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.META_PIXEL_ID || env.GA4_ID ? `<a href="#" onclick="tsCookies();return false">Cookie settings</a>` : ""}${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>`;
 }
 
 export const joinedBanner = (url) => url.searchParams.has("joined") ? `<div class="w"><div class="ok">Thank you! You're on the list. We're emailing you 10 story prompts to start with, and we'll write again as soon as the keepsake sets are ready.</div></div>` : "";
@@ -671,6 +676,8 @@ export async function notify(req, env, onJoin) {
     await onJoin(email, interest);
   }
   if (interest === "prompts") return promptsPage(env);
+  // Signups from the ad landing page (src/funnel.js) go to its own thank-you page.
+  if (/^ad(-|$)/.test(interest)) return new Response(null, { status: 303, headers: { Location: "/hear/thanks" } });
   const back = interest === "mosaic" ? "/mm" : interest.startsWith("shop-") ? "/shop" : bySlug(interest.replace(/^bulk-/, "")) ? `/for/${interest.replace(/^bulk-/, "")}` : "/";
   return new Response(null, { status: 303, headers: { Location: `${back}?joined=1` } });
 }
@@ -989,3 +996,6 @@ ${PRE ? signupForm("mosaic", "Get your Mosaic Moments discount at launch", `Join
 `;
   return page(env, { title: `${app} for Mosaic Moments scrapbookers`, desc: `Add a recorded voice to your Mosaic Moments pages. Tap a ${app} story coin with any phone to hear the story. Code ${code}.`, body, banner: joinedBanner(url), path: "/mm" });
 }
+
+// Shared with the ad landing page in funnel.js (its other imports are exported where they are defined).
+export { LOGO };
