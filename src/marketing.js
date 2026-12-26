@@ -95,6 +95,7 @@ section{padding:84px 0}
 .opt>b{font-size:20px}.opt .sub{grid-column:1;color:var(--muted);font-size:15px}.opt .price{grid-column:2;grid-row:1/3;font-size:28px;font-weight:800;margin:0}.opt .per{grid-column:1/3;font-size:14px;color:var(--muted);margin:6px 0 10px}.opt .btn{grid-column:1/3}
 .safe{margin-top:40px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 24px}.safe h3{margin:0 0 12px;font-size:22px}
 .safe-g{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}@media(max-width:900px){.safe-g{grid-template-columns:1fr 1fr}}@media(max-width:520px){.safe-g{grid-template-columns:1fr}}.safe-g b{display:block;font-size:16px;margin-bottom:4px}.safe-g span{font-size:15px;color:var(--muted);line-height:1.45}
+.gift-photo img{display:block;width:100%;height:auto;max-width:960px;margin:30px auto 0;border-radius:18px;box-shadow:0 18px 50px rgba(60,40,30,.12)}
 .gift2{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:30px}@media(max-width:860px){.gift2{grid-template-columns:1fr}}.gift2 .g{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px}
 .gift2 .gt{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#1F3A5F}.gift2 h3{font-size:22px;margin:8px 0}.gift2 ul{margin:12px 0 0;padding-left:20px}.gift2 li{margin:4px 0}
 .codebox{display:inline-flex;flex-direction:column;gap:2px;margin:18px 0 4px;padding:12px 18px;border:2px dashed #1F3A5F;border-radius:14px;background:#fff}.codebox span{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase}.codebox b{font-size:28px;letter-spacing:.08em;color:#1F3A5F}.codebox small{font-size:13px;color:var(--muted)}
@@ -346,7 +347,7 @@ function shopSection(env, interest = "launch") {
   <div class="eyebrow">Shop</div><h2>The ${esc(app)} Keepsake Set</h2>
   <p class="lead">A rose keepsake folder holding 10 story coins and 2 album labels. Tap, record, and place each coin beside a photo.</p>
   <div class="shopgrid">
-    <div class="shopimg"><picture><source srcset="/img/inside.webp" type="image/webp"><img src="/img/inside.jpg" alt="Inside the ${esc(app)} keepsake folder: instructions on the left, 10 story coins and 2 album label coins on the right" width="1200" height="900" loading="lazy"></picture>
+    <div class="shopimg"><picture><source srcset="/img/folder-open-sm.webp 760w, /img/folder-open.webp 1500w" sizes="(max-width:900px) 92vw, 600px" type="image/webp"><img src="/img/folder-open.jpg" srcset="/img/folder-open-sm.jpg 760w, /img/folder-open.jpg 1500w" sizes="(max-width:900px) 92vw, 600px" alt="Inside the ${esc(app)} keepsake folder: five simple steps on the left, 10 story coins and 2 album label coins on the right" width="1500" height="1000" loading="lazy"></picture>
       <ul class="incl"><li>10 story coins: tap one with a phone to hear its story</li><li>2 album label coins: "This album has stories you can hear"</li><li>Rose keepsake folder with step-by-step instructions inside</li><li>No app, no codes. Tap a coin and record</li><li>Free US shipping</li></ul><p class="note" style="margin:6px 0 0">Sales tax is added at checkout where required. Small parts: not for children under 3.</p></div>
     <div class="opts">${opts.map(card).join("")}
       <p class="note" style="margin:6px 0 0;text-align:left">Saving stories from both sides of the family? Get a set for each grandparent.</p></div>
@@ -369,6 +370,7 @@ function safeBlock() {
 function giftSection() {
   return `<section class="feat" id="gift"><div class="w">
   <div class="center"><div class="eyebrow">Gifting</div><h2>Two ways to give it</h2><p class="lead">Either way, the stories end up right next to the photos, in the voice of the person who lived them.</p></div>
+  <div class="gift-photo"><picture><source srcset="/img/album-gift-sm.webp 800w, /img/album-gift.webp 1800w" sizes="(max-width:1000px) 92vw, 960px" type="image/webp"><img src="/img/album-gift.jpg" srcset="/img/album-gift-sm.jpg 800w, /img/album-gift.jpg 1800w" sizes="(max-width:1000px) 92vw, 960px" alt="Three floral Story Pips folders on an open family photo album, with a Story Pip beside an old photo and a phone playing its story" width="1800" height="1126" loading="lazy"></picture></div>
   <div class="gift2">
     <div class="g"><div class="gt">For Mom, Grandma or Grandpa</div><h3>Give them the coins. Get their stories back.</h3>
       <p>Hand them the folder and ask for the stories only they can tell. They tap a coin with their phone and talk. No app, no passwords, big buttons.</p>
@@ -393,7 +395,7 @@ function stepsSection(app) {
   <div class="center"><div class="eyebrow">How it works</div><h2>Tap, talk, done</h2>
   <p class="lead">If you can take a phone call, you can record a story. Big buttons, simple steps, nothing to install.</p></div>
   <div class="how-split">
-    <div class="how-photo"><picture><source srcset="/img/coin-in-hand.webp" type="image/webp"><img src="/img/coin-in-hand.jpg" alt="Inside the Story Pips folder: simple steps on the left, 10 Story Pips and 2 album labels on the right" width="1000" height="750" loading="lazy"></picture></div>
+    <div class="how-photo"><picture><source srcset="/img/coins-closeup-sm.webp 640w, /img/coins-closeup.webp 1200w" sizes="(max-width:860px) 92vw, 540px" type="image/webp"><img src="/img/coins-closeup.jpg" srcset="/img/coins-closeup-sm.jpg 640w, /img/coins-closeup.jpg 1200w" sizes="(max-width:860px) 92vw, 540px" alt="Four ivory Story Pips on cream paper, three showing the gold heart and one turned over to show its peel-off backing" width="1200" height="1200" loading="lazy"></picture></div>
     <div class="steps3 col">
       <div class="step"><div class="n" style="background:var(--teal)">1</div><h3>Tap a coin</h3><p>Hold your phone on any coin from the folder. The recorder opens. No app, no codes.</p></div>
       <div class="step"><div class="n" style="background:var(--orange)">2</div><h3>Tell the story</h3><p>Press the big round button and talk. Listen back, trim it, and save it with your email. You get 24 hours to redo it, then it's locked in for good.</p></div>
