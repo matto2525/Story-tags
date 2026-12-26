@@ -289,7 +289,7 @@ ${env.ANALYTICS_TOKEN ? `<script defer src="https://static.cloudflareinsights.co
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
-const joinedBanner = (url) => url.searchParams.has("joined") ? `<div class="w"><div class="ok">Thank you! You're on the list. We'll email you as soon as the keepsake sets are ready.</div></div>` : "";
+const joinedBanner = (url) => url.searchParams.has("joined") ? `<div class="w"><div class="ok">Thank you! You're on the list. We're emailing you 10 story prompts to start with, and we'll write again as soon as the keepsake sets are ready.</div></div>` : "";
 
 function signupForm(interest, title, sub, button = "Notify me") {
   return `<div id="notify" style="margin-top:46px" class="center"><h3>${esc(title)}</h3><p class="note" style="margin-top:4px">${esc(sub)}</p>
@@ -505,7 +505,7 @@ const PROMPTS_CTA = `<section class="prompts-cta"><div class="w center">
   <div class="eyebrow">Free</div><h2>10 questions to ask Mom or Dad while you still can</h2>
   <p class="lead">A one-page list of story prompts that actually get good answers.</p>
   <form class="signup" method="post" action="/notify"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="you@email.com" required aria-label="Email"><button class="btn orange">Show me the prompts</button></form>
-  <p class="note" style="font-size:14px">The list opens on the next page, ready to print. After that, only occasional new ideas by email. Unsubscribe anytime.</p>
+  <p class="note" style="font-size:14px">The list opens on the next page, ready to print, and we'll email you a copy. After that, only occasional new ideas by email. Unsubscribe anytime.</p>
 </div></section>`;
 
 export async function landing(req, env) {
@@ -621,7 +621,7 @@ ${havePack}`;
   return page(env, { title: `${st} | ${app}`, desc: sd, body, banner: joinedBanner(url), path: `/for/${ind.slug}`, ld: [faqLd(faqs)] });
 }
 
-const STORY_PROMPTS = [
+export const STORY_PROMPTS = [
   "What is your earliest memory of your own mom or dad?",
   "How did you meet, and what did you think at first?",
   "What was the house you grew up in like?",
@@ -646,13 +646,15 @@ function promptsPage(env) {
   return page(env, { title: `10 questions to ask Mom or Dad | ${app}`, desc: "Story prompts that get good answers.", body, path: "/notify" });
 }
 
-export async function notify(req, env) {
+// onJoin(email, interest) sends the welcome email (see joinList in index.js).
+export async function notify(req, env, onJoin) {
   const f = await req.formData();
   const email = String(f.get("email") || "").trim().toLowerCase().slice(0, 200);
   const interest = String(f.get("interest") || "general").replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "general";
   if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS waitlist (email TEXT NOT NULL, interest TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (email, interest))").run();
     await env.DB.prepare("INSERT OR IGNORE INTO waitlist (email, interest, created_at) VALUES (?, ?, ?)").bind(email, interest, Date.now()).run();
+    await onJoin(email, interest);
   }
   if (interest === "prompts") return promptsPage(env);
   const back = interest === "mosaic" ? "/mm" : bySlug(interest.replace(/^bulk-/, "")) ? `/for/${interest.replace(/^bulk-/, "")}` : "/";

@@ -1,4 +1,5 @@
 // Story Pips: tap an NFC sticker on a keepsake, hear the story behind it.
+import { welcomeEmail } from "./welcome.js";
 import { landing, notify, insertSheet, industryPage, legalPage, thanksPage, promptsList, galleryPage, mosaicPage, setFlags, bulkPage, bulkQuote } from "./marketing.js";
 import { OG_JPG } from "./og.js";
 import { HEART, STICKER_FACE } from "./brand.js";
@@ -16,13 +17,13 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(runBackup(env));
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     setFlags(env);
     try {
-      const res = await route(request, env);
+      const res = await route(request, env, ctx);
       // Keep people's stories, packs and admin out of search engines.
       const path = new URL(request.url).pathname;
-      if (/^\/(t|p|a|api|pack|admin|insert|notify)(\/|$)/.test(path)) {
+      if (/^\/(t|p|a|api|pack|admin|insert|notify|unsubscribe)(\/|$)/.test(path)) {
         const r = new Response(res.body, res);
         r.headers.set("X-Robots-Tag", "noindex, nofollow");
         return r;
@@ -35,7 +36,7 @@ export default {
   },
 };
 
-async function route(req, env) {
+async function route(req, env, ctx) {
   const url = new URL(req.url);
   // Send www and the old workers.dev address to the main domain, so sign-ins stay in one place.
   // The Stripe webhook is answered on any host: Stripe does not follow redirects.
@@ -54,7 +55,8 @@ async function route(req, env) {
   // Card QR codes point here: the same link on every card. People type their pack code on the next page.
   if (p === "/start") return Response.redirect(new URL("/pack", req.url).toString(), 302);
   if (p === "/privacy" || p === "/terms" || p === "/shipping") return legalPage(req, env, p.slice(1));
-  if (p === "/notify" && m === "POST") return notify(req, env);
+  if (p === "/notify" && m === "POST") return notify(req, env, (email, interest) => joinList(req, env, ctx, email, interest));
+  if (p === "/unsubscribe" && (m === "GET" || m === "POST")) return unsubscribe(req, env);
   if (p === "/thanks" && m === "GET") return thanksPage(req, env);
   if (p === "/gallery" && m === "GET") return galleryPage(env);
   if ((p === "/mm" || p === "/mosaic") && m === "GET") return mosaicPage(req, env);
@@ -1157,14 +1159,15 @@ function recoveryText(origin, codes) {
 }
 // Sends email through Brevo (brevo.com) when the BREVO_API_KEY secret is set, or Resend (RESEND_API_KEY) as a fallback.
 // Returns true if it sent. From address: MAIL_FROM_EMAIL (default help@storypips.com), name: MAIL_FROM_NAME (default Story Pips).
-async function sendMail(env, to, subject, text) {
+// opts.html adds an HTML version; opts.headers adds email headers.
+async function sendMail(env, to, subject, text, opts = {}) {
   const fromEmail = env.MAIL_FROM_EMAIL || "help@storypips.com", fromName = env.MAIL_FROM_NAME || "Story Pips";
   try {
     if (env.BREVO_API_KEY) {
       const r = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST",
         headers: { "api-key": env.BREVO_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ sender: { name: fromName, email: fromEmail }, to: [{ email: to }], subject, textContent: text }),
+        body: JSON.stringify({ sender: { name: fromName, email: fromEmail }, to: [{ email: to }], subject, textContent: text, ...(opts.html ? { htmlContent: opts.html } : {}), ...(opts.headers ? { headers: opts.headers } : {}) }),
       });
       if (!r.ok) console.error("brevo send failed", r.status, await r.text());
       return r.ok;
@@ -1173,12 +1176,52 @@ async function sendMail(env, to, subject, text) {
       const r = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: `${fromName} <${fromEmail}>`, to: [to], subject, text }),
+        body: JSON.stringify({ from: `${fromName} <${fromEmail}>`, to: [to], subject, text, ...(opts.html ? { html: opts.html } : {}), ...(opts.headers ? { headers: opts.headers } : {}) }),
       });
       return r.ok;
     }
   } catch (e) { console.error("send failed", e); }
   return false;
+}
+
+/* ---------------- email list: welcome email and unsubscribe ---------------- */
+// One row per address, across all signup forms. welcomed_at makes sure nobody gets the welcome email twice.
+async function ensureSubscribers(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS subscribers (email TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, joined_at INTEGER NOT NULL, welcomed_at INTEGER, unsubscribed_at INTEGER)").run();
+}
+// Never throws: a mail problem must not break the signup itself.
+async function joinList(req, env, ctx, email, interest) {
+  try {
+    await ensureSubscribers(env);
+    const token = crypto.randomUUID().replace(/-/g, "");
+    // Signing up again after unsubscribing puts the address back on the list.
+    await env.DB.prepare("INSERT INTO subscribers (email, token, joined_at) VALUES (?,?,?) ON CONFLICT(email) DO UPDATE SET unsubscribed_at = NULL").bind(email, token, now()).run();
+    if (!EMAIL_RE.test(email)) return;
+    // Stops someone from using the form to send mail to lots of strangers.
+    if (await guardBlocked(req, env, "welcome_send", 6)) return;
+    const row = await env.DB.prepare("UPDATE subscribers SET welcomed_at = ? WHERE email = ? AND welcomed_at IS NULL RETURNING token").bind(now(), email).first();
+    if (!row) return;
+    await guardNote(req, env, "welcome_send");
+    const origin = env.CANONICAL_HOST ? `https://${env.CANONICAL_HOST}` : new URL(req.url).origin, unsubUrl = `${origin}/unsubscribe?u=${row.token}`;
+    const mail = welcomeEmail(env, { origin, unsubUrl, interest });
+    ctx.waitUntil((async () => {
+      const sent = await sendMail(env, email, mail.subject, mail.text, { html: mail.html, headers: { "List-Unsubscribe": `<${unsubUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } });
+      // Not sent: clear the mark, so signing up again retries.
+      if (!sent) await env.DB.prepare("UPDATE subscribers SET welcomed_at = NULL WHERE email = ?").bind(email).run();
+    })().catch((e) => console.error("welcome failed", e)));
+  } catch (e) { console.error("join list failed", e); }
+}
+// GET only shows a button, because mail scanners open links. POST (the button, or the mail app's own Unsubscribe) does it.
+async function unsubscribe(req, env) {
+  await ensureSubscribers(env);
+  const token = String(new URL(req.url).searchParams.get("u") || "");
+  const row = /^[a-f0-9]{32}$/.test(token) ? await env.DB.prepare("SELECT email FROM subscribers WHERE token = ?").bind(token).first() : null;
+  if (!row) return html(env, "Unsubscribe", `<div class="card center"><h1>That link didn't work</h1><p>Email ${esc(env.SUPPORT_CONTACT || "help@storypips.com")} and we'll take you off the list.</p></div>`, 404);
+  if (req.method === "POST") {
+    await env.DB.prepare("UPDATE subscribers SET unsubscribed_at = ? WHERE token = ?").bind(now(), token).run();
+    return html(env, "Unsubscribed", `<div class="card center"><h1>You're unsubscribed</h1><p>We won't send any more news to ${esc(maskEmail(row.email))}. Any stories you saved are not affected.</p></div>`);
+  }
+  return html(env, "Unsubscribe", `<div class="card center"><h1>Stop our emails?</h1><p>We'll take ${esc(maskEmail(row.email))} off our list.</p><form method="post" action="/unsubscribe?u=${token}"><button class="btn">Unsubscribe</button></form></div>`);
 }
 
 async function packSaveEmail(req, env) {
@@ -1673,7 +1716,8 @@ async function adminBulkCsv(req, env) {
 async function adminWaitlistCsv(req, env) {
   const url = new URL(req.url);
   if (!(await adminOk(req, env, url))) return denied(env);
-  const { results } = await env.DB.prepare("SELECT email, interest, created_at FROM waitlist ORDER BY created_at").all();
+  await ensureSubscribers(env); // the export leaves out anyone who unsubscribed
+  const { results } = await env.DB.prepare("SELECT email, interest, created_at FROM waitlist WHERE email NOT IN (SELECT email FROM subscribers WHERE unsubscribed_at IS NOT NULL) ORDER BY created_at").all();
   return csv([["email", "interest", "signed_up"]].concat(results.map((r) => [r.email, r.interest, new Date(r.created_at).toISOString()])), "waitlist.csv");
 }
 
@@ -1704,7 +1748,7 @@ async function runBackup(env) {
     cursor = list.truncated ? list.cursor : undefined;
   } while (cursor);
   const dump = {};
-  for (const t of ["packs", "tags", "orders", "waitlist", "settings"]) {
+  for (const t of ["packs", "tags", "orders", "waitlist", "subscribers", "settings"]) {
     try { dump[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results; } catch { dump[t] = null; }
   }
   if (dump.settings) dump.settings = dump.settings.filter((r) => r.key !== "admin_token_sha256" && r.key !== "stripe_whsec");

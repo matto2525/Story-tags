@@ -28,6 +28,8 @@ FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61597346583506"
 MAX_SECONDS = "300"
 # Shown on the help page, e.g. "help@storypips.com or (555) 555-5555"
 SUPPORT_CONTACT = "help@storypips.com"
+# Postal address (a PO Box is fine) shown at the bottom of list emails. US law requires one in marketing emails.
+MAILING_ADDRESS = ""
 # Store: prices shown on the website, and Stripe Payment Link URLs for the Buy buttons.
 # Leave BUY_URL_* empty to show a "notify me" email signup instead.
 # Keepsake set (Book Folder, 10 story coins + 2 album labels). Add its Stripe Payment Link to BUY_URL_SET.
