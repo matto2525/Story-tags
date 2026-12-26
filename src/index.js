@@ -1,6 +1,7 @@
 // Story Pips: tap an NFC sticker on a keepsake, hear the story behind it.
 import { welcomeEmail } from "./welcome.js";
 import { landing, notify, insertSheet, industryPage, legalPage, thanksPage, promptsList, galleryPage, mosaicPage, setFlags, bulkPage, bulkQuote } from "./marketing.js";
+import { shopPage, howPage, ideasPage, giftsPage, faqPage } from "./pages.js";
 import { OG_JPG } from "./og.js";
 import { HEART, STICKER_FACE } from "./brand.js";
 import { INDUSTRIES } from "./industries.js";
@@ -58,10 +59,17 @@ async function route(req, env, ctx) {
   if (p === "/notify" && m === "POST") return notify(req, env, (email, interest) => joinList(req, env, ctx, email, interest));
   if (p === "/unsubscribe" && (m === "GET" || m === "POST")) return unsubscribe(req, env);
   if (p === "/thanks" && m === "GET") return thanksPage(req, env);
+  if (m === "GET" || m === "HEAD") {
+    if (p === "/shop") return shopPage(req, env);
+    if (p === "/how-it-works") return howPage(req, env);
+    if (p === "/ideas") return ideasPage(req, env);
+    if (p === "/gifts") return giftsPage(req, env);
+    if (p === "/faq") return faqPage(req, env);
+  }
   if (p === "/gallery" && m === "GET") return galleryPage(env);
   if ((p === "/mm" || p === "/mosaic") && m === "GET") return mosaicPage(req, env);
   // Bulk orders are paused while we launch the keepsake set. Turn back on by restoring these two lines.
-  if (p === "/bulk") return Response.redirect(new URL("/#shop", req.url).toString(), 302);
+  if (p === "/bulk") return Response.redirect(new URL("/shop", req.url).toString(), 302);
   if (p === "/notify-prompts" && m === "GET") return promptsList(env);
   if (p === "/insert" && m === "GET") return insertSheet(req, env);
   if ((r0 = p.match(/^\/for\/([a-z-]+)$/)) && m === "GET") { const res = await industryPage(req, env, r0[1]); if (res) return res; }
@@ -70,7 +78,7 @@ async function route(req, env, ctx) {
   if (p === "/favicon.svg") return new Response(FAV_SVG, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" } });
   if (p === "/icon-180.png" || p === "/icon-512.png") return icon(p === "/icon-512.png" ? ICON_512 : ICON_180);
   // Old or shared /ideas/... links go to the matching /for/... page.
-  if ((r0 = p.match(/^\/ideas(?:\/([a-z-]+))?$/)) && (m === "GET" || m === "HEAD")) return Response.redirect(new URL(r0[1] ? `/for/${r0[1] === "baby" ? "baby-books" : r0[1]}` : "/#ideas", req.url).toString(), 301);
+  if ((r0 = p.match(/^\/ideas\/([a-z-]+)$/)) && (m === "GET" || m === "HEAD")) return Response.redirect(new URL(`/for/${r0[1] === "baby" ? "baby-books" : r0[1]}`, req.url).toString(), 301);
   if (p === "/manifest.webmanifest") return manifest(env);
   if (p === "/og.jpg") return icon(OG_JPG, "image/jpeg");
   if (p === "/robots.txt") return new Response(`User-agent: *\nDisallow: /t/\nDisallow: /p/\nDisallow: /a/\nDisallow: /api/\nDisallow: /pack\nDisallow: /admin\nDisallow: /insert\nDisallow: /thanks\n\nSitemap: https://${env.CANONICAL_HOST || url.host}/sitemap.xml\n`, { headers: { "Content-Type": "text/plain" } });
@@ -1661,9 +1669,9 @@ function icon(b64, type = "image/png") {
 }
 function sitemap(env) {
   const base = `https://${env.CANONICAL_HOST || "storypips.com"}`;
-  const paths = ["/", "/gallery", ...INDUSTRIES.map((i) => `/for/${i.slug}`), "/help", "/privacy", "/terms", "/shipping"];
-  const day = "2026-12-08";
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${base}${p}</loc><lastmod>${day}</lastmod><priority>${p === "/" ? "1.0" : p.startsWith("/for/") ? "0.8" : "0.4"}</priority></url>`).join("\n")}\n</urlset>\n`;
+  const paths = ["/", "/shop", "/how-it-works", "/ideas", "/gifts", "/faq", "/gallery", ...INDUSTRIES.map((i) => `/for/${i.slug}`), "/help", "/privacy", "/terms", "/shipping"];
+  const day = "2026-12-26";
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${base}${p}</loc><lastmod>${day}</lastmod><priority>${p === "/" ? "1.0" : /^\/(for\/|shop|how|ideas|gifts)/.test(p) ? "0.8" : "0.4"}</priority></url>`).join("\n")}\n</urlset>\n`;
   return new Response(xml, { headers: { "Content-Type": "application/xml" } });
 }
 const ICON_180 = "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";

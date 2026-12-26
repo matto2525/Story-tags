@@ -3,7 +3,7 @@ import { HEART, STICKER_FACE } from "./brand.js";
 
 import { INDUSTRIES, ART, bySlug } from "./industries.js";
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Mulish:wght@300;400;600;700;800;900&family=Caveat:wght@600&display=swap" rel="stylesheet">`;
@@ -27,7 +27,7 @@ function pageMockup() {
 }
 
 // Phone mockup showing the listener screen.
-function phoneMockup(demo) {
+export function phoneMockup(demo) {
   const fmt = (d) => { d = Math.round(d || 0); return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, "0")}`; };
   const play = `<svg class="pl" viewBox="0 0 24 24" width="30" height="30" fill="#fff"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg><svg class="pz" viewBox="0 0 24 24" width="28" height="28" fill="#fff"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>`;
   return `<div class="phone"><div class="notch"></div><div class="screen">
@@ -44,7 +44,7 @@ a.ontimeupdate=function(){bar.style.width=(a.currentTime/(a.duration||1)*100)+"%
 }
 
 // The homepage demo plays a real recording on the coin DEMO_TAG (default DEMOSTORY), once one is recorded.
-async function getDemo(env) {
+export async function getDemo(env) {
   const id = env.DEMO_TAG || "DEMOSTORY";
   try { return await env.DB.prepare("SELECT id, title, author, duration FROM tags WHERE id = ? AND audio_key IS NOT NULL").bind(id).first(); } catch { return null; }
 }
@@ -69,7 +69,11 @@ nav .w{display:flex;align-items:center;gap:22px;height:68px}
 nav .links{margin-left:auto;display:flex;gap:22px;align-items:center}
 nav .links a{color:var(--ink);text-decoration:none;font-weight:600;font-size:16px}
 nav .links a.cta{background:var(--teal);color:#fff;padding:10px 18px;border-radius:99px}
-@media(max-width:720px){nav .links a:not(.cta){display:none}}
+nav .links a:not(.cta):hover{color:var(--teal);text-decoration:underline;text-underline-offset:6px}nav .links a[aria-current]:not(.cta){color:var(--teal);box-shadow:0 2px 0 var(--orange)}
+.menu{display:none;border:0;padding:0}.menu summary{width:48px;height:48px;border:2px solid var(--line);border-radius:12px;background:#fff;flex-direction:column;align-items:center;justify-content:center;gap:5px}.menu summary::after,.menu[open] summary::after{content:none}.menu summary::-webkit-details-marker{display:none}.menu summary span{width:20px;height:2px;border-radius:2px;background:var(--teal)}
+.menu-p{position:absolute;left:0;right:0;top:68px;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 18px 30px rgba(40,50,60,.12);padding:6px 22px 16px;max-height:calc(100vh - 68px);overflow:auto}.menu-p a{display:block;padding:14px 0;font-size:19px;font-weight:700;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line)}.menu-p a:last-child{border:0}.menu-p a[aria-current]{color:var(--teal);box-shadow:inset 4px 0 0 var(--orange);padding-left:14px}
+@media(max-width:980px){nav .links a:not(.cta){display:none}.menu{display:block}nav .w{gap:14px}}@media(max-width:380px){.brand{font-size:25px}}
+.more-link{margin-top:28px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:99px;padding:16px 28px;font:700 18px Mulish,sans-serif;text-decoration:none;cursor:pointer;background:var(--teal);color:#fff;min-height:58px}
 .btn.alt{background:#fff;color:var(--teal-d);border:2px solid var(--teal)}.btn.orange{background:var(--orange)}
 h1,h2,h3{letter-spacing:-.4px;line-height:1.15}
@@ -91,7 +95,7 @@ section{padding:84px 0}
 .shopgrid{display:grid;grid-template-columns:1.1fr .9fr;gap:34px;align-items:start;margin-top:30px;text-align:left}@media(max-width:900px){.shopgrid{grid-template-columns:1fr}}
 .shopimg img{display:block;width:100%;height:auto;border-radius:16px;box-shadow:0 14px 40px rgba(60,30,30,.12)}.shopimg .incl{margin-top:18px}
 .opts{display:flex;flex-direction:column;gap:14px}.opt{position:relative;background:#fff;border:2px solid var(--line);border-radius:18px;padding:18px 20px;display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:center}
-.opt.best{border-color:#1F3A5F;box-shadow:0 12px 30px rgba(123,45,59,.14)}.opt .badge{position:absolute;top:-11px;left:18px;background:#1F3A5F;color:#fff;font-size:12px;font-weight:800;letter-spacing:.06em;padding:3px 10px;border-radius:999px}
+.opt.best{border-color:#1F3A5F;box-shadow:0 12px 30px rgba(123,45,59,.14)}.opt .badge{position:absolute;top:-11px;left:18px;right:auto;background:#1F3A5F;color:#fff;font-size:12px;font-weight:800;letter-spacing:.06em;padding:3px 10px;border-radius:999px}
 .opt>b{font-size:20px}.opt .sub{grid-column:1;color:var(--muted);font-size:15px}.opt .price{grid-column:2;grid-row:1/3;font-size:28px;font-weight:800;margin:0}.opt .per{grid-column:1/3;font-size:14px;color:var(--muted);margin:6px 0 10px}.opt .btn{grid-column:1/3}
 .safe{margin-top:40px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 24px}.safe h3{margin:0 0 12px;font-size:22px}
 .safe-g{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}@media(max-width:900px){.safe-g{grid-template-columns:1fr 1fr}}@media(max-width:520px){.safe-g{grid-template-columns:1fr}}.safe-g b{display:block;font-size:16px;margin-bottom:4px}.safe-g span{font-size:15px;color:var(--muted);line-height:1.45}
@@ -234,7 +238,7 @@ const SEO = {
 };
 
 function jsonLd(obj) { return `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, "\\u003c")}</script>`; }
-function faqLd(items) {
+export function faqLd(items) {
   return { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: items.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
 }
 
@@ -260,7 +264,11 @@ document.addEventListener("submit",function(e){var f=e.target;if(f.action&&f.act
 ${extra}})();</script>`;
 }
 
-function page(env, { title, desc, body, banner = "", path = "/", ld = [], track = "" }) {
+// Header links, in order. Phones get the same list in the menu button.
+const NAV = [["/how-it-works", "How it works"], ["/ideas", "Ideas"], ["/gallery", "Gallery"], ["/gifts", "Gifts"], ["/faq", "Questions"], ["/my", "My stories"]];
+const navLink = (href, name, path) => `<a href="${href}"${path === href || (href === "/ideas" && path.startsWith("/for/")) ? ` aria-current="page"` : ""}>${name}</a>`;
+
+export function page(env, { title, desc, body, banner = "", path = "/", ld = [], track = "" }) {
   const app = env.APP_NAME || "Story Pips";
   const base = `https://${env.CANONICAL_HOST || "storypips.com"}`;
   const canonical = base + path;
@@ -279,17 +287,18 @@ ${ldTags}
 <meta name="theme-color" content="#1F3A5F"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3"><link rel="apple-touch-icon" href="/icon-180.png?v=3">
 ${FONTS}<style>${CSS}${IDEAS_CSS}${GALLERY_CSS}</style></head><body>
 <nav><div class="w"><a class="brand" href="/">${LOGO}${esc(app)}</a>
-  <div class="links"><a href="/gallery">Gallery</a><a href="/#ideas">Ideas</a><a href="/#how">How it works</a><a href="/my">My stories</a><a class="cta" href="/#shop">Shop</a></div></div></nav>
+  <div class="links">${NAV.map(([h, n]) => navLink(h, n, path)).join("")}<a class="cta" href="/shop"${path === "/shop" ? ` aria-current="page"` : ""}>Shop</a></div>
+  <details class="menu"><summary aria-label="Menu"><span></span><span></span><span></span></summary><div class="menu-p">${[["/shop", "Shop the set"], ...NAV].map(([h, n]) => navLink(h, n, path)).join("")}</div></details></div></nav>
 ${banner}
 ${body}
 <footer><div class="w"><form class="signup" method="post" action="/notify" style="margin:0 0 26px;max-width:560px;flex-basis:100%"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="Email for 10 free story prompts" required aria-label="Email"><button class="btn">Get the prompts</button></form></div><div class="w"><div><a class="brand" href="/" style="font-size:18px">${LOGO}${esc(app)}</a></div><div>Tap a keepsake. Hear its story.</div>
-<div><a href="/#ideas">Ideas</a><a href="/help">Help</a><a href="/my">My stories</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.FACEBOOK_URL ? `<a href="${esc(env.FACEBOOK_URL)}" target="_blank" rel="noopener">Facebook</a>` : ""}${env.META_PIXEL_ID || env.GA4_ID ? `<a href="#" onclick="tsCookies();return false">Cookie settings</a>` : ""}${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
+<div><a href="/shop">Shop</a><a href="/how-it-works">How it works</a><a href="/ideas">Ideas</a><a href="/gifts">Gifts</a><a href="/gallery">Gallery</a><a href="/faq">Questions</a><a href="/help">Help</a><a href="/my">My stories</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/shipping">Shipping &amp; returns</a>${env.FACEBOOK_URL ? `<a href="${esc(env.FACEBOOK_URL)}" target="_blank" rel="noopener">Facebook</a>` : ""}${env.META_PIXEL_ID || env.GA4_ID ? `<a href="#" onclick="tsCookies();return false">Cookie settings</a>` : ""}${env.SUPPORT_CONTACT ? `<a href="mailto:${esc(env.SUPPORT_CONTACT)}">${esc(env.SUPPORT_CONTACT)}</a>` : ""}</div></div></footer>
 ${tracking(env, track)}
 ${env.ANALYTICS_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${env.ANALYTICS_TOKEN}"}'></script>` : ""}</body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
-const joinedBanner = (url) => url.searchParams.has("joined") ? `<div class="w"><div class="ok">Thank you! You're on the list. We're emailing you 10 story prompts to start with, and we'll write again as soon as the keepsake sets are ready.</div></div>` : "";
+export const joinedBanner = (url) => url.searchParams.has("joined") ? `<div class="w"><div class="ok">Thank you! You're on the list. We're emailing you 10 story prompts to start with, and we'll write again as soon as the keepsake sets are ready.</div></div>` : "";
 
 function signupForm(interest, title, sub, button = "Notify me") {
   return `<div id="notify" style="margin-top:46px" class="center"><h3>${esc(title)}</h3><p class="note" style="margin-top:4px">${esc(sub)}</p>
@@ -300,7 +309,7 @@ function signupForm(interest, title, sub, button = "Notify me") {
 // (11:59 pm Arizona time). Orders ship by the next business day; USPS Ground takes 3 to 7 business days.
 const CUTOFF_DAY = 14;
 // PRELAUNCH = "1" in wrangler.toml: buy buttons become a launch-list signup and the Christmas note is hidden.
-let PRE = false;
+export let PRE = false;
 export function setFlags(env) { PRE = String(env.PRELAUNCH || "") === "1"; }
 function holidayCutoff(now = new Date()) {
   if (PRE) return null;
@@ -309,7 +318,7 @@ function holidayCutoff(now = new Date()) {
   const d = new Date(Date.UTC(y, 11, CUTOFF_DAY, 12));
   return { day: d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }), short: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) };
 }
-function holidayNote(now = new Date()) {
+export function holidayNote(now = new Date()) {
   const c = holidayCutoff(now);
   if (!c) return "";
   return `<p class="holiday">🎄 <b>For Christmas, order by ${c.day}, 11:59 pm Arizona time.</b> Those orders ship by the next business day.</p>`;
@@ -321,10 +330,10 @@ function offerStrip(env) {
   <p class="havecode">Already saved stories? <a href="/my">See my stories</a></p>`;
 }
 
-function setOptions(env) {
+export function setOptions(env) {
   return [
     { n: 1, price: env.PRICE_SET || "34.99", link: env.BUY_URL_SET || "", name: "One set", sub: "10 stories", tag: "" },
-    { n: 2, price: env.PRICE_SET2 || "59.99", link: env.BUY_URL_SET2 || "", name: "Two sets", sub: "One for each grandparent", tag: "Most popular" },
+    { n: 2, price: env.PRICE_SET2 || "59.99", link: env.BUY_URL_SET2 || "", name: "Two sets", sub: "One for each grandparent", tag: PRE ? "Great for gifts" : "Most popular" },
     { n: 3, price: env.PRICE_SET3 || "84.99", link: env.BUY_URL_SET3 || "", name: "Three sets", sub: "For the whole family", tag: "Best value" },
   ];
 }
@@ -338,7 +347,7 @@ function shopSection(env, interest = "launch") {
   const card = (o) => {
     const save = Math.round(one * o.n - parseFloat(o.price));
     const btn = PRE ? `<a class="btn${o.n === 2 ? " orange" : " alt"}" style="width:100%" href="#notify">Join the launch list</a>`
-      : o.link ? `<a class="btn${o.n === 2 ? " orange" : " alt"}" style="width:100%" href="${esc(o.link)}" data-buy="1" data-price="${esc(o.price)}">Buy ${o.n === 1 ? "one set" : o.n + " sets"} · $${esc(o.price)}</a>`
+      : o.link ? `<a class="btn${o.n === 2 ? " orange" : " alt"}" style="width:100%" href="${esc(o.link)}" data-buy="${o.n}" data-price="${esc(o.price)}">Buy ${o.n === 1 ? "one set" : o.n + " sets"} · $${esc(o.price)}</a>`
       : `<a class="btn alt" style="width:100%" href="#notify">Get notified</a>`;
     return `<div class="opt${o.n === 2 ? " best" : ""}">${o.tag ? `<div class="badge">${o.tag}</div>` : ""}<b>${o.name}</b><span class="sub">${o.sub}</span>
       <div class="price">$${esc(o.price)}</div><div class="per">${o.n * 10} story coins · $${(parseFloat(o.price) / o.n).toFixed(2)} a set${save > 0 ? ` · <b>save $${save}</b>` : ""}</div>${btn}</div>`;
@@ -358,7 +367,7 @@ function shopSection(env, interest = "launch") {
 </div></section>`;
 }
 
-function safeBlock() {
+export function safeBlock() {
   return `<div class="safe"><h3>Your stories are safe</h3><div class="safe-g">
     <div><b>🔒 Locked in for good</b><span>After 24 hours, no one can record over a story. Not a curious grandchild, not anyone.</span></div>
     <div><b>📧 Saved to your email</b><span>Every story is tied to your email, so you can find them all at storypips.com/my on any phone.</span></div>
@@ -367,21 +376,33 @@ function safeBlock() {
   </div></div>`;
 }
 
-function giftSection() {
+export function featuresGrid() {
+  return `<div class="feats" style="text-align:left">
+    <div class="f"><div class="ic" style="background:#e3f3f8">📱</div><h3>No app, ever</h3><p>Stories open right in the phone's web browser. Nothing to download, nothing to update.</p></div>
+    <div class="f"><div class="ic" style="background:#fff0e5">🔎</div><h3>Big and clear</h3><p>Large text and big buttons, with printed step-by-step instructions inside every folder.</p></div>
+    <div class="f"><div class="ic" style="background:#e6f7e8">✂️</div><h3>Locked in for good</h3><p>Listen, trim and re-record until it’s right. You get 24 hours to redo it after saving, then no one can record over it.</p></div>
+    <div class="f"><div class="ic" style="background:#f1e7f7">🎙️</div><h3>Use recordings you already have</h3><p>Upload a saved voicemail or the sound from a video, not just new recordings.</p></div>
+    <div class="f"><div class="ic" style="background:#e3f3f8">🔒</div><h3>Yours, by email</h3><p>No codes or passwords. Your stories save to your email, and listeners can hear them but never change them.</p></div>
+    <div class="f"><div class="ic" style="background:#fff0e5">🔋</div><h3>Nothing to charge</h3><p>The phone powers the coin for a moment when it taps, like a contactless card.</p></div>
+  </div>`;
+}
+
+// short = the homepage version: the photo and a link to /gifts.
+export function giftSection(short) {
   return `<section class="feat" id="gift"><div class="w">
   <div class="center"><div class="eyebrow">Gifting</div><h2>Two ways to give it</h2><p class="lead">Either way, the stories end up right next to the photos, in the voice of the person who lived them.</p></div>
   <div class="gift-photo"><picture><source srcset="/img/album-gift-sm.webp 800w, /img/album-gift.webp 1800w" sizes="(max-width:1000px) 92vw, 960px" type="image/webp"><img src="/img/album-gift.jpg" srcset="/img/album-gift-sm.jpg 800w, /img/album-gift.jpg 1800w" sizes="(max-width:1000px) 92vw, 960px" alt="Three floral Story Pips folders on an open family photo album, with a Story Pip beside an old photo and a phone playing its story" width="1800" height="1126" loading="lazy"></picture></div>
-  <div class="gift2">
+  ${short ? `<p class="center more-link"><a class="btn alt" href="/gifts">See gift ideas</a></p>` : `<div class="gift2">
     <div class="g"><div class="gt">For Mom, Grandma or Grandpa</div><h3>Give them the coins. Get their stories back.</h3>
       <p>Hand them the folder and ask for the stories only they can tell. They tap a coin with their phone and talk. No app, no passwords, big buttons.</p>
       <ul><li>Great for Mother's Day, birthdays and reunions</li><li>Set one by the phone with a sticky note of story ideas</li><li>The stories save to their email, so they can't get lost</li></ul></div>
     <div class="g"><div class="gt">From you and the kids</div><h3>Record it first. Give it ready to play.</h3>
       <p>Record the grandkids saying what they love about Grandma, or tell the story of a favorite photo. Place the coins in an album and give it ready to tap.</p>
       <ul><li>Each coin is locked 24 hours after you save, so it arrives exactly how you made it</li><li>Anyone can listen without an account</li><li>Ships straight to them, free</li></ul></div>
-  </div></div></section>`;
+  </div>`}</div></section>`;
 }
 
-function faqBlock(items) {
+export function faqBlock(items) {
   return `<div class="faq">${items.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}</div>`;
 }
 
@@ -390,10 +411,15 @@ const havePack = `<section style="padding-top:0"><div class="w"><div class="have
   <a class="btn" href="/my">My stories</a>
 </div></div></section>`;
 
-function stepsSection(app) {
+// The four-panel picture: peel, place, tap, listen.
+export function watchPicture() {
+  return `<picture><source media="(max-width:700px)" srcset="/img/how-it-works-m.webp" type="image/webp"><source media="(max-width:700px)" srcset="/img/how-it-works-m.jpg"><source srcset="/img/how-it-works.webp" type="image/webp"><img class="demo-vid" src="/img/how-it-works.jpg" alt="How Story Pips work: 1 peel a coin from the folder, 2 place it beside a photo, 3 hold any phone to it, 4 hear the story with no app" width="1920" height="1080" loading="lazy"></picture>`;
+}
+
+export function stepsSection(app, title = "Tap, talk, done", lead = "If you can take a phone call, you can record a story. Big buttons, simple steps, nothing to install.") {
   return `<section id="how"><div class="w">
-  <div class="center"><div class="eyebrow">How it works</div><h2>Tap, talk, done</h2>
-  <p class="lead">If you can take a phone call, you can record a story. Big buttons, simple steps, nothing to install.</p></div>
+  <div class="center"><div class="eyebrow">Step by step</div><h2>${title}</h2>
+  <p class="lead">${lead}</p></div>
   <div class="how-split">
     <div class="how-photo"><picture><source srcset="/img/coins-closeup-sm.webp 640w, /img/coins-closeup.webp 1200w" sizes="(max-width:860px) 92vw, 540px" type="image/webp"><img src="/img/coins-closeup.jpg" srcset="/img/coins-closeup-sm.jpg 640w, /img/coins-closeup.jpg 1200w" sizes="(max-width:860px) 92vw, 540px" alt="Four ivory Story Pips on cream paper, three showing the gold heart and one turned over to show its peel-off backing" width="1200" height="1200" loading="lazy"></picture></div>
     <div class="steps3 col">
@@ -428,7 +454,7 @@ function gallery(limit = GALLERY.length) {
 export function galleryPage(env) {
   const body = `<section><div class="w center"><div class="eyebrow">Gallery</div><h1 style="font-size:46px">See it on real pages</h1>
   <p class="lead">One small coin, and the page tells its own story. Tap any page to see it bigger.</p>${gallery()}
-  <p style="margin-top:30px"><a class="btn orange" href="${PRE ? "/#notify" : "/#shop"}">${PRE ? "Join the launch list" : "Shop the set"}</a></p></div></section>`;
+  <p style="margin-top:30px"><a class="btn orange" href="/shop">${PRE ? "See the set" : "Shop the set"}</a></p></div></section>`;
   return page(env, { title: "Gallery: Story Pips on real scrapbook pages | Story Pips", desc: "Examples of Story Pips audio story coins on real scrapbook pages.", body, path: "/gallery" });
 }
 
@@ -442,14 +468,14 @@ const IDEA_PHOTO = {
   holidays: ["christmas", "Watercolor of a Christmas gift with a velvet bow and a paper tag that has a Story Pip on it"],
   "baby-books": ["baby", "Watercolor of a baby book with footprints and a smiling baby photo, with a Story Pip on the page"],
 };
-function ideaArt(slug, big) {
+export function ideaArt(slug, big) {
   const ph = IDEA_PHOTO[slug];
   if (!ph) return ART[slug];
   const [n, alt] = ph, sz = big ? "(max-width:600px) 92vw, 520px" : "(max-width:560px) 92vw, (max-width:1000px) 46vw, 290px";
   return `<picture><source srcset="/img/mood/${n}-sm.webp 640w, /img/mood/${n}.webp 1200w" sizes="${sz}" type="image/webp"><img src="/img/mood/${n}-sm.jpg" srcset="/img/mood/${n}-sm.jpg 640w, /img/mood/${n}.jpg 1200w" sizes="${sz}" alt="${esc(alt)}" width="1200" height="800" loading="lazy"></picture>`;
 }
-function ideasGrid(exclude) {
-  return `<div class="ideas-grid">${INDUSTRIES.filter((i) => i.slug !== exclude).sort((a, b) => !IDEA_PHOTO[a.slug] - !IDEA_PHOTO[b.slug]).map((i) => `
+export function ideasGrid(exclude, limit = INDUSTRIES.length) {
+  return `<div class="ideas-grid">${INDUSTRIES.filter((i) => i.slug !== exclude).sort((a, b) => !IDEA_PHOTO[a.slug] - !IDEA_PHOTO[b.slug]).slice(0, limit).map((i) => `
     <a class="idea" href="/for/${i.slug}"><div class="idea-art">${ideaArt(i.slug)}</div><div class="idea-body"><h3>${esc(i.name)}</h3><p>${esc(i.short)}</p><span class="more" style="color:${i.color}">See ideas →</span></div></a>`).join("")}</div>`;
 }
 
@@ -481,7 +507,7 @@ const IDEAS_CSS = `
 @media(max-width:520px){.hero-collage{height:430px}}
 `;
 
-const HOME_FAQ = [
+export const HOME_FAQ = [
     ["Do the people listening need an app?", "No. They hold their phone on the coin and the story opens in their web browser. They press play. That's it."],
     ["Which phones work?", "iPhone XS and newer, and most Android phones from the last several years. Older iPhones (7, 8, X) work too by turning on the tag reader in Control Center. Our guide shows how."],
     ["How long can a story be?", "Up to 5 minutes per coin. Most of the best stories are one to three minutes."],
@@ -501,7 +527,10 @@ const HOME_FAQ = [
     ["What is your return policy?", "Unopened sets can be returned within 30 days. Once a story has been saved on any coin in a set, the sale is final, but we'll always replace a coin that doesn't work."],
 ];
 
-const PROMPTS_CTA = `<section class="prompts-cta"><div class="w center">
+// The homepage shows only these; /faq has all of them.
+const HOME_TOP_FAQ = HOME_FAQ.filter(([q]) => /^(Do the people|Which phones|Can I change|What can I stick|How long will my|Can I give coins)/.test(q));
+
+export const PROMPTS_CTA = `<section class="prompts-cta"><div class="w center">
   <div class="eyebrow">Free</div><h2>10 questions to ask Mom or Dad while you still can</h2>
   <p class="lead">A one-page list of story prompts that actually get good answers.</p>
   <form class="signup" method="post" action="/notify"><input type="hidden" name="interest" value="prompts"><input type="email" name="email" placeholder="you@email.com" required aria-label="Email"><button class="btn orange">Show me the prompts</button></form>
@@ -518,7 +547,7 @@ export async function landing(req, env) {
     <div class="eyebrow">Tap a keepsake. Hear its story.</div>
     <h1>Hear their voice <b>right next to the photo</b></h1>
     <p class="lead">Grandma telling the story behind the photo. Dad's toast at the wedding. ${esc(app)} are small recordable memory tags you place beside a photo. Tap one with your phone and the recorded voice plays right on your phone. No app needed.</p>
-    <div class="actions"><a class="btn orange" href="${PRE ? "#notify" : "#shop"}">${PRE ? "Join the launch list" : "Shop the set"}</a>${demo ? `<button type="button" class="btn alt" onclick="playDemo()">▶ Hear a real story</button>` : `<a class="btn alt" href="#ideas">See ideas</a>`}</div>
+    <div class="actions"><a class="btn orange" href="/shop">${PRE ? "See the set" : "Shop the set"}</a>${demo ? `<button type="button" class="btn alt" onclick="playDemo()">▶ Hear a real story</button>` : `<a class="btn alt" href="/how-it-works">See how it works</a>`}</div>
     <div class="trust"><span>No app to download</span><span>iPhone &amp; Android</span><span>No batteries</span></div>
     ${offerStrip(env)}
   </div>
@@ -532,32 +561,16 @@ export async function landing(req, env) {
 
 ${stepsSection(app)}
 
-<section class="feat watch" id="watch"><div class="w center"><div class="eyebrow">See it work</div><h2>Peel, place, tap, listen</h2>
-  <p class="lead">Each coin comes in the keepsake folder. Place it beside a photo, and anyone who taps it hears the story.</p>
-  <picture><source media="(max-width:700px)" srcset="/img/how-it-works-m.webp" type="image/webp"><source media="(max-width:700px)" srcset="/img/how-it-works-m.jpg"><source srcset="/img/how-it-works.webp" type="image/webp"><img class="demo-vid" src="/img/how-it-works.jpg" alt="How Story Pips work: 1 peel a coin from the folder, 2 place it beside a photo, 3 hold any phone to it, 4 hear the story with no app" width="1920" height="1080" loading="lazy"></picture>
-</div></section>
-
-<section id="gallery"><div class="w center"><div class="eyebrow">Gallery</div><h2>See it on real pages</h2><p class="lead">One small coin, and the page tells its own story.</p>${gallery()}</div></section>
+<section id="gallery"><div class="w center"><div class="eyebrow">Gallery</div><h2>See it on real pages</h2><p class="lead">One small coin, and the page tells its own story.</p>${gallery(3)}<p class="more-link"><a class="btn alt" href="/gallery">See more pages</a></p></div></section>
 
 <section class="feat" id="ideas"><div class="w center">
   <div class="eyebrow">Ideas</div><h2>Anything with a story can tell it</h2>
   <p class="lead">Pages, frames, boxes, books and ornaments. Here are some favorite ways people use ${esc(app)}.</p>
-  ${ideasGrid()}
+  ${ideasGrid("", 4)}
+  <p class="more-link"><a class="btn alt" href="/ideas">See all ideas</a></p>
 </div></section>
 
-<section><div class="w center">
-  <div class="eyebrow">Made for memory keepers</div><h2>Simple on purpose</h2>
-  <div class="feats" style="text-align:left">
-    <div class="f"><div class="ic" style="background:#e3f3f8">📱</div><h3>No app, ever</h3><p>Stories open right in the phone's web browser. Nothing to download, nothing to update.</p></div>
-    <div class="f"><div class="ic" style="background:#fff0e5">🔎</div><h3>Big and clear</h3><p>Large text and big buttons, with printed step-by-step instructions inside every folder.</p></div>
-    <div class="f"><div class="ic" style="background:#e6f7e8">✂️</div><h3>Locked in for good</h3><p>Listen, trim and re-record until it’s right. You get 24 hours to redo it after saving, then no one can record over it.</p></div>
-    <div class="f"><div class="ic" style="background:#f1e7f7">🎙️</div><h3>Use recordings you already have</h3><p>Upload a saved voicemail or the sound from a video, not just new recordings.</p></div>
-    <div class="f"><div class="ic" style="background:#e3f3f8">🔒</div><h3>Yours, by email</h3><p>No codes or passwords. Your stories save to your email, and listeners can hear them but never change them.</p></div>
-    <div class="f"><div class="ic" style="background:#fff0e5">🔋</div><h3>Nothing to charge</h3><p>The phone powers the coin for a moment when it taps, like a contactless card.</p></div>
-  </div>
-</div></section>
-
-${giftSection()}
+${giftSection(true)}
 
 ${shopSection(env)}
 
@@ -565,10 +578,11 @@ ${PROMPTS_CTA}
 
 <section id="faq"><div class="w">
   <div class="center"><div class="eyebrow">Questions</div><h2>Good to know</h2></div>
-  ${faqBlock(HOME_FAQ)}
+  ${faqBlock(HOME_TOP_FAQ)}
+  <p class="center more-link"><a class="btn alt" href="/faq">See all questions</a></p>
 </div></section>
 ${havePack}`;
-  return page(env, { title: `${app} | Story Coins You Tap With Your Phone to Hear the Story`, desc: `${app} are tap-with-your-phone audio story coins for scrapbooks, photos and keepsakes. Record a story once, and anyone who taps it with a phone hears it in your voice. No app.`, body, banner: joinedBanner(url), path: "/", ld: [faqLd(HOME_FAQ)] });
+  return page(env, { title: `${app} | Story Coins You Tap With Your Phone to Hear the Story`, desc: `${app} are tap-with-your-phone audio story coins for scrapbooks, photos and keepsakes. Record a story once, and anyone who taps it with a phone hears it in your voice. No app.`, body, banner: joinedBanner(url), path: "/", ld: [faqLd(HOME_TOP_FAQ)] });
 }
 
 export async function industryPage(req, env, slug) {
@@ -640,7 +654,7 @@ function promptsPage(env) {
   <div class="center"><div class="eyebrow">Your free list</div><h1 style="font-size:40px">10 questions to ask Mom or Dad</h1>
   <p class="lead">Ask one at a time, let them wander, and press record. The best stories usually come after the first answer.</p></div>
   <ol class="plist">${STORY_PROMPTS.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>
-  <p class="center"><button class="btn alt" onclick="print()">Print this list</button> <a class="btn orange" href="/#shop">Put their answers on a keepsake</a></p>
+  <p class="center"><button class="btn alt" onclick="print()">Print this list</button> <a class="btn orange" href="/shop">Put their answers on a keepsake</a></p>
   <p class="note">Tip: you can upload a recording you made on your phone, so you don't need a coin to start asking.</p>
 </div></section>`;
   return page(env, { title: `10 questions to ask Mom or Dad | ${app}`, desc: "Story prompts that get good answers.", body, path: "/notify" });
@@ -657,7 +671,7 @@ export async function notify(req, env, onJoin) {
     await onJoin(email, interest);
   }
   if (interest === "prompts") return promptsPage(env);
-  const back = interest === "mosaic" ? "/mm" : bySlug(interest.replace(/^bulk-/, "")) ? `/for/${interest.replace(/^bulk-/, "")}` : "/";
+  const back = interest === "mosaic" ? "/mm" : interest.startsWith("shop-") ? "/shop" : bySlug(interest.replace(/^bulk-/, "")) ? `/for/${interest.replace(/^bulk-/, "")}` : "/";
   return new Response(null, { status: 303, headers: { Location: `${back}?joined=1` } });
 }
 
@@ -959,7 +973,7 @@ export function mosaicPage(req, env) {
 </div></header>
 
 <section class="feat" id="watch"><div class="w center"><div class="eyebrow">See it work</div><h2>Peel, place, tap, listen</h2>
-  <picture><source media="(max-width:700px)" srcset="/img/how-it-works-m.webp" type="image/webp"><source media="(max-width:700px)" srcset="/img/how-it-works-m.jpg"><source srcset="/img/how-it-works.webp" type="image/webp"><img class="demo-vid" src="/img/how-it-works.jpg" alt="How Story Pips work: 1 peel a coin from the folder, 2 place it beside a photo, 3 hold any phone to it, 4 hear the story with no app" width="1920" height="1080" loading="lazy"></picture>
+  ${watchPicture()}
 </div></section>
 
 ${stepsSection(app)}
