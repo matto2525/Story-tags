@@ -59,7 +59,7 @@ async function route(req, env, ctx) {
   if (p === "/notify" && m === "POST") return notify(req, env, (email, interest) => joinList(req, env, ctx, email, interest));
   if (p === "/unsubscribe" && (m === "GET" || m === "POST")) return unsubscribe(req, env);
   // Landing page for ads, not linked from the site: /hear?utm_content=<ad name>
-  if (p === "/hear" && m === "GET") return adPage(req, env);
+  if (p === "/hear" && (m === "GET" || m === "HEAD")) return adPage(req, env);
   if (p === "/hear/thanks" && m === "GET") return adThanks(req, env);
   if (p === "/thanks" && m === "GET") return thanksPage(req, env);
   if (p === "/gallery" && m === "GET") return galleryPage(env);
