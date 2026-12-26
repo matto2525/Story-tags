@@ -290,9 +290,9 @@ ${env.ANALYTICS_TOKEN ? `<script defer src="https://static.cloudflareinsights.co
 
 const joinedBanner = (url) => url.searchParams.has("joined") ? `<div class="w"><div class="ok">Thank you! You're on the list. We'll email you as soon as the keepsake sets are ready.</div></div>` : "";
 
-function signupForm(interest, title, sub) {
+function signupForm(interest, title, sub, button = "Notify me") {
   return `<div id="notify" style="margin-top:46px" class="center"><h3>${esc(title)}</h3><p class="note" style="margin-top:4px">${esc(sub)}</p>
-  <form class="signup" method="post" action="/notify"><input type="hidden" name="interest" value="${esc(interest)}"><input type="email" name="email" placeholder="you@email.com" required><button class="btn">${interest === "launch" ? "Join the list" : "Notify me"}</button></form></div>`;
+  <form class="signup" method="post" action="/notify"><input type="hidden" name="interest" value="${esc(interest)}"><input type="email" name="email" placeholder="you@email.com" required pattern="[^@\\s]+@[^@\\s]+\\.[^@\\s]+" title="Enter an email like you@email.com" aria-label="Email"><button class="btn${button === "Join the list" ? " orange" : ""}">${button}</button></form></div>`;
 }
 
 // Christmas order-by note, shown Nov 1 through the cutoff. CUTOFF_DAY is the last December day to order
@@ -328,7 +328,9 @@ function setOptions(env) {
   ];
 }
 
-function shopSection(env, interest = "general") {
+// Every "Join the launch list" button links to #notify, so each page needs exactly one signup form with that id.
+// Pass interest = "" when the page already has its own signupForm.
+function shopSection(env, interest = "launch") {
   const app = env.APP_NAME || "Story Pips";
   const opts = setOptions(env), one = parseFloat(opts[0].price);
   const anyLive = !PRE && opts.some((o) => o.link);
@@ -350,6 +352,7 @@ function shopSection(env, interest = "general") {
       <p class="note" style="margin:6px 0 0;text-align:left">Saving stories from both sides of the family? Get a set for each grandparent.</p></div>
   </div>
   ${anyLive ? `${holidayNote()}<div class="buyfacts"><span>🚚 <b>Free shipping.</b> Ships the same or next business day by USPS, then arrives in 3 to 7 business days.</span><span>🎁 <b>Gifting?</b> Enter their address at checkout and it ships straight to them.</span></div>` : ""}
+  ${interest && (PRE || opts.some((o) => !o.link)) ? signupForm(interest, "Join the launch list", "Leave your email and we'll tell you the day the keepsake sets are ready.", "Join the list") : ""}
   ${safeBlock()}
 </div></section>`;
 }
@@ -423,7 +426,7 @@ function gallery(limit = GALLERY.length) {
 export function galleryPage(env) {
   const body = `<section><div class="w center"><div class="eyebrow">Gallery</div><h1 style="font-size:46px">See it on real pages</h1>
   <p class="lead">One small coin, and the page tells its own story. Tap any page to see it bigger.</p>${gallery()}
-  <p style="margin-top:30px"><a class="btn orange" href="/#shop">${PRE ? "Join the launch list" : "Shop the set"}</a></p></div></section>`;
+  <p style="margin-top:30px"><a class="btn orange" href="${PRE ? "/#notify" : "/#shop"}">${PRE ? "Join the launch list" : "Shop the set"}</a></p></div></section>`;
   return page(env, { title: "Gallery: Story Pips on real scrapbook pages | Story Pips", desc: "Examples of Story Pips audio story coins on real scrapbook pages.", body, path: "/gallery" });
 }
 
@@ -554,7 +557,7 @@ ${stepsSection(app)}
 
 ${giftSection()}
 
-${shopSection(env, "general")}
+${shopSection(env)}
 
 ${PROMPTS_CTA}
 
@@ -601,7 +604,7 @@ export async function industryPage(req, env, slug) {
 
 ${stepsSection(app)}
 
-${shopSection(env, ind.slug)}
+${shopSection(env, waitlist ? "" : ind.slug)}
 
 ${PROMPTS_CTA}
 
@@ -962,7 +965,7 @@ ${stepsSection(app)}
   ${gallery(3)}
 </div></section>
 
-${shopSection(env, "mosaic")}
+${shopSection(env, "")}
 
 ${PRE ? signupForm("mosaic", "Get your Mosaic Moments discount at launch", `Join the list and we'll email you the day sets are available. Your code ${code} will be waiting.`) : ""}
 `;
