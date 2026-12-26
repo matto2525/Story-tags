@@ -1,6 +1,7 @@
 // Story Pips: tap an NFC sticker on a keepsake, hear the story behind it.
 import { welcomeEmail } from "./welcome.js";
 import { landing, notify, insertSheet, industryPage, legalPage, thanksPage, promptsList, galleryPage, mosaicPage, setFlags, bulkPage, bulkQuote } from "./marketing.js";
+import { adPage, adThanks } from "./funnel.js";
 import { OG_JPG } from "./og.js";
 import { HEART, STICKER_FACE } from "./brand.js";
 import { INDUSTRIES } from "./industries.js";
@@ -23,7 +24,7 @@ export default {
       const res = await route(request, env, ctx);
       // Keep people's stories, packs and admin out of search engines.
       const path = new URL(request.url).pathname;
-      if (/^\/(t|p|a|api|pack|admin|insert|notify|unsubscribe)(\/|$)/.test(path)) {
+      if (/^\/(t|p|a|api|pack|admin|insert|notify|unsubscribe|hear)(\/|$)/.test(path)) {
         const r = new Response(res.body, res);
         r.headers.set("X-Robots-Tag", "noindex, nofollow");
         return r;
@@ -57,6 +58,9 @@ async function route(req, env, ctx) {
   if (p === "/privacy" || p === "/terms" || p === "/shipping") return legalPage(req, env, p.slice(1));
   if (p === "/notify" && m === "POST") return notify(req, env, (email, interest) => joinList(req, env, ctx, email, interest));
   if (p === "/unsubscribe" && (m === "GET" || m === "POST")) return unsubscribe(req, env);
+  // Landing page for ads, not linked from the site: /hear?utm_content=<ad name>
+  if (p === "/hear" && m === "GET") return adPage(req, env);
+  if (p === "/hear/thanks" && m === "GET") return adThanks(req, env);
   if (p === "/thanks" && m === "GET") return thanksPage(req, env);
   if (p === "/gallery" && m === "GET") return galleryPage(env);
   if ((p === "/mm" || p === "/mosaic") && m === "GET") return mosaicPage(req, env);
