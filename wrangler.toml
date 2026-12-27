@@ -65,8 +65,7 @@ bucket_name = "story-tags-backup"
 [triggers]
 crons = ["17 9 * * *"]
 
-# Set the admin password as a secret (never commit it):
-#   npx wrangler secret put ADMIN_TOKEN
+# Admin sign-in: see README. The owner's email lives in the settings table, not here.
 
 # Static files (gallery images). Served before the worker when the path matches a file.
 [assets]

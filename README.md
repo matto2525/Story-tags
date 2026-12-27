@@ -1,6 +1,6 @@
 # Story Pips
 
-Live at https://storypips.com (store website), https://storypips.com/help (guide), https://storypips.com/admin?token=... (admin). The old domain tapsakes.com stays attached and redirects here.
+Live at https://storypips.com (store website), https://storypips.com/help (guide), https://storypips.com/admin (admin). The old domain tapsakes.com stays attached and redirects here.
 
 Tap an NFC tag on a scrapbook page and hear the story behind it. No app needed.
 
@@ -27,8 +27,8 @@ npx wrangler d1 execute story-tags --remote --file=schema.sql
 # Create the audio bucket
 npx wrangler r2 bucket create story-tags-audio
 
-# Set your admin password (pick something long)
-npx wrangler secret put ADMIN_TOKEN
+# Set the owner's admin email (sign-in codes go there)
+npx wrangler d1 execute story-tags --remote --command "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL); INSERT OR REPLACE INTO settings (key, value) VALUES ('admin_email', 'you@example.com')"
 
 # Go live
 npx wrangler deploy
@@ -42,7 +42,7 @@ To change the name shown in the app, edit `APP_NAME` in `wrangler.toml` and depl
 
 ## 2. Make pack codes and insert cards
 
-1. Open `https://YOUR-DOMAIN/admin?token=YOUR_ADMIN_TOKEN`
+1. Open `https://YOUR-DOMAIN/admin` and sign in
 2. Choose 10 or 20 tags, how many packs, and a batch name. Click **Create packs**.
 3. The printable card sheet opens. Print on cardstock (business-card size, 10 per sheet) and cut.
 
@@ -111,6 +111,9 @@ Limits: recordings up to 5 minutes (`MAX_SECONDS` in `wrangler.toml`) and 25 MB 
 
 Pushing to the `main` branch on GitHub redeploys automatically.
 
-## Admin password
+## Admin sign-in
 
-Stored as a SHA-256 hash in the `settings` table (`admin_token_sha256`), or set the `ADMIN_TOKEN` secret in Cloudflare.
+The owner signs in at `/admin` with a code emailed to the address in the `settings` table, key `admin_email`. To change it:
+`INSERT OR REPLACE INTO settings (key, value) VALUES ('admin_email', 'you@example.com')`. Keep the address out of this repo.
+
+Other admins use their own password, made and removed under "Admin people" on the admin page. Sign-ins last 30 days on each device.

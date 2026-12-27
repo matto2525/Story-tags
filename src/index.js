@@ -117,6 +117,10 @@ async function route(req, env, ctx) {
   if (p === "/pack/recover" && m === "POST") return recoverSend(req, env);
 
   if (p === "/admin" && m === "GET") return adminHome(req, env);
+  if (p === "/admin/login/start" && m === "POST") return adminLoginStart(req, env);
+  if (p === "/admin/login/verify" && m === "POST") return adminLoginVerify(req, env);
+  if (p === "/admin/login/password" && m === "POST") return adminPasswordLogin(req, env, (await req.formData()).get("password"));
+  if (p === "/admin/logout" && m === "POST") return adminLogout(req, env);
   if (p === "/admin/packs" && m === "POST") return adminCreatePacks(req, env);
   if (p === "/admin/cards" && m === "GET") return adminCards(req, env);
   if (p === "/admin/orders" && m === "GET") return adminOrders(req, env);
@@ -124,7 +128,7 @@ async function route(req, env, ctx) {
   if (p === "/admin/orders" && m === "POST") return adminOrderAction(req, env);
   if (p === "/api/stripe/webhook" && m === "POST") return stripeWebhook(req, env);
   if (p === "/admin/encode" && m === "GET") return adminEncode(req, env);
-  if (p === "/admin/backup" && m === "POST") { const u = new URL(req.url); if (!(await adminOk(req, env, u))) return denied(env); const r = await runBackup(env); return redirect(`/admin?token=${encodeURIComponent(u.searchParams.get("token"))}&backup=${r.copied}`); }
+  if (p === "/admin/backup" && m === "POST") { const u = new URL(req.url); if (!(await adminOk(req, env, u))) return denied(env); const r = await runBackup(env); return redirect(`/admin?backup=${r.copied}`); }
   if (p === "/admin/packs.csv" && m === "GET") return adminPacksCsv(req, env);
   if (p === "/admin/tag-urls.csv" && m === "GET") return adminTagUrlsCsv(req, env);
   if (p === "/admin/waitlist.csv" && m === "GET") return adminWaitlistCsv(req, env);
@@ -1293,7 +1297,7 @@ async function adminMakeCodes(req, env) {
     for (let i = 0; i < 500 && done < count; i++, done++) stmts.push(env.DB.prepare("INSERT OR IGNORE INTO tag_codes (code, batch, created_at) VALUES (?,?,?)").bind(randomCode(), batch, t));
     await env.DB.batch(stmts);
   }
-  return redirect(`/admin?token=${encodeURIComponent(url.searchParams.get("token"))}`);
+  return redirect(`/admin`);
 }
 async function adminCodesCsv(req, env) {
   const url = new URL(req.url);
@@ -1311,7 +1315,7 @@ async function adminRecoveryDone(req, env) {
   await ensureRecovery(env);
   const f = await req.formData();
   await env.DB.prepare("UPDATE recovery_requests SET sent = 1 WHERE id = ?").bind(parseInt(f.get("id"), 10) || 0).run();
-  return redirect(`/admin?token=${encodeURIComponent(url.searchParams.get("token"))}`);
+  return redirect(`/admin`);
 }
 
 /* ---------------- admin ---------------- */
@@ -1320,22 +1324,81 @@ async function sha256(s) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
-// Admin password: either the ADMIN_TOKEN secret, or a SHA-256 hash stored in the settings table.
-// Main admin (Matt): ADMIN_TOKEN secret or the hash in settings. Extra admins (like Kevin) each get
-// their own password, stored as a hash in admin_people, and can be removed any time.
-async function adminWho(req, env, url) {
-  const tok = url.searchParams.get("token") || req.headers.get("X-Admin-Token");
-  if (!tok) return null;
-  if (env.ADMIN_TOKEN && tok === env.ADMIN_TOKEN) return { owner: true, name: "Matt" };
-  try {
-    const h = await sha256(tok);
-    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'admin_token_sha256'").first();
-    if (row && row.value === h) return { owner: true, name: "Matt" };
-    await ensureAdminPeople(env);
-    const p = await env.DB.prepare("SELECT name FROM admin_people WHERE token_hash = ?").bind(h).first();
-    if (p) return { owner: false, name: p.name };
-  } catch {}
-  return null;
+// Admin sign-in. The owner's email is the admin_email row in the settings table (never in this public repo);
+// they sign in with a code sent to it. Extra admins (like Kevin) each get their own password, stored as a hash
+// in admin_people, and can be removed any time. Either way the browser gets its own admin cookie, kept apart from
+// customer sign-ins, so a customer session or test sign-in link for the owner's email never opens the admin.
+const ADMIN_COOKIE = "ts_admin", ADMIN_MS = 30 * 86400000;
+const adminCookie = (tok) => `${ADMIN_COOKIE}=${tok}; Path=/admin; Max-Age=${ADMIN_MS / 1000}; HttpOnly; Secure; SameSite=Lax`;
+async function adminWho(req, env) {
+  const tok = getCookie(req, ADMIN_COOKIE);
+  if (!tok || !/^[a-f0-9]{64}$/.test(tok)) return null;
+  await ensureAdminPeople(env);
+  const s = await env.DB.prepare("SELECT s.person_id, p.name FROM admin_sessions s LEFT JOIN admin_people p ON p.id = s.person_id WHERE s.token_hash = ? AND s.created_at > ?")
+    .bind(await sha256(tok), now() - ADMIN_MS).first();
+  if (!s) return null;
+  if (s.person_id === 0) return { owner: true, name: "Owner" };
+  return s.name ? { owner: false, name: s.name } : null; // removed admins lose access right away
+}
+async function adminSession(env, personId) {
+  const tok = randHex(32);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM admin_sessions WHERE created_at < ?").bind(now() - ADMIN_MS),
+    env.DB.prepare("INSERT INTO admin_sessions (token_hash, person_id, created_at) VALUES (?,?,?)").bind(await sha256(tok), personId, now()),
+  ]);
+  return adminCookie(tok);
+}
+// Email the owner an 8-digit code. The answer is the same for any other address, so it never says who the owner is.
+async function adminLoginStart(req, env) {
+  const f = await req.formData(), email = cleanEmail(f.get("email"));
+  if (!EMAIL_RE.test(email)) return json({ error: "That doesn't look like an email address." }, 400);
+  if (await guardBlocked(req, env, "admin_send", 6)) return json({ error: "Too many tries. Please wait 15 minutes and try again." }, 429);
+  await guardNote(req, env, "admin_send");
+  const owner = cleanEmail(await getSetting(env, "admin_email"));
+  if (!owner || email !== owner) return json({ ok: true });
+  await ensureAccounts(env);
+  const key = "admin|" + owner; // kept apart from customer codes
+  const old = await env.DB.prepare("SELECT sent_at FROM email_codes WHERE email = ?").bind(key).first();
+  if (old && now() - old.sent_at < 30000) return json({ ok: true });
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 100000000).padStart(8, "0");
+  await env.DB.prepare("INSERT OR REPLACE INTO email_codes (email, code_hash, expires, tries, sent_at) VALUES (?,?,?,0,?)")
+    .bind(key, await sha256(key + "|" + code), now() + 15 * 60000, now()).run();
+  const sent = await sendMail(env, owner, `${code} is your Story Pips admin code`,
+    `Your Story Pips admin code is ${code}\n\nType it on the admin page you have open. It works for 15 minutes.\n\nNever share this code. If you didn't ask for it, you can ignore this email.\n\nStory Pips`);
+  if (!sent && env.DEV_LOGIN_CODES === "1") return json({ ok: true, dev_code: code }); // local testing only
+  if (!sent) {
+    await env.DB.prepare("DELETE FROM email_codes WHERE email = ?").bind(key).run();
+    return json({ error: "We couldn't send the email right now. Please try again in a few minutes." }, 503);
+  }
+  return json({ ok: true });
+}
+async function adminLoginVerify(req, env) {
+  const f = await req.formData(), code = String(f.get("code") || "").replace(/\D/g, "");
+  const wrong = json({ error: "That code isn't right, or it has expired. Check the email, or send a new code." }, 400);
+  if (await guardBlocked(req, env, "admin_verify", 12)) return json({ error: "Too many tries. Please wait 15 minutes and try again." }, 429);
+  await ensureAccounts(env); await ensureAdminPeople(env);
+  const owner = cleanEmail(await getSetting(env, "admin_email")), key = "admin|" + owner;
+  // Counts the try and reads the code in one step, so parallel guesses can't get past the limit of 5.
+  const row = owner && cleanEmail(f.get("email")) === owner
+    ? await env.DB.prepare("UPDATE email_codes SET tries = tries + 1 WHERE email = ? AND tries < 5 AND expires > ? RETURNING code_hash").bind(key, now()).first() : null;
+  if (!row || (await sha256(key + "|" + code)) !== row.code_hash) { await guardNote(req, env, "admin_verify"); return wrong; }
+  const used = await env.DB.prepare("DELETE FROM email_codes WHERE email = ? AND code_hash = ? RETURNING email").bind(key, row.code_hash).first();
+  if (!used) return wrong; // already used
+  return new Response(JSON.stringify({ ok: true }), { headers: { "Content-Type": "application/json", "Set-Cookie": await adminSession(env, 0) } });
+}
+// Extra admins: trade their password for the admin cookie, so it never stays in the web address.
+async function adminPasswordLogin(req, env, pw) {
+  if (await guardBlocked(req, env, "admin_pw", 10)) return adminSignIn(env, "Too many tries. Please wait 15 minutes and try again.", 429);
+  await ensureAdminPeople(env);
+  const p = await env.DB.prepare("SELECT id FROM admin_people WHERE token_hash = ?").bind(await sha256(String(pw || "").trim())).first();
+  if (!p) { await guardNote(req, env, "admin_pw"); return adminSignIn(env, "That password isn't right.", 401); }
+  return redirect("/admin", await adminSession(env, p.id));
+}
+async function adminLogout(req, env) {
+  const tok = getCookie(req, ADMIN_COOKIE);
+  await ensureAdminPeople(env);
+  if (tok) await env.DB.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").bind(await sha256(tok)).run();
+  return redirect("/admin", `${ADMIN_COOKIE}=; Path=/admin; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
 }
 async function adminOk(req, env, url) { return !!(await adminWho(req, env, url)); }
 let adminPeopleReady = false;
@@ -1344,6 +1407,7 @@ async function ensureAdminPeople(env) {
   await env.DB.batch([
     env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS login_links (token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL, created_at INTEGER NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, person_id INTEGER NOT NULL, created_at INTEGER NOT NULL)"), // person_id 0 = owner
   ]);
   adminPeopleReady = true;
 }
@@ -1356,21 +1420,20 @@ async function adminPeopleAction(req, env) {
   if (!who) return denied(env);
   if (!who.owner) return html(env, "Admin", `<div class="card center"><p>Only the main admin can add or remove admins.</p></div>`, 403);
   await ensureAdminPeople(env);
-  const f = await req.formData(), tok = encodeURIComponent(url.searchParams.get("token"));
+  const f = await req.formData();
   if (f.get("remove")) {
     await env.DB.prepare("DELETE FROM admin_people WHERE id = ?").bind(parseInt(f.get("remove"), 10) || 0).run();
-    return redirect(`/admin?token=${tok}#people`);
+    return redirect(`/admin#people`);
   }
   const name = String(f.get("name") || "").trim().slice(0, 40) || "Admin";
   const pw = randomCode(16);
   await env.DB.prepare("INSERT INTO admin_people (name, token_hash, created_at) VALUES (?,?,?)").bind(name, await sha256(pw), now()).run();
-  const site = env.CANONICAL_HOST ? `https://${env.CANONICAL_HOST}` : url.origin, link = `${site}/admin?token=${pw}`;
+  const site = env.CANONICAL_HOST ? `https://${env.CANONICAL_HOST}` : url.origin;
   return html(env, "New admin", `<div class="card"><h1>Admin access for ${esc(name)}</h1>
     <p>Copy this now. It won't be shown again. If it gets lost, remove ${esc(name)} and add them again.</p>
     <p><b>Password:</b> <code style="font-size:18px">${esc(pw)}</code></p>
-    <p><b>Sign-in link:</b><br><code style="word-break:break-all">${esc(link)}</code></p>
-    <p class="small muted">They can open the link, or go to ${esc(site)}/admin and type the password.</p>
-    <a class="btn block" href="/admin?token=${tok}#people">Back to admin</a></div>`);
+    <p class="small muted">They go to <b>${esc(site)}/admin</b>, tap "I have an admin password" and type it.</p>
+    <a class="btn block" href="/admin#people">Back to admin</a></div>`);
 }
 
 // Test sign-in link: signs a phone in to a customer account without an email code. For testing only.
@@ -1380,8 +1443,7 @@ async function adminLoginLink(req, env) {
   await ensureAdminPeople(env); await ensureAccounts(env);
   const f = await req.formData();
   const email = cleanEmail(f.get("email"));
-  const tok = encodeURIComponent(url.searchParams.get("token"));
-  if (!EMAIL_RE.test(email)) return redirect(`/admin?token=${tok}#testing`);
+  if (!EMAIL_RE.test(email)) return redirect(`/admin#testing`);
   const t = randHex(24);
   await env.DB.prepare("INSERT INTO login_links (token_hash, email, expires, created_at) VALUES (?,?,?,?)").bind(await sha256(t), email, now() + 14 * 86400000, now()).run();
   const link = `${env.CANONICAL_HOST ? `https://${env.CANONICAL_HOST}` : url.origin}/login/link/${t}`;
@@ -1389,7 +1451,7 @@ async function adminLoginLink(req, env) {
     <p>Opening this link on any phone signs it in as <b>${esc(email)}</b>, with no email code. Works for 14 days, on as many phones as you like.</p>
     <p><code style="word-break:break-all">${esc(link)}</code></p>
     <p class="small muted">For testing only. Don't give these to customers.</p>
-    <a class="btn block" href="/admin?token=${tok}#testing">Back to admin</a></div>`);
+    <a class="btn block" href="/admin#testing">Back to admin</a></div>`);
 }
 async function useLoginLink(req, env, t) {
   await ensureAdminPeople(env); await ensureAccounts(env);
@@ -1418,15 +1480,34 @@ async function adminResetCoin(req, env) {
       env.DB.prepare("UPDATE tag_codes SET claimed_at = NULL, user_id = NULL WHERE code = ?").bind(code),
     ]);
   }
-  return redirect(`/admin?token=${encodeURIComponent(url.searchParams.get("token"))}#testing`);
+  return redirect(`/admin#testing`);
 }
-const denied = (env) => html(env, "Admin", `<div class="card center"><h1>Admin</h1><p class="muted">Enter your admin password.</p>
-  <form method="get" action="/admin"><input type="password" name="token" autocomplete="current-password" required style="width:100%;font:18px Mulish,sans-serif;padding:12px;border:2px solid #cfd4d8;border-radius:10px"><div style="height:12px"></div><button class="btn block">Sign in</button></form></div>`, 401);
+const denied = (env) => adminSignIn(env);
+function adminSignIn(env, error = "", status = 401) {
+  return html(env, "Admin", `<div class="card"><h1>Admin</h1>
+    <div id="a1"><label for="aEmail">Your email</label><input type="email" id="aEmail" autocomplete="email" maxlength="120">
+      <div style="height:12px"></div><button class="btn block" type="button" id="aSend">Email me a code</button></div>
+    <div id="a2" class="hidden"><p class="small">If <b id="aShow"></b> is the admin email, an 8-digit code is on its way. Check your spam folder if you don't see it.</p>
+      <label for="aCode">Code</label><input type="text" id="aCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="letter-spacing:4px;font-size:22px">
+      <div style="height:12px"></div><button class="btn block" type="button" id="aVerify">Sign in</button>
+      <p class="center small"><a href="/admin">Start over</a></p></div>
+    <div id="aErr" class="err${error ? "" : " hidden"}">${esc(error)}</div>
+    <details style="margin-top:18px"><summary class="small">I have an admin password</summary>
+      <form method="post" action="/admin/login/password" style="margin-top:10px"><label for="aPw">Admin password</label><input type="password" id="aPw" name="password" autocomplete="current-password" required>
+      <div style="height:12px"></div><button class="btn ghost block">Sign in with password</button></form></details></div>
+    <script>(()=>{const g=s=>document.getElementById(s),err=m=>{g('aErr').textContent=m;g('aErr').classList.toggle('hidden',!m)};
+      async function post(u,d){const fd=new FormData();for(const k in d)fd.append(k,d[k]);const r=await fetch(u,{method:'POST',body:fd,credentials:'same-origin'});let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||'Something went wrong. Please try again.');return j}
+      async function send(){err('');const e=g('aEmail').value.trim();if(!e){err('Type your email first.');return}g('aSend').disabled=true;
+        try{await post('/admin/login/start',{email:e});g('aShow').textContent=e;g('a1').classList.add('hidden');g('a2').classList.remove('hidden');g('aCode').focus()}catch(x){err(x.message)}g('aSend').disabled=false}
+      async function verify(){if(g('aVerify').disabled)return;err('');g('aVerify').disabled=true;try{await post('/admin/login/verify',{email:g('aEmail').value.trim(),code:g('aCode').value});location.href='/admin'}catch(x){err(x.message);g('aVerify').disabled=false}}
+      g('aSend').onclick=send;g('aEmail').onkeydown=e=>{if(e.key==='Enter')send()};
+      g('aVerify').onclick=verify;g('aCode').oninput=()=>{if(g('aCode').value.replace(/\\D/g,'').length===8)verify()}})();</script>`, status);
+}
 
 async function adminHome(req, env) {
   const url = new URL(req.url);
+  if (url.searchParams.get("token")) return adminPasswordLogin(req, env, url.searchParams.get("token")); // older sign-in links
   if (!(await adminOk(req, env, url))) return denied(env);
-  const tok = encodeURIComponent(url.searchParams.get("token"));
   const s = await env.DB.prepare(`SELECT
       (SELECT COUNT(*) FROM packs WHERE code != '_ACCOUNTS_') AS packs,
       (SELECT COUNT(*) FROM packs WHERE code != '_ACCOUNTS_' AND code IN (SELECT pack_code FROM tags)) AS active,
@@ -1459,58 +1540,59 @@ async function adminHome(req, env) {
     </table></div>
 
     <div class="card"><h2>Tools</h2>
-      <a class="btn block" href="/admin/stats?token=${tok}">Stats</a><div style="height:10px"></div>
-      <a class="btn block" href="/admin/orders?token=${tok}">Orders</a>
-      <div style="height:10px"></div><a class="btn ghost block" href="/admin/encode?token=${tok}">Write tags (NFC Tools helper)</a>
+      <a class="btn block" href="/admin/stats">Stats</a><div style="height:10px"></div>
+      <a class="btn block" href="/admin/orders">Orders</a>
+      <div style="height:10px"></div><a class="btn ghost block" href="/admin/encode">Write tags (NFC Tools helper)</a>
       <p class="small muted" style="margin-top:14px">Backups run automatically every night. ${(await getSetting(env, "last_backup")) ? `Last backup: ${esc(await getSetting(env, "last_backup"))}.` : "No backup has run yet."}</p>
-      <form method="post" action="/admin/backup?token=${tok}"><button class="btn ghost block">Run a backup now</button></form>
+      <form method="post" action="/admin/backup"><button class="btn ghost block">Run a backup now</button></form>
+      <form method="post" action="/admin/logout" style="margin-top:10px"><button class="btn ghost block">Sign out</button></form>
     </div>
 
     ${recov.length ? `<div class="card"><h2>Lost pack codes to email</h2>
       <p class="small muted">${env.BREVO_API_KEY || env.RESEND_API_KEY ? "These didn't send automatically. Send them by hand, then tap Sent." : "Automatic emails are off until a BREVO_API_KEY secret is set. Tap Email to send the code from your mail app, then tap Sent."}</p>
       <table>${recov.map((r) => `<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.email)}<br><span class="small muted">${esc(r.codes)}</span></td>
         <td><a class="btn ghost" href="mailto:${esc(r.email)}?subject=${encodeURIComponent("Your Story Pips pack code")}&body=${encodeURIComponent(recoveryText(origin, r.codes.split(",")))}">Email</a>
-        <form method="post" action="/admin/recovery?token=${tok}" style="display:inline"><input type="hidden" name="id" value="${r.id}"><button class="btn ghost">Sent</button></form></td></tr>`).join("")}</table></div>` : ""}
+        <form method="post" action="/admin/recovery" style="display:inline"><input type="hidden" name="id" value="${r.id}"><button class="btn ghost">Sent</button></form></td></tr>`).join("")}</table></div>` : ""}
 
     <div class="card" id="testing"><h2>Testing</h2>
       <p class="small muted">Open a test coin's link on your phone to act like you tapped it. You can also write a test coin's link onto a blank NFC tag with NFC Tools. Reset puts a test coin back to blank so you can try again.</p>
       ${testCoins.length ? `<table>${testCoins.map((c) => `<tr><td><a href="/t/${c.code}" target="_blank">${c.code}</a><div class="small muted">${c.claimed_at ? `${esc(c.title || "Story")} · ${esc(c.email || "")}` : "Blank"}</div></td>
-        <td>${c.claimed_at ? `<form method="post" action="/admin/reset-coin?token=${tok}" style="margin:0"><input type="hidden" name="code" value="${c.code}"><button class="btn ghost">Reset</button></form>` : ""}</td></tr>`).join("")}</table>`
+        <td>${c.claimed_at ? `<form method="post" action="/admin/reset-coin" style="margin:0"><input type="hidden" name="code" value="${c.code}"><button class="btn ghost">Reset</button></form>` : ""}</td></tr>`).join("")}</table>`
         : `<p class="small">No test coins yet. In "Tag codes for the factory" below, make a batch named <b>Test coins</b> with 10 codes.</p>`}
       <h3 style="margin-top:18px">Test sign-in link</h3>
       <p class="small muted">Signs a phone in as a customer email without the email code. Good for testing before email is set up.</p>
-      <form method="post" action="/admin/login-link?token=${tok}" class="row"><input type="email" name="email" placeholder="tester@example.com" required aria-label="Test email"><button class="btn">Make link</button></form>
+      <form method="post" action="/admin/login-link" class="row"><input type="email" name="email" placeholder="tester@example.com" required aria-label="Test email"><button class="btn">Make link</button></form>
       <p class="small muted" style="margin-top:8px">Old-style test packs: use any code from a "Test packs" batch at <a href="/pack" target="_blank">/pack</a>.</p></div>
 
     ${who?.owner ? `<div class="card" id="people"><h2>Admin people</h2>
-      <p class="small muted">Give someone their own admin password. You can remove it any time without changing yours.</p>
-      ${people.length ? `<table>${people.map((pp) => `<tr><td>${esc(pp.name)}<div class="small muted">added ${esc(fmtDate(pp.created_at))}</div></td><td><form method="post" action="/admin/people?token=${tok}" style="margin:0"><input type="hidden" name="remove" value="${pp.id}"><button class="btn ghost">Remove</button></form></td></tr>`).join("")}</table>` : ""}
-      <form method="post" action="/admin/people?token=${tok}" class="row" style="margin-top:10px"><input type="text" name="name" placeholder="Name, e.g. Kevin" required maxlength="40" aria-label="Name"><button class="btn">Add admin</button></form></div>` : ""}
+      <p class="small muted">Give someone their own admin password. You can remove it any time.</p>
+      ${people.length ? `<table>${people.map((pp) => `<tr><td>${esc(pp.name)}<div class="small muted">added ${esc(fmtDate(pp.created_at))}</div></td><td><form method="post" action="/admin/people" style="margin:0"><input type="hidden" name="remove" value="${pp.id}"><button class="btn ghost">Remove</button></form></td></tr>`).join("")}</table>` : ""}
+      <form method="post" action="/admin/people" class="row" style="margin-top:10px"><input type="text" name="name" placeholder="Name, e.g. Kevin" required maxlength="40" aria-label="Name"><button class="btn">Add admin</button></form></div>` : ""}
 
     <div class="card"><h2>Tag codes for the factory</h2>
       <p class="small muted">Each coin gets its own random code, written into the chip and locked at the factory. Make a batch, then send the CSV to the factory only. ${acctUsers} customer account${acctUsers === 1 ? "" : "s"} so far.</p>
-      ${codeBatches.length ? `<table><tr><th>Batch</th><th>Codes</th><th>Used</th><th></th></tr>${codeBatches.map((b) => `<tr><td>${esc(b.batch)}</td><td>${b.n}</td><td>${b.claimed || 0}</td><td><a href="/admin/codes.csv?token=${tok}&batch=${encodeURIComponent(b.batch)}">CSV</a></td></tr>`).join("")}</table>` : ""}
-      <form method="post" action="/admin/codes?token=${tok}" style="margin-top:12px">
+      ${codeBatches.length ? `<table><tr><th>Batch</th><th>Codes</th><th>Used</th><th></th></tr>${codeBatches.map((b) => `<tr><td>${esc(b.batch)}</td><td>${b.n}</td><td>${b.claimed || 0}</td><td><a href="/admin/codes.csv?batch=${encodeURIComponent(b.batch)}">CSV</a></td></tr>`).join("")}</table>` : ""}
+      <form method="post" action="/admin/codes" style="margin-top:12px">
         <div class="row"><div><label>Batch name</label><input type="text" name="batch" maxlength="40" placeholder="e.g. Factory run 1" required></div>
         <div><label>How many coins</label><input type="number" name="count" min="1" max="10000" value="5000"></div></div>
         <div style="height:12px"></div><button class="btn block">Make codes</button></form></div>
 
     <div class="card"><h2>Waitlist signups</h2>
-      ${wl.length ? `<table>${wl.map((w) => `<tr><td>${esc(w.interest)}</td><td><b>${w.n}</b></td></tr>`).join("")}</table><p class="small" style="margin-top:10px"><a href="/admin/waitlist.csv?token=${tok}">Download emails (CSV)</a></p>` : `<p class="muted">No signups yet.</p>`}</div>
+      ${wl.length ? `<table>${wl.map((w) => `<tr><td>${esc(w.interest)}</td><td><b>${w.n}</b></td></tr>`).join("")}</table><p class="small" style="margin-top:10px"><a href="/admin/waitlist.csv">Download emails (CSV)</a></p>` : `<p class="muted">No signups yet.</p>`}</div>
 
     <div class="card"><h2>Bulk requests</h2>
       ${bulkReqs.length ? `<table><tr><th>When</th><th>Who</th><th>Qty</th></tr>${bulkReqs.map((b) => `<tr><td>${esc(fmtDate(b.created_at))}</td><td>${esc(b.name || "")}<br><a href="mailto:${esc(b.email)}">${esc(b.email)}</a><div class="small muted">${esc(b.use || "")}${b.needed ? ` · needed by ${esc(b.needed)}` : ""}${b.notes ? ` · ${esc(b.notes)}` : ""}</div></td><td><b>${esc(b.qty)}</b></td></tr>`).join("")}</table>
-      <p class="small" style="margin-top:10px"><a href="/admin/bulk-requests.csv?token=${tok}">Download all (CSV)</a></p>` : `<p class="muted">No bulk requests yet.</p>`}
+      <p class="small" style="margin-top:10px"><a href="/admin/bulk-requests.csv">Download all (CSV)</a></p>` : `<p class="muted">No bulk requests yet.</p>`}
       <h3 style="margin-top:20px">Set up a one-story bulk order</h3>
       <p class="small muted">After they pay. Makes one pack code and one sticker URL that every sticker in the order shares.</p>
-      <form method="post" action="/admin/bulk?token=${tok}">
+      <form method="post" action="/admin/bulk">
         <div class="row"><div><label>Customer or project</label><input type="text" name="name" maxlength="60" placeholder="e.g. J. Smith book launch" required></div>
         <div><label>Stickers</label><input type="number" name="qty" min="1" max="100000" value="500"></div></div>
         <div style="height:14px"></div><button class="btn block">Create bulk order</button></form></div>
 
     <div class="card"><h2>Make pack codes</h2>
       <p class="muted small">Each pack gets a secret code and a printable insert card with a QR code.</p>
-      <form method="post" action="/admin/packs?token=${tok}">
+      <form method="post" action="/admin/packs">
         <div class="row">
           <div><label>Pack size</label><select name="size"><option value="10">10 tags</option><option value="20">20 tags</option><option value="5">5 tags (test)</option></select></div>
           <div><label>How many packs</label><input type="number" name="count" min="1" max="500" value="25"></div>
@@ -1520,8 +1602,8 @@ async function adminHome(req, env) {
       </form></div>
 
     <div class="card"><h2>Batches</h2>
-      ${batches.length ? `<table><tr><th>Batch</th><th>Size</th><th>Packs</th><th></th></tr>${batches.map((b) => `<tr><td>${esc(b.batch || "(none)")}</td><td>${b.size}</td><td>${b.n}</td><td><a href="/admin/cards?token=${tok}&batch=${encodeURIComponent(b.batch || "")}">Print cards</a> · <a href="/admin/cards?token=${tok}&style=labels&batch=${encodeURIComponent(b.batch || "")}">Print code labels</a></td></tr>`).join("")}</table>
-      <p class="small" style="margin-top:10px"><a href="/admin/packs.csv?token=${tok}">Download all pack codes (CSV)</a></p>` : `<p class="muted">No packs yet.</p>`}
+      ${batches.length ? `<table><tr><th>Batch</th><th>Size</th><th>Packs</th><th></th></tr>${batches.map((b) => `<tr><td>${esc(b.batch || "(none)")}</td><td>${b.size}</td><td>${b.n}</td><td><a href="/admin/cards?batch=${encodeURIComponent(b.batch || "")}">Print cards</a> · <a href="/admin/cards?style=labels&batch=${encodeURIComponent(b.batch || "")}">Print code labels</a></td></tr>`).join("")}</table>
+      <p class="small" style="margin-top:10px"><a href="/admin/packs.csv">Download all pack codes (CSV)</a></p>` : `<p class="muted">No packs yet.</p>`}
     </div>
 
     <div class="card"><h2>Encoding the NFC tags</h2>
@@ -1529,7 +1611,7 @@ async function adminHome(req, env) {
       <p class="small"><code>${esc(origin)}/t/00000000000000</code></p>
       <p class="small muted">Give that URL to your tag supplier and ask for UID mirroring over the 14 zeros. Then any tag works with any pack.</p>
       <p class="small"><b>Option B:</b> unique serial URLs, one per tag.</p>
-      <form method="get" action="/admin/tag-urls.csv"><input type="hidden" name="token" value="${esc(url.searchParams.get("token"))}">
+      <form method="get" action="/admin/tag-urls.csv">
         <div class="row"><input type="number" name="count" min="1" max="10000" value="200"><button class="btn ghost">Download URLs</button></div></form>
     </div>`);
 }
@@ -1547,7 +1629,7 @@ async function adminCreatePacks(req, env) {
   while (made.size < count) made.add(randCode(8));
   for (const code of made) stmts.push(env.DB.prepare("INSERT OR IGNORE INTO packs (code, size, batch, created_at) VALUES (?,?,?,?)").bind(code, size, batch, t));
   for (let i = 0; i < stmts.length; i += 100) await env.DB.batch(stmts.slice(i, i + 100));
-  return redirect(`/admin/cards?token=${encodeURIComponent(url.searchParams.get("token"))}&batch=${encodeURIComponent(batch)}`);
+  return redirect(`/admin/cards?batch=${encodeURIComponent(batch)}`);
 }
 
 async function adminCards(req, env) {
@@ -1700,7 +1782,7 @@ async function adminCreateBulk(req, env) {
     env.DB.prepare("INSERT INTO packs (code, size, batch, created_at, serial) VALUES (?,?,?,?,?)").bind(code, 1, `Bulk: ${name} x${qty}`, t, `BULK-${id.slice(1)}`),
     env.DB.prepare("INSERT INTO tags (id, pack_code, title, plays, created_at, updated_at) VALUES (?,?,?,0,?,?)").bind(id, code, name, t, t),
   ]);
-  const o = url.origin, tok = encodeURIComponent(url.searchParams.get("token"));
+  const o = url.origin;
   return html(env, "Bulk order", `<h1>Bulk order made</h1>
     <div class="card"><table>
       <tr><td>Customer</td><td><b>${esc(name)}</b></td></tr>
@@ -1714,7 +1796,7 @@ async function adminCreateBulk(req, env) {
     <div class="card"><h2>2. Write every sticker with this same URL</h2>
       <p><code>${esc(o)}/t/${id}</code></p>
       <p class="small muted">Plain URL, no UID mirror. In NXP TagWriter, save it as a dataset and use "write multiple" for the whole run, or give it to the factory to encode on every tag.</p></div>
-    <p><a href="/admin?token=${tok}">Back to admin</a></p>`);
+    <p><a href="/admin">Back to admin</a></p>`);
 }
 
 async function adminBulkCsv(req, env) {
@@ -1846,7 +1928,6 @@ async function adminOrders(req, env) {
   const url = new URL(req.url);
   if (!(await adminOk(req, env, url))) return denied(env);
   await ensureOrders(env);
-  const tok = encodeURIComponent(url.searchParams.get("token"));
   const { results: open } = await env.DB.prepare("SELECT * FROM orders WHERE status != 'shipped' ORDER BY created_at").all();
   const { results: done } = await env.DB.prepare("SELECT * FROM orders WHERE status = 'shipped' ORDER BY shipped_at DESC LIMIT 50").all();
   const free10 = (await env.DB.prepare(`SELECT COUNT(*) n FROM packs p WHERE size=10 AND COALESCE(batch,'') NOT IN ('Test packs','qa-test','Demo') AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code=p.code) AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code=p.code)`).first()).n;
@@ -1857,24 +1938,24 @@ async function adminOrders(req, env) {
     <p class="small" style="white-space:pre-line;margin:0 0 8px">${esc(o.address || "")}</p>
     ${o.notes ? `<p class="small muted">${esc(o.notes)}</p>` : ""}
     <p class="small">Pack code: <b>${o.pack_code ? esc(fmtPack(o.pack_code)) : "none left, make more packs"}</b>
-      ${o.pack_code ? ` · <a href="/admin/cards?token=${tok}&code=${o.pack_code}" target="_blank">Print this card</a>` : ""}</p>
+      ${o.pack_code ? ` · <a href="/admin/cards?code=${o.pack_code}" target="_blank">Print this card</a>` : ""}</p>
     ${o.status === "shipped"
       ? `<p class="small ok" style="margin:6px 0 0">Shipped ${fmtDate(o.shipped_at)}${o.tracking ? ` · Tracking ${esc(o.tracking)}` : ""}</p>`
-      : `<form method="post" action="/admin/orders?token=${tok}" class="row" style="align-items:center">
+      : `<form method="post" action="/admin/orders" class="row" style="align-items:center">
            <input type="hidden" name="action" value="ship"><input type="hidden" name="id" value="${o.id}">
            <input type="text" name="tracking" placeholder="Tracking number (optional)">
            <button class="btn" style="flex:0 0 auto">Mark shipped</button></form>`}
   </div>`;
   return html(env, "Orders", `
     <h1>Orders</h1>
-    <p class="muted small">Unused pack codes ready to ship: <b>${free10}</b> ten-packs, <b>${free20}</b> twenty-packs. <a href="/admin?token=${tok}">Back to admin</a></p>
+    <p class="muted small">Unused pack codes ready to ship: <b>${free10}</b> ten-packs, <b>${free20}</b> twenty-packs. <a href="/admin">Back to admin</a></p>
     <div class="card"><h2>Stripe auto-import</h2>
       ${(await stripeSecret(env)) ? `<p class="small ok">Connected. Paid orders appear here by themselves.${(await getSetting(env, "stripe_last_event")) ? ` Last message from Stripe: ${esc(await getSetting(env, "stripe_last_event"))}.` : " No messages from Stripe yet."}</p>` : `<p class="small muted">Not connected yet. In Stripe, add a webhook to <b>https://storypips.com/api/stripe/webhook</b> for the event <b>checkout.session.completed</b>, then paste its signing secret here.</p>`}
-      <form method="post" action="/admin/orders?token=${tok}" class="row" style="align-items:center"><input type="hidden" name="action" value="whsec">
+      <form method="post" action="/admin/orders" class="row" style="align-items:center"><input type="hidden" name="action" value="whsec">
         <input type="password" name="whsec" placeholder="whsec_..." autocomplete="off"><button class="btn" style="flex:0 0 auto">Save</button></form></div>
     <div class="card"><h2>Add an order</h2>
       <p class="small muted">Use this for any sale: website, in person, Venmo, or a Stripe email. A pack code is assigned automatically.</p>
-      <form method="post" action="/admin/orders?token=${tok}">
+      <form method="post" action="/admin/orders">
         <input type="hidden" name="action" value="add">
         <label>Pack size</label><select name="size"><option value="10">10 pack</option><option value="20">20 pack</option><option value="5">5 pack (test)</option></select>
         <label>Name</label><input type="text" name="name" required>
@@ -1895,7 +1976,7 @@ async function adminOrderAction(req, env) {
   if (!(await adminOk(req, env, url))) return denied(env);
   await ensureOrders(env);
   const f = await req.formData();
-  const back = `/admin/orders?token=${encodeURIComponent(url.searchParams.get("token"))}`;
+  const back = `/admin/orders`;
   if (f.get("action") === "add") {
     const size = [5, 10, 20].includes(parseInt(f.get("size"), 10)) ? parseInt(f.get("size"), 10) : 10;
     const pack = await nextFreePack(env, size);
@@ -1982,7 +2063,6 @@ function dayBars(days, map, opts = {}) {
 async function adminStats(req, env) {
   const url = new URL(req.url);
   if (!(await adminOk(req, env, url))) return denied(env);
-  const tok = encodeURIComponent(url.searchParams.get("token"));
   await ensureOrders(env); await ensureBulk(env); await ensureDaily(env);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS waitlist (email TEXT NOT NULL, interest TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (email, interest))").run();
   const N = 30, nowMs = Date.now(), since = nowMs - N * 86400000;
@@ -2030,13 +2110,13 @@ async function adminStats(req, env) {
   const chart = (title, m, o = {}) => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2 style="margin:0">${title}</h2><span class="muted">${o.money ? usd(sum(m)) : sum(m).toLocaleString("en-US")} in ${N} days</span></div><div style="height:10px"></div>${dayBars(days, m, { ...o, name: title })}</div>`;
   const mb = (k.bytes / 1048576).toFixed(1);
   return html(env, "Stats", `<style>.bar:hover path{fill:#5a1f2a}.stg{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(min-width:700px){.stg{grid-template-columns:repeat(4,1fr)}}</style>
-    <p class="small"><a href="/admin?token=${tok}">Admin</a> · <a href="/admin/orders?token=${tok}">Orders</a></p>
+    <p class="small"><a href="/admin">Admin</a> · <a href="/admin/orders">Orders</a></p>
     <h1>Stats</h1>
     <p class="small muted">Last ${N} days in Arizona time. Test, demo and QA packs are left out of stories and activations.</p>
     <div class="stg">
       ${tile("Revenue", usd(k.rev), `${usd(k.rev30)} last ${N} days`)}
       ${tile("Packs sold", k.orders.toLocaleString("en-US"), `${k.orders30} last ${N} days · ${k.checkouts} orders`)}
-      ${tile("To ship", k.open, k.open ? `<a href="/admin/orders?token=${tok}">Open orders</a>` : "All caught up")}
+      ${tile("To ship", k.open, k.open ? `<a href="/admin/orders">Open orders</a>` : "All caught up")}
       ${tile("Avg per order", usd(k.checkouts ? k.rev / k.checkouts : 0), "")}
       ${tile("Launch list", k.emails.toLocaleString("en-US"), `${k.emails30} new last ${N} days`)}
       ${tile("Bulk requests", k.bulk, "")}
