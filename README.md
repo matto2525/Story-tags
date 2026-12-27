@@ -100,6 +100,7 @@ Limits: recordings up to 5 minutes (`MAX_SECONDS` in `wrangler.toml`) and 25 MB 
 ## Files
 
 - `src/index.js` the whole app (pages, recorder, player, admin)
+- `src/admin-ui.js` how the admin looks (side menu, top bar, tables, chart)
 - `schema.sql` database tables
 - `wrangler.toml` Cloudflare settings
 
@@ -116,4 +117,4 @@ Pushing to the `main` branch on GitHub redeploys automatically.
 The owner signs in at `/admin` with a code emailed to the address in the `settings` table, key `admin_email`. To change it:
 `INSERT OR REPLACE INTO settings (key, value) VALUES ('admin_email', 'you@example.com')`. Keep the address out of this repo.
 
-Other admins use their own password, made and removed under "Admin people" on the admin page. Sign-ins last 30 days on each device.
+Other admins use their own password, made and removed under Settings, "Admin people". Sign-ins last 30 days on each device.

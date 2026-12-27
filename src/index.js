@@ -6,6 +6,7 @@ import { adPage, adThanks } from "./funnel.js";
 import { OG_JPG } from "./og.js";
 import { HEART, STICKER_FACE } from "./brand.js";
 import { INDUSTRIES } from "./industries.js";
+import { adminShell, table, empty, rangePick, metricChart } from "./admin-ui.js";
 // Cloudflare Worker + D1 (database) + R2 (audio storage).
 
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // no 0/O, 1/I/L
@@ -124,11 +125,20 @@ async function route(req, env, ctx) {
   if (p === "/admin/packs" && m === "POST") return adminCreatePacks(req, env);
   if (p === "/admin/cards" && m === "GET") return adminCards(req, env);
   if (p === "/admin/orders" && m === "GET") return adminOrders(req, env);
+  if (p === "/admin/orders/new" && m === "GET") return adminOrderNew(req, env);
+  if ((r0 = p.match(/^\/admin\/orders\/(\d{1,9})$/)) && m === "GET") return adminOrderPage(req, env, parseInt(r0[1], 10));
   if (p === "/admin/stats" && m === "GET") return adminStats(req, env);
+  if (p === "/admin/customers" && m === "GET") return adminCustomers(req, env);
+  if (p === "/admin/launch-list" && m === "GET") return adminLaunchList(req, env);
+  if (p === "/admin/packs" && m === "GET") return adminPacks(req, env);
+  if (p === "/admin/coins" && m === "GET") return adminCoins(req, env);
+  if (p === "/admin/testing" && m === "GET") return adminTesting(req, env);
+  if (p === "/admin/bulk" && m === "GET") return adminBulkPage(req, env);
+  if (p === "/admin/settings" && m === "GET") return adminSettings(req, env);
   if (p === "/admin/orders" && m === "POST") return adminOrderAction(req, env);
   if (p === "/api/stripe/webhook" && m === "POST") return stripeWebhook(req, env);
   if (p === "/admin/encode" && m === "GET") return adminEncode(req, env);
-  if (p === "/admin/backup" && m === "POST") { const u = new URL(req.url); if (!(await adminOk(req, env, u))) return denied(env); const r = await runBackup(env); return redirect(`/admin?backup=${r.copied}`); }
+  if (p === "/admin/backup" && m === "POST") { const u = new URL(req.url); if (!(await adminOk(req, env, u))) return denied(env); await runBackup(env); return redirect("/admin/settings?done=backup"); }
   if (p === "/admin/packs.csv" && m === "GET") return adminPacksCsv(req, env);
   if (p === "/admin/tag-urls.csv" && m === "GET") return adminTagUrlsCsv(req, env);
   if (p === "/admin/waitlist.csv" && m === "GET") return adminWaitlistCsv(req, env);
@@ -1297,7 +1307,7 @@ async function adminMakeCodes(req, env) {
     for (let i = 0; i < 500 && done < count; i++, done++) stmts.push(env.DB.prepare("INSERT OR IGNORE INTO tag_codes (code, batch, created_at) VALUES (?,?,?)").bind(randomCode(), batch, t));
     await env.DB.batch(stmts);
   }
-  return redirect(`/admin`);
+  return redirect(`/admin/coins?done=codes`);
 }
 async function adminCodesCsv(req, env) {
   const url = new URL(req.url);
@@ -1315,7 +1325,7 @@ async function adminRecoveryDone(req, env) {
   await ensureRecovery(env);
   const f = await req.formData();
   await env.DB.prepare("UPDATE recovery_requests SET sent = 1 WHERE id = ?").bind(parseInt(f.get("id"), 10) || 0).run();
-  return redirect(`/admin`);
+  return redirect(`/admin/customers?done=recovery`);
 }
 
 /* ---------------- admin ---------------- */
@@ -1418,22 +1428,22 @@ const TEST_BATCH_RE = /^test/i;
 async function adminPeopleAction(req, env) {
   const url = new URL(req.url), who = await adminWho(req, env, url);
   if (!who) return denied(env);
-  if (!who.owner) return html(env, "Admin", `<div class="card center"><p>Only the main admin can add or remove admins.</p></div>`, 403);
+  if (!who.owner) return adminPage(req, env, () => ({ title: "Settings", nav: "settings", status: 403, body: `<div class="card"><p>Only the main admin can add or remove admins.</p></div>` }));
   await ensureAdminPeople(env);
   const f = await req.formData();
   if (f.get("remove")) {
     await env.DB.prepare("DELETE FROM admin_people WHERE id = ?").bind(parseInt(f.get("remove"), 10) || 0).run();
-    return redirect(`/admin#people`);
+    return redirect(`/admin/settings?done=removed`);
   }
   const name = String(f.get("name") || "").trim().slice(0, 40) || "Admin";
   const pw = randomCode(16);
   await env.DB.prepare("INSERT INTO admin_people (name, token_hash, created_at) VALUES (?,?,?)").bind(name, await sha256(pw), now()).run();
   const site = env.CANONICAL_HOST ? `https://${env.CANONICAL_HOST}` : url.origin;
-  return html(env, "New admin", `<div class="card"><h1>Admin access for ${esc(name)}</h1>
+  return adminPage(req, env, () => ({ title: `Admin access for ${name}`, nav: "settings", back: "/admin/settings", slim: true, body: `<div class="card">
     <p>Copy this now. It won't be shown again. If it gets lost, remove ${esc(name)} and add them again.</p>
     <p><b>Password:</b> <code style="font-size:18px">${esc(pw)}</code></p>
     <p class="small muted">They go to <b>${esc(site)}/admin</b>, tap "I have an admin password" and type it.</p>
-    <a class="btn block" href="/admin#people">Back to admin</a></div>`);
+    <a class="btn" href="/admin/settings">Done</a></div>` }));
 }
 
 // Test sign-in link: signs a phone in to a customer account without an email code. For testing only.
@@ -1443,15 +1453,15 @@ async function adminLoginLink(req, env) {
   await ensureAdminPeople(env); await ensureAccounts(env);
   const f = await req.formData();
   const email = cleanEmail(f.get("email"));
-  if (!EMAIL_RE.test(email)) return redirect(`/admin#testing`);
+  if (!EMAIL_RE.test(email)) return redirect(`/admin/testing?done=bademail`);
   const t = randHex(24);
   await env.DB.prepare("INSERT INTO login_links (token_hash, email, expires, created_at) VALUES (?,?,?,?)").bind(await sha256(t), email, now() + 14 * 86400000, now()).run();
   const link = `${env.CANONICAL_HOST ? `https://${env.CANONICAL_HOST}` : url.origin}/login/link/${t}`;
-  return html(env, "Test sign-in link", `<div class="card"><h1>Test sign-in link</h1>
+  return adminPage(req, env, () => ({ title: "Test sign-in link", nav: "testing", back: "/admin/testing", slim: true, body: `<div class="card">
     <p>Opening this link on any phone signs it in as <b>${esc(email)}</b>, with no email code. Works for 14 days, on as many phones as you like.</p>
     <p><code style="word-break:break-all">${esc(link)}</code></p>
     <p class="small muted">For testing only. Don't give these to customers.</p>
-    <a class="btn block" href="/admin#testing">Back to admin</a></div>`);
+    <a class="btn" href="/admin/testing">Done</a></div>` }));
 }
 async function useLoginLink(req, env, t) {
   await ensureAdminPeople(env); await ensureAccounts(env);
@@ -1472,6 +1482,7 @@ async function adminResetCoin(req, env) {
   await ensureAccounts(env);
   const f = await req.formData(), code = String(f.get("code") || "");
   const row = await env.DB.prepare("SELECT * FROM tag_codes WHERE code = ?").bind(code).first();
+  let done = "";
   if (row && TEST_BATCH_RE.test(row.batch || "")) {
     const tag = await getTag(env, code);
     if (tag?.audio_key) await dropAudio(env, tag.audio_key, code);
@@ -1479,8 +1490,9 @@ async function adminResetCoin(req, env) {
       env.DB.prepare("DELETE FROM tags WHERE id = ?").bind(code),
       env.DB.prepare("UPDATE tag_codes SET claimed_at = NULL, user_id = NULL WHERE code = ?").bind(code),
     ]);
+    done = "?done=reset";
   }
-  return redirect(`/admin#testing`);
+  return redirect(`/admin/testing${done}`);
 }
 const denied = (env) => adminSignIn(env);
 function adminSignIn(env, error = "", status = 401) {
@@ -1504,116 +1516,218 @@ function adminSignIn(env, error = "", status = 401) {
       g('aVerify').onclick=verify;g('aCode').oninput=()=>{if(g('aCode').value.replace(/\\D/g,'').length===8)verify()}})();</script>`, status);
 }
 
+/* ---------------- admin pages (the look is in admin-ui.js) ---------------- */
+const FLASH = { backup: "Backup finished.", recovery: "Marked as sent.", codes: "Codes made. Download the CSV below.", reset: "Test coin is blank again.", removed: "Admin removed. They're signed out everywhere.",
+  added: "Order added.", shipped: "Marked as shipped.", unshipped: "Moved back to To ship.", stripe: "Stripe secret saved.", badstripe: "That doesn't look like a Stripe signing secret. It starts with whsec_. Nothing was changed.", bademail: "That doesn't look like an email address." };
+const PAGE = 50;
+const num = (n) => (n || 0).toLocaleString("en-US");
+const shortDate = (ms) => new Date(ms).toLocaleDateString("en-US", { timeZone: "America/Phoenix", month: "short", day: "numeric", year: "numeric" });
+const dateTime = (ms) => new Date(ms).toLocaleString("en-US", { timeZone: "America/Phoenix", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+const itemName = (size) => (size === 10 ? "Keepsake set" : size === 5 ? "Test pack (5)" : `${size} pack`);
+const orderPill = (o) => (o.status === "shipped" ? `<span class="pill ok">Shipped</span>` : `<span class="pill warn">To ship</span>`);
+// "shop-2-sets" -> "Shop: 2 sets", "ad-grandma-video" -> "Ad: grandma video"
+const sourceName = (s) => (/^ad-/.test(s) ? "Ad: " + s.slice(3).replace(/-/g, " ") : s === "ad" ? "Ad (no name)" : /^shop-/.test(s) ? "Shop: " + s.slice(5).replace(/-/g, " ") : s === "launch" ? "Launch list form" : s === "prompts" ? "Story prompts" : s.replace(/^bulk-/, "Bulk: ").replace(/-/g, " "));
+const waitlistReady = (env) => env.DB.prepare("CREATE TABLE IF NOT EXISTS waitlist (email TEXT NOT NULL, interest TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (email, interest))").run();
+
+// Every admin page goes through here: signed-in check, orders-to-ship badge and the "done" message.
+async function adminPage(req, env, build) {
+  const url = new URL(req.url), who = await adminWho(req, env);
+  if (!who) return denied(env);
+  await ensureOrders(env);
+  const open = (await env.DB.prepare("SELECT COUNT(*) n FROM orders WHERE status != 'shipped'").first()).n;
+  const o = await build({ url, who, open });
+  return o instanceof Response ? o : adminShell(env, { who, open, flash: FLASH[url.searchParams.get("done")], flashBad: /^bad/.test(url.searchParams.get("done") || ""), ...o });
+}
+const pickDays = (url) => { const n = parseInt(url.searchParams.get("days"), 10); return [7, 30, 90, 365].includes(n) ? n : 30; };
+// Per-day numbers for the last n days and the n days before that.
+async function daySeries(env, n) {
+  await waitlistReady(env); await ensureDaily(env); await ensureOrders(env); await ensureAccounts(env);
+  const t = now(), all = [...Array(2 * n)].map((_, i) => azDay(t - (2 * n - 1 - i) * 86400000)), start = Date.parse(all[0] + "T00:00:00Z") + AZ_MS;
+  const q = (sql, bind = start) => env.DB.prepare(sql).bind(bind);
+  const out = await env.DB.batch([
+    q(`SELECT ${AZ_DAY_SQL("created_at")} d, COALESCE(SUM(amount_cents),0) n FROM orders WHERE created_at >= ? GROUP BY d`),
+    q(`SELECT ${AZ_DAY_SQL("created_at")} d, COUNT(DISTINCT ${CHECKOUT}) n FROM orders WHERE created_at >= ? GROUP BY d`),
+    q(`SELECT ${AZ_DAY_SQL("created_at")} d, COUNT(*) n FROM orders WHERE created_at >= ? GROUP BY d`),
+    // An email counts once, on the day it first signed up.
+    q(`SELECT ${AZ_DAY_SQL("at")} d, COUNT(*) n FROM (SELECT MIN(created_at) at FROM waitlist GROUP BY email) WHERE at >= ? GROUP BY d`),
+    q(`SELECT ${AZ_DAY_SQL("t.created_at")} d, COUNT(*) n FROM tags t JOIN packs p ON p.code = t.pack_code WHERE t.created_at >= ? AND ${REAL_STORY} GROUP BY d`),
+    q("SELECT day d, n FROM daily_stats WHERE metric='play' AND day >= ?", all[0]),
+  ]);
+  const [sales, orders, sets, emails, stories, plays] = out.map((r) => { const m = Object.fromEntries(r.results.map((x) => [x.d, x.n])), v = all.map((d) => m[d] || 0); return { prev: v.slice(0, n), now: v.slice(n) }; });
+  return { days: all.slice(n), sales, orders, sets, emails, stories, plays };
+}
+function salesMetrics(s, pre) {
+  const m = [{ name: "Total sales", money: true, ...s.sales, none: "No sales in this period" }, { name: "Orders", ...s.orders, none: "No orders in this period" }];
+  const e = { name: "Launch list signups", ...s.emails, none: "No signups in this period" };
+  return [...(pre ? [e, ...m] : [...m, e]), { name: "Story plays", ...s.plays, none: "No plays in this period" }];
+}
+
 async function adminHome(req, env) {
-  const url = new URL(req.url);
-  if (url.searchParams.get("token")) return adminPasswordLogin(req, env, url.searchParams.get("token")); // older sign-in links
-  if (!(await adminOk(req, env, url))) return denied(env);
-  const s = await env.DB.prepare(`SELECT
-      (SELECT COUNT(*) FROM packs WHERE code != '_ACCOUNTS_') AS packs,
-      (SELECT COUNT(*) FROM packs WHERE code != '_ACCOUNTS_' AND code IN (SELECT pack_code FROM tags)) AS active,
-      (SELECT COUNT(*) FROM tags WHERE audio_key IS NOT NULL) AS stories,
-      (SELECT COALESCE(SUM(plays),0) FROM tags) AS plays,
-      (SELECT COALESCE(SUM(bytes),0) FROM tags) AS bytes`).first();
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS waitlist (email TEXT NOT NULL, interest TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (email, interest))").run();
-  const { results: wl } = await env.DB.prepare("SELECT interest, COUNT(*) AS n FROM waitlist GROUP BY interest ORDER BY n DESC").all();
-  const { results: batches } = await env.DB.prepare("SELECT batch, size, COUNT(*) AS n, MIN(created_at) AS at FROM packs WHERE code != '_ACCOUNTS_' GROUP BY batch, size ORDER BY at DESC LIMIT 50").all();
-  const origin = url.origin;
-  await ensureBulk(env);
-  const { results: bulkReqs } = await env.DB.prepare("SELECT * FROM bulk_requests ORDER BY created_at DESC LIMIT 20").all();
-  await ensureAccounts(env);
-  const { results: codeBatches } = await env.DB.prepare("SELECT batch, COUNT(*) AS n, SUM(claimed_at IS NOT NULL) AS claimed, MIN(created_at) AS at FROM tag_codes GROUP BY batch ORDER BY at DESC LIMIT 30").all();
-  const acctUsers = (await env.DB.prepare("SELECT COUNT(*) AS n FROM users").first())?.n || 0;
-  const who = await adminWho(req, env, url);
-  await ensureAdminPeople(env);
-  const { results: people } = await env.DB.prepare("SELECT id, name, created_at FROM admin_people ORDER BY created_at").all();
-  const { results: testCoins } = await env.DB.prepare("SELECT c.code, c.batch, c.claimed_at, u.email, t.title FROM tag_codes c LEFT JOIN users u ON u.id = c.user_id LEFT JOIN tags t ON t.id = c.code WHERE c.batch LIKE 'Test%' ORDER BY c.rowid LIMIT 40").all();
-  await ensureRecovery(env);
-  const { results: recov } = await env.DB.prepare("SELECT * FROM recovery_requests WHERE sent = 0 ORDER BY created_at DESC LIMIT 20").all();
-  return html(env, "Admin", `
-    <h1>Admin</h1>
-    <div class="card"><table>
-      <tr><td>Packs made</td><td><b>${s.packs}</b></td></tr>
-      <tr><td>Packs in use</td><td><b>${s.active}</b></td></tr>
-      <tr><td>Stories recorded</td><td><b>${s.stories}</b></td></tr>
-      <tr><td>Total plays</td><td><b>${s.plays}</b></td></tr>
-      <tr><td>Audio stored</td><td><b>${(s.bytes / 1048576).toFixed(1)} MB</b></td></tr>
-    </table></div>
+  const u0 = new URL(req.url);
+  if (u0.searchParams.get("token")) return adminPasswordLogin(req, env, u0.searchParams.get("token")); // older sign-in links
+  return adminPage(req, env, async ({ url, open }) => {
+    await ensureRecovery(env); await ensureBulk(env);
+    const pre = env.PRELAUNCH === "1", n = pickDays(url), s = await daySeries(env, n);
+    const [recent, src, misc] = (await env.DB.batch([
+      env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC, id DESC LIMIT 6"),
+      env.DB.prepare("SELECT interest, COUNT(*) n FROM waitlist GROUP BY interest ORDER BY n DESC LIMIT 6"),
+      env.DB.prepare("SELECT (SELECT COUNT(*) FROM recovery_requests WHERE sent = 0) recov, (SELECT COUNT(*) FROM bulk_requests) bulk"),
+    ])).map((r) => r.results);
+    const free = await freePacks(env, 10), stripe = await stripeSecret(env);
+    const todo = [
+      open && ["/admin/orders?show=open", `${open} order${open === 1 ? "" : "s"} to ship`, "Pack them, then mark them shipped."],
+      misc[0].recov && ["/admin/customers", `${misc[0].recov} lost pack code${misc[0].recov === 1 ? "" : "s"} to email`, "The automatic email didn't go out."],
+      misc[0].bulk && ["/admin/bulk", `${misc[0].bulk} bulk request${misc[0].bulk === 1 ? "" : "s"}`, "People who asked about a large order."],
+      !stripe && ["/admin/settings#stripe", "Connect Stripe", "Paid orders can't appear here until this is done."],
+      free < 20 && ["/admin/packs", `Only ${free} pack codes left`, "Each order needs one. Make more before you run out."],
+      !env.MAILING_ADDRESS && ["", "Add a postal address for emails", "US law requires one in marketing emails. A PO Box is fine."],
+      pre && ["", "The store is in pre-launch mode", "Buy buttons collect emails instead of taking payment.", true],
+    ].filter(Boolean);
+    return {
+      title: "Home", nav: "home", actions: rangePick(n, "/admin"),
+      body: `${metricChart("perf", s.days, salesMetrics(s, pre))}
+      <div class="g2"><div>
+        <div class="card flush"><div class="in ch"><h2 style="margin:0">Recent orders</h2>${recent.length ? `<a href="/admin/orders">See all</a>` : ""}</div>
+        ${recent.length ? orderTable(recent) : empty("No orders yet", pre ? "Orders appear here once the store starts selling." : "Paid Stripe orders appear here by themselves.", `<a class="btn" href="/admin/orders/new">Add an order by hand</a>`)}</div>
+      </div><div>
+        <div class="card flush todo"><div class="in"><h2 style="margin:0">Things to do</h2></div>${todo.length ? todo.map(([href, t, d, calm]) => { const c = `<span class="dot${calm ? " calm" : ""}"></span><span><b>${t}</b><span class="muted sm">${d}</span></span>`; return href ? `<a href="${href}">${c}</a>` : `<div class="i">${c}</div>`; }).join("") : `<div class="i muted">You're all caught up.</div>`}</div>
+        <div class="card"><div class="ch"><h2>Where signups came from</h2>${src.length ? `<a href="/admin/launch-list">See all</a>` : ""}</div>${src.length ? table(["Source", ["Signups", "r"]], src.map((w) => [esc(sourceName(w.interest)), num(w.n)])) : `<p class="muted">No signups yet. Each form and each ad gets its own line here.</p>`}</div>
+      </div></div>`,
+    };
+  });
+}
 
-    <div class="card"><h2>Tools</h2>
-      <a class="btn block" href="/admin/stats">Stats</a><div style="height:10px"></div>
-      <a class="btn block" href="/admin/orders">Orders</a>
-      <div style="height:10px"></div><a class="btn ghost block" href="/admin/encode">Write tags (NFC Tools helper)</a>
-      <p class="small muted" style="margin-top:14px">Backups run automatically every night. ${(await getSetting(env, "last_backup")) ? `Last backup: ${esc(await getSetting(env, "last_backup"))}.` : "No backup has run yet."}</p>
-      <form method="post" action="/admin/backup"><button class="btn ghost block">Run a backup now</button></form>
-      <form method="post" action="/admin/logout" style="margin-top:10px"><button class="btn ghost block">Sign out</button></form>
-    </div>
+async function adminCustomers(req, env) {
+  return adminPage(req, env, async ({ url }) => {
+    await ensureAccounts(env); await ensureRecovery(env);
+    const [buyers, users, recov] = (await env.DB.batch([
+      env.DB.prepare(`SELECT COALESCE(NULLIF(LOWER(TRIM(email)),''), 'name:' || LOWER(TRIM(name))) k, MAX(email) email, MAX(name) name, COUNT(DISTINCT ${CHECKOUT}) orders, COALESCE(SUM(amount_cents),0) spent, MIN(created_at) at FROM orders GROUP BY k`),
+      env.DB.prepare("SELECT u.email, u.created_at at, (SELECT COUNT(*) FROM tags t WHERE t.user_id = u.id AND t.audio_key IS NOT NULL) stories FROM users u"),
+      env.DB.prepare("SELECT * FROM recovery_requests WHERE sent = 0 ORDER BY created_at DESC LIMIT 20"),
+    ])).map((r) => r.results);
+    const all = new Map(buyers.map((b) => [b.k, { ...b, stories: 0 }]));
+    for (const u of users) { const k = u.email.toLowerCase(), c = all.get(k) || { email: u.email, name: "", orders: 0, spent: 0, at: u.at }; all.set(k, { ...c, account: true, stories: u.stories, at: Math.min(c.at, u.at) }); }
+    const list = [...all.values()].sort((a, b) => b.spent - a.spent || b.at - a.at), shown = list.slice(0, 500);
+    return {
+      title: "Customers", nav: "customers",
+      body: `${recov.length ? `<div class="card"><h2>Lost pack codes to email</h2><p class="muted">${env.BREVO_API_KEY || env.RESEND_API_KEY ? "These didn't send by themselves." : "Automatic emails are off."} Tap Email to send the code from your mail app, then tap Sent.</p>
+        ${table(["Asked", "Email", "Codes", ["", "r"]], recov.map((r) => [shortDate(r.created_at), esc(r.email), esc(r.codes), `<div style="display:flex;gap:6px;justify-content:flex-end"><a class="btn" href="mailto:${esc(r.email)}?subject=${encodeURIComponent("Your Story Pips pack code")}&body=${encodeURIComponent(recoveryText(url.origin, r.codes.split(",")))}">Email</a><form method="post" action="/admin/recovery"><input type="hidden" name="id" value="${r.id}"><button class="btn">Sent</button></form></div>`]))}</div>` : ""}
+      <div class="card flush">${list.length ? table(["Customer", "Story account", ["Orders", "r"], ["Spent", "r"], ["Stories", "r"], "Since"], shown.map((c) => [`<b>${esc(c.name || c.email)}</b>${c.name && c.email ? `<div class="muted sm">${esc(c.email)}</div>` : ""}`, c.account ? `<span class="pill ok">Signed up</span>` : `<span class="muted">None</span>`,
+          c.orders ? `<a href="/admin/orders?q=${encodeURIComponent(c.email || c.name)}">${c.orders}</a>` : "0", usd(c.spent), num(c.stories), shortDate(c.at)]))
+        : empty("No customers yet", "Anyone who orders, or signs in to save a story, is listed here.")}</div>${list.length > shown.length ? `<p class="muted">Showing the top 500 of ${num(list.length)}.</p>` : ""}`,
+    };
+  });
+}
 
-    ${recov.length ? `<div class="card"><h2>Lost pack codes to email</h2>
-      <p class="small muted">${env.BREVO_API_KEY || env.RESEND_API_KEY ? "These didn't send automatically. Send them by hand, then tap Sent." : "Automatic emails are off until a BREVO_API_KEY secret is set. Tap Email to send the code from your mail app, then tap Sent."}</p>
-      <table>${recov.map((r) => `<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.email)}<br><span class="small muted">${esc(r.codes)}</span></td>
-        <td><a class="btn ghost" href="mailto:${esc(r.email)}?subject=${encodeURIComponent("Your Story Pips pack code")}&body=${encodeURIComponent(recoveryText(origin, r.codes.split(",")))}">Email</a>
-        <form method="post" action="/admin/recovery" style="display:inline"><input type="hidden" name="id" value="${r.id}"><button class="btn ghost">Sent</button></form></td></tr>`).join("")}</table></div>` : ""}
+async function adminLaunchList(req, env) {
+  return adminPage(req, env, async ({ url }) => {
+    await waitlistReady(env); await ensureSubscribers(env);
+    const src = url.searchParams.get("from") || "", pg = Math.max(1, parseInt(url.searchParams.get("page"), 10) || 1);
+    const [sources, tot, rows] = (await env.DB.batch([
+      env.DB.prepare("SELECT interest, COUNT(*) n, MAX(created_at) at FROM waitlist GROUP BY interest ORDER BY n DESC"),
+      env.DB.prepare(`SELECT (SELECT COUNT(DISTINCT email) FROM waitlist) n, (SELECT COUNT(DISTINCT email) FROM waitlist WHERE created_at >= ?) wk,
+        (SELECT COUNT(DISTINCT w.email) FROM waitlist w JOIN subscribers s ON s.email = w.email WHERE s.unsubscribed_at IS NOT NULL) gone`).bind(now() - 7 * 86400000),
+      env.DB.prepare(`SELECT w.email, GROUP_CONCAT(w.interest) src, MIN(w.created_at) at, MAX(s.welcomed_at) welcomed, MAX(s.unsubscribed_at) gone FROM waitlist w LEFT JOIN subscribers s ON s.email = w.email
+        WHERE (?1 = '' OR w.email IN (SELECT email FROM waitlist WHERE interest = ?1)) GROUP BY w.email ORDER BY at DESC LIMIT ?2 OFFSET ?3`).bind(src, PAGE + 1, (pg - 1) * PAGE),
+    ])).map((r) => r.results), t = tot[0];
+    const stat = (l, v) => `<div class="t"><span class="l" style="border:0">${l}</span><span class="v">${v}</span></div>`;
+    return {
+      title: "Launch list", nav: "list", actions: t.n ? `<a class="btn" href="/admin/waitlist.csv">Export CSV</a>` : "",
+      body: `<div class="card flush"><div class="mt" style="--c:3">${stat("People who signed up", num(t.n))}${stat("New in the last 7 days", num(t.wk))}${stat("Unsubscribed", num(t.gone))}</div></div>
+      <div class="g2"><div class="card flush">${src ? `<div class="in">Only <b>${esc(sourceName(src))}</b>. <a href="/admin/launch-list">Show everyone</a></div>` : ""}
+        ${rows.length ? table(["Email", "Came from", "Signed up", "Emails"], rows.slice(0, PAGE).map((r) => [esc(r.email), r.src.split(",").map((x) => esc(sourceName(x))).join(", "), shortDate(r.at), r.gone ? `<span class="pill">Unsubscribed</span>` : r.welcomed ? `<span class="pill ok">Welcome sent</span>` : `<span class="pill warn">Not welcomed</span>`])) + pager(url, pg, rows.length > PAGE)
+          : empty("No signups yet", "People who leave their email on the website or an ad page are listed here.", `<a class="btn" href="/hear" target="_blank" rel="noopener">See the ad page</a>`)}</div>
+      <div class="card"><h2>By source</h2>${sources.length ? table(["Source", ["Signups", "r"]], sources.map((w) => [`<a href="/admin/launch-list?from=${encodeURIComponent(w.interest)}">${esc(sourceName(w.interest))}</a>`, num(w.n)])) : ""}<p class="muted sm">Someone who signs up in two places counts once in the total and once in each source. The CSV leaves out people who unsubscribed.</p></div></div>`,
+    };
+  });
+}
+function pager(url, pg, more) {
+  if (pg === 1 && !more) return "";
+  const to = (p) => { const u = new URL(url); u.searchParams.set("page", p); u.searchParams.delete("done"); return esc(u.pathname + u.search); };
+  return `<div class="pgn">${pg > 1 ? `<a class="btn" href="${to(pg - 1)}">Previous</a>` : ""}<span class="muted">Page ${pg}</span>${more ? `<a class="btn" href="${to(pg + 1)}">Next</a>` : ""}</div>`;
+}
 
-    <div class="card" id="testing"><h2>Testing</h2>
-      <p class="small muted">Open a test coin's link on your phone to act like you tapped it. You can also write a test coin's link onto a blank NFC tag with NFC Tools. Reset puts a test coin back to blank so you can try again.</p>
-      ${testCoins.length ? `<table>${testCoins.map((c) => `<tr><td><a href="/t/${c.code}" target="_blank">${c.code}</a><div class="small muted">${c.claimed_at ? `${esc(c.title || "Story")} · ${esc(c.email || "")}` : "Blank"}</div></td>
-        <td>${c.claimed_at ? `<form method="post" action="/admin/reset-coin" style="margin:0"><input type="hidden" name="code" value="${c.code}"><button class="btn ghost">Reset</button></form>` : ""}</td></tr>`).join("")}</table>`
-        : `<p class="small">No test coins yet. In "Tag codes for the factory" below, make a batch named <b>Test coins</b> with 10 codes.</p>`}
-      <h3 style="margin-top:18px">Test sign-in link</h3>
-      <p class="small muted">Signs a phone in as a customer email without the email code. Good for testing before email is set up.</p>
-      <form method="post" action="/admin/login-link" class="row"><input type="email" name="email" placeholder="tester@example.com" required aria-label="Test email"><button class="btn">Make link</button></form>
-      <p class="small muted" style="margin-top:8px">Old-style test packs: use any code from a "Test packs" batch at <a href="/pack" target="_blank">/pack</a>.</p></div>
+async function adminPacks(req, env) {
+  return adminPage(req, env, async () => {
+    const { results: inv } = await env.DB.prepare(`SELECT COALESCE(p.batch,'') AS batch, p.size, COUNT(*) AS made,
+        SUM(EXISTS (SELECT 1 FROM orders o WHERE o.pack_code = p.code)) AS sold,
+        SUM(EXISTS (SELECT 1 FROM tags t WHERE t.pack_code = p.code)) AS used,
+        SUM(p.merged_into IS NULL AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code = p.code) AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code = p.code)) AS free,
+        MIN(p.created_at) AS at FROM packs p WHERE p.code != '_ACCOUNTS_' GROUP BY 1, p.size ORDER BY at DESC`).all();
+    return {
+      title: "Pack codes", nav: "packs", actions: inv.length ? `<a class="btn" href="/admin/packs.csv">Export CSV</a><a class="btn pri" href="#make">Make pack codes</a>` : "",
+      body: `<div class="card flush">${inv.length ? table(["Batch", ["Made", "r"], ["On orders", "r"], ["In use", "r"], ["Free", "r"], "Print"], inv.map((b) => { const q = encodeURIComponent(b.batch); return [`<b>${esc(b.batch || "(no name)")}</b><div class="muted sm">${b.size} per pack · ${shortDate(b.at)}</div>`, num(b.made), num(b.sold), num(b.used), `<b>${num(b.free)}</b>`, `<a href="/admin/cards?batch=${q}">Cards</a> · <a href="/admin/cards?style=labels&batch=${q}">Labels</a>`]; })) : empty("No pack codes yet", "Make your first batch below.")}</div>
+      <p class="muted sm">Free means not on an order and never used. A new order takes the oldest free code of its size. It skips the batches named Test packs, qa-test and Demo.</p>
+      <div class="card" id="make"><h2>Make pack codes</h2><p class="muted">Each pack gets a secret code and a card to print with a QR code.</p>
+        <form method="post" action="/admin/packs"><div class="fr wrap"><div><label for="ps">Pack size</label><select id="ps" name="size"><option value="10">10 stories</option><option value="20">20 stories</option><option value="5">5 stories (test)</option></select></div>
+        <div><label for="pc">How many packs</label><input id="pc" type="number" name="count" min="1" max="500" value="25"></div><div><label for="pb">Batch name</label><input id="pb" type="text" name="batch" placeholder="e.g. Jan 2027 run 1"></div><button class="btn pri">Create packs</button></div></form></div>`,
+    };
+  });
+}
 
-    ${who?.owner ? `<div class="card" id="people"><h2>Admin people</h2>
-      <p class="small muted">Give someone their own admin password. You can remove it any time.</p>
-      ${people.length ? `<table>${people.map((pp) => `<tr><td>${esc(pp.name)}<div class="small muted">added ${esc(fmtDate(pp.created_at))}</div></td><td><form method="post" action="/admin/people" style="margin:0"><input type="hidden" name="remove" value="${pp.id}"><button class="btn ghost">Remove</button></form></td></tr>`).join("")}</table>` : ""}
-      <form method="post" action="/admin/people" class="row" style="margin-top:10px"><input type="text" name="name" placeholder="Name, e.g. Kevin" required maxlength="40" aria-label="Name"><button class="btn">Add admin</button></form></div>` : ""}
+async function adminCoins(req, env) {
+  return adminPage(req, env, async ({ url }) => {
+    await ensureAccounts(env);
+    const { results: b } = await env.DB.prepare("SELECT COALESCE(batch,'') batch, COUNT(*) AS n, SUM(claimed_at IS NOT NULL) AS claimed, MIN(created_at) AS at FROM tag_codes GROUP BY 1 ORDER BY at DESC LIMIT 100").all();
+    return {
+      title: "Coins", nav: "coins", actions: `<a class="btn" href="/admin/encode">Write tags by hand</a>`,
+      body: `<div class="card flush">${b.length ? table(["Batch", ["Coins", "r"], ["With a story", "r"], "Made", "Factory file"], b.map((x) => [`<b>${esc(x.batch)}</b>`, num(x.n), num(x.claimed), shortDate(x.at), `<a href="/admin/codes.csv?batch=${encodeURIComponent(x.batch)}">Download CSV</a>`])) : empty("No coin codes yet", "Make a batch below, then send its file to the factory.")}</div>
+      <div class="card"><h2>Make coin codes for the factory</h2><p class="muted">Each coin gets its own random code, written into the chip and locked at the factory. Send the file to the factory only.</p>
+        <form method="post" action="/admin/codes"><div class="fr wrap"><div><label for="cb">Batch name</label><input id="cb" type="text" name="batch" maxlength="40" placeholder="e.g. Factory run 1" required></div><div><label for="cc">How many coins</label><input id="cc" type="number" name="count" min="1" max="10000" value="5000"></div><button class="btn pri">Make codes</button></div></form></div>
+      <div class="card"><h2>Other ways to write chips</h2>
+        <p><b>One address on every chip.</b> Ask the supplier to turn on NTAG213 "UID mirror" over the 14 zeros, so each chip fills in its own number:</p><p><code>https://${esc(env.CANONICAL_HOST || url.host)}/t/00000000000000</code></p>
+        <p><b>A different address for each chip.</b> These work with any pack.</p>
+        <form method="get" action="/admin/tag-urls.csv" class="fr" style="max-width:380px"><input type="number" name="count" min="1" max="10000" value="200" aria-label="How many addresses"><button class="btn">Download addresses</button></form></div>`,
+    };
+  });
+}
 
-    <div class="card"><h2>Tag codes for the factory</h2>
-      <p class="small muted">Each coin gets its own random code, written into the chip and locked at the factory. Make a batch, then send the CSV to the factory only. ${acctUsers} customer account${acctUsers === 1 ? "" : "s"} so far.</p>
-      ${codeBatches.length ? `<table><tr><th>Batch</th><th>Codes</th><th>Used</th><th></th></tr>${codeBatches.map((b) => `<tr><td>${esc(b.batch)}</td><td>${b.n}</td><td>${b.claimed || 0}</td><td><a href="/admin/codes.csv?batch=${encodeURIComponent(b.batch)}">CSV</a></td></tr>`).join("")}</table>` : ""}
-      <form method="post" action="/admin/codes" style="margin-top:12px">
-        <div class="row"><div><label>Batch name</label><input type="text" name="batch" maxlength="40" placeholder="e.g. Factory run 1" required></div>
-        <div><label>How many coins</label><input type="number" name="count" min="1" max="10000" value="5000"></div></div>
-        <div style="height:12px"></div><button class="btn block">Make codes</button></form></div>
+async function adminTesting(req, env) {
+  return adminPage(req, env, async () => {
+    await ensureAccounts(env);
+    const { results: c } = await env.DB.prepare("SELECT c.code, c.batch, c.claimed_at, u.email, t.title FROM tag_codes c LEFT JOIN users u ON u.id = c.user_id LEFT JOIN tags t ON t.id = c.code WHERE c.batch LIKE 'Test%' ORDER BY c.rowid LIMIT 40").all();
+    return {
+      title: "Testing", nav: "testing",
+      body: `<div class="card flush"><div class="in"><h2>Test coins</h2><p class="muted" style="margin:0">Open a coin's link on your phone to act like you tapped it, or write the link onto a blank tag. Reset erases its story so you can try again.</p></div>
+        ${c.length ? table(["Coin", "Story", "Saved by", ["", "r"]], c.map((x) => [`<a href="/t/${x.code}" target="_blank" rel="noopener">${x.code}</a>`, x.claimed_at ? esc(x.title || "Story") : `<span class="pill">Blank</span>`, esc(x.email || ""), x.claimed_at ? `<form method="post" action="/admin/reset-coin" data-sure="Erase the story on this test coin?"><input type="hidden" name="code" value="${x.code}"><button class="btn">Reset</button></form>` : ""]))
+          : empty("No test coins yet", `Make a batch named "Test coins" with 10 codes.`, `<a class="btn" href="/admin/coins">Go to Coins</a>`)}</div>
+      <div class="card"><h2>Test sign-in link</h2><p class="muted">Signs a phone in as a customer without the email code.</p>
+        <form method="post" action="/admin/login-link" class="fr" style="max-width:480px"><input type="email" name="email" placeholder="tester@example.com" required aria-label="Test email"><button class="btn">Make link</button></form></div>
+      <p class="muted sm">For old-style test packs, use any code from a "Test packs" batch at <a href="/pack" target="_blank" rel="noopener">/pack</a>.</p>`,
+    };
+  });
+}
 
-    <div class="card"><h2>Waitlist signups</h2>
-      ${wl.length ? `<table>${wl.map((w) => `<tr><td>${esc(w.interest)}</td><td><b>${w.n}</b></td></tr>`).join("")}</table><p class="small" style="margin-top:10px"><a href="/admin/waitlist.csv">Download emails (CSV)</a></p>` : `<p class="muted">No signups yet.</p>`}</div>
+async function adminBulkPage(req, env) {
+  return adminPage(req, env, async () => {
+    await ensureBulk(env);
+    const { results: r } = await env.DB.prepare("SELECT * FROM bulk_requests ORDER BY created_at DESC LIMIT 200").all();
+    return {
+      title: "Bulk requests", nav: "bulk", actions: r.length ? `<a class="btn" href="/admin/bulk-requests.csv">Export CSV</a>` : "",
+      body: `<div class="card flush">${r.length ? table(["Asked", "Who", "What for", ["Quantity", "r"]], r.map((b) => [shortDate(b.created_at), `<b>${esc(b.name || "")}</b><div><a href="mailto:${esc(b.email)}">${esc(b.email)}</a></div>`, `${esc(b.use || "")}<div class="muted sm">${[b.needed && `Needed by ${esc(b.needed)}`, esc(b.notes || "")].filter(Boolean).join(" · ")}</div>`, esc(b.qty)])) : empty("No bulk requests", "Bulk orders are paused on the website while you launch the keepsake set.")}</div>
+      <div class="card"><h2>Set up a one-story bulk order</h2><p class="muted">Do this after they pay. It makes one pack code and one address that every sticker in the order shares.</p>
+        <form method="post" action="/admin/bulk"><div class="fr wrap"><div><label for="bn">Customer or project</label><input id="bn" type="text" name="name" maxlength="60" placeholder="e.g. J. Smith book launch" required></div><div><label for="bq">Stickers</label><input id="bq" type="number" name="qty" min="1" max="100000" value="500"></div><button class="btn pri">Create bulk order</button></div></form></div>`,
+    };
+  });
+}
 
-    <div class="card"><h2>Bulk requests</h2>
-      ${bulkReqs.length ? `<table><tr><th>When</th><th>Who</th><th>Qty</th></tr>${bulkReqs.map((b) => `<tr><td>${esc(fmtDate(b.created_at))}</td><td>${esc(b.name || "")}<br><a href="mailto:${esc(b.email)}">${esc(b.email)}</a><div class="small muted">${esc(b.use || "")}${b.needed ? ` · needed by ${esc(b.needed)}` : ""}${b.notes ? ` · ${esc(b.notes)}` : ""}</div></td><td><b>${esc(b.qty)}</b></td></tr>`).join("")}</table>
-      <p class="small" style="margin-top:10px"><a href="/admin/bulk-requests.csv">Download all (CSV)</a></p>` : `<p class="muted">No bulk requests yet.</p>`}
-      <h3 style="margin-top:20px">Set up a one-story bulk order</h3>
-      <p class="small muted">After they pay. Makes one pack code and one sticker URL that every sticker in the order shares.</p>
-      <form method="post" action="/admin/bulk">
-        <div class="row"><div><label>Customer or project</label><input type="text" name="name" maxlength="60" placeholder="e.g. J. Smith book launch" required></div>
-        <div><label>Stickers</label><input type="number" name="qty" min="1" max="100000" value="500"></div></div>
-        <div style="height:14px"></div><button class="btn block">Create bulk order</button></form></div>
-
-    <div class="card"><h2>Make pack codes</h2>
-      <p class="muted small">Each pack gets a secret code and a printable insert card with a QR code.</p>
-      <form method="post" action="/admin/packs">
-        <div class="row">
-          <div><label>Pack size</label><select name="size"><option value="10">10 tags</option><option value="20">20 tags</option><option value="5">5 tags (test)</option></select></div>
-          <div><label>How many packs</label><input type="number" name="count" min="1" max="500" value="25"></div>
-        </div>
-        <label>Batch name</label><input type="text" name="batch" placeholder="e.g. Dec 2026 run 1">
-        <div style="height:14px"></div><button class="btn block">Create packs</button>
-      </form></div>
-
-    <div class="card"><h2>Batches</h2>
-      ${batches.length ? `<table><tr><th>Batch</th><th>Size</th><th>Packs</th><th></th></tr>${batches.map((b) => `<tr><td>${esc(b.batch || "(none)")}</td><td>${b.size}</td><td>${b.n}</td><td><a href="/admin/cards?batch=${encodeURIComponent(b.batch || "")}">Print cards</a> · <a href="/admin/cards?style=labels&batch=${encodeURIComponent(b.batch || "")}">Print code labels</a></td></tr>`).join("")}</table>
-      <p class="small" style="margin-top:10px"><a href="/admin/packs.csv">Download all pack codes (CSV)</a></p>` : `<p class="muted">No packs yet.</p>`}
-    </div>
-
-    <div class="card"><h2>Encoding the NFC tags</h2>
-      <p class="small"><b>Option A, easiest:</b> every tag gets the same URL with NTAG213 "UID mirror" turned on, so each chip fills in its own serial number:</p>
-      <p class="small"><code>${esc(origin)}/t/00000000000000</code></p>
-      <p class="small muted">Give that URL to your tag supplier and ask for UID mirroring over the 14 zeros. Then any tag works with any pack.</p>
-      <p class="small"><b>Option B:</b> unique serial URLs, one per tag.</p>
-      <form method="get" action="/admin/tag-urls.csv">
-        <div class="row"><input type="number" name="count" min="1" max="10000" value="200"><button class="btn ghost">Download URLs</button></div></form>
-    </div>`);
+async function adminSettings(req, env) {
+  return adminPage(req, env, async ({ who }) => {
+    await ensureAdminPeople(env);
+    const { results: people } = await env.DB.prepare("SELECT id, name, created_at FROM admin_people ORDER BY created_at").all();
+    const last = await getSetting(env, "last_backup"), stripe = await stripeSecret(env), ev = await getSetting(env, "stripe_last_event");
+    return {
+      title: "Settings", nav: "settings", slim: true,
+      body: `${who.owner ? `<div class="card" id="people"><h2>Admin people</h2><p class="muted">Give someone their own admin password. You can remove it any time.</p>
+        ${people.length ? table(["Name", "Added", ["", "r"]], people.map((p) => [`<b>${esc(p.name)}</b>`, shortDate(p.created_at), `<form method="post" action="/admin/people" data-sure="Remove ${esc(p.name)} from the admin?"><input type="hidden" name="remove" value="${p.id}"><button class="btn bad">Remove</button></form>`])) : ""}
+        <form method="post" action="/admin/people" class="fr" style="margin-top:12px"><input type="text" name="name" placeholder="Name, e.g. Kevin" required maxlength="40" aria-label="Name"><button class="btn pri">Add admin</button></form></div>` : ""}
+      <div class="card" id="stripe"><div class="ch"><h2>Stripe orders</h2>${stripe ? `<span class="pill ok">Connected</span>` : `<span class="pill warn">Not connected</span>`}</div>
+        <p class="muted">${stripe ? `Paid orders appear by themselves. ${ev ? `Last message from Stripe: ${esc(ev)}.` : "No messages from Stripe yet."}` : "In Stripe, add a webhook to <b>https://storypips.com/api/stripe/webhook</b> for the event <b>checkout.session.completed</b>. Then paste its signing secret here."}</p>
+        <form method="post" action="/admin/orders" class="fr"${stripe ? ` data-sure="Replace the Stripe secret that works now?"` : ""}><input type="hidden" name="action" value="whsec"><input type="password" name="whsec" placeholder="whsec_..." autocomplete="off" required aria-label="Stripe signing secret"><button class="btn">${stripe ? "Replace" : "Save"}</button></form></div>
+      <div class="card"><h2>Backups</h2><p class="muted">Every night, by itself. ${last ? `Last backup: ${esc(last)}.` : "No backup has run yet."}</p><form method="post" action="/admin/backup"><button class="btn">Run a backup now</button></form></div>
+      <div class="card"><h2>Sign out</h2><p class="muted">Signed in as ${esc(who.name)} on this device.</p><form method="post" action="/admin/logout"><button class="btn">Sign out</button></form></div>`,
+    };
+  });
 }
 
 async function adminCreatePacks(req, env) {
@@ -1783,7 +1897,7 @@ async function adminCreateBulk(req, env) {
     env.DB.prepare("INSERT INTO tags (id, pack_code, title, plays, created_at, updated_at) VALUES (?,?,?,0,?,?)").bind(id, code, name, t, t),
   ]);
   const o = url.origin;
-  return html(env, "Bulk order", `<h1>Bulk order made</h1>
+  return adminPage(req, env, () => ({ title: "Bulk order made", nav: "bulk", back: "/admin/bulk", slim: true, body: `
     <div class="card"><table>
       <tr><td>Customer</td><td><b>${esc(name)}</b></td></tr>
       <tr><td>Stickers</td><td><b>${qty.toLocaleString("en-US")}</b></td></tr>
@@ -1796,7 +1910,7 @@ async function adminCreateBulk(req, env) {
     <div class="card"><h2>2. Write every sticker with this same URL</h2>
       <p><code>${esc(o)}/t/${id}</code></p>
       <p class="small muted">Plain URL, no UID mirror. In NXP TagWriter, save it as a dataset and use "write multiple" for the whole run, or give it to the factory to encode on every tag.</p></div>
-    <p><a href="/admin">Back to admin</a></p>`);
+    <a class="btn" href="/admin/bulk">Done</a>` }));
 }
 
 async function adminBulkCsv(req, env) {
@@ -1924,51 +2038,70 @@ async function nextFreePack(env, size) {
     ORDER BY created_at, code LIMIT 1`).bind(size).first();
 }
 
+async function freePacks(env, size) {
+  return (await env.DB.prepare(`SELECT COUNT(*) n FROM packs p WHERE size=? AND merged_into IS NULL AND COALESCE(batch,'') NOT IN ('Test packs','qa-test','Demo') AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code=p.code) AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code=p.code)`).bind(size).first()).n;
+}
+// A checkout for 2 or 3 sets is saved as one row per set, all with the same stripe_id.
+const CHECKOUT = "COALESCE(stripe_id, 'm' || id)";
+const orderTable = (rows) => table(["Order", "Date", "Customer", "Item", ["Paid", "r"], "Status"], rows.map((o) => [`<a class="k" href="/admin/orders/${o.id}">#${o.id}</a>`, shortDate(o.created_at), esc(o.name || o.email || "No name"), itemName(o.size), o.amount_cents ? usd(o.amount_cents) : `<span class="muted">Not set</span>`, orderPill(o)]), "go");
+
 async function adminOrders(req, env) {
-  const url = new URL(req.url);
-  if (!(await adminOk(req, env, url))) return denied(env);
-  await ensureOrders(env);
-  const { results: open } = await env.DB.prepare("SELECT * FROM orders WHERE status != 'shipped' ORDER BY created_at").all();
-  const { results: done } = await env.DB.prepare("SELECT * FROM orders WHERE status = 'shipped' ORDER BY shipped_at DESC LIMIT 50").all();
-  const free10 = (await env.DB.prepare(`SELECT COUNT(*) n FROM packs p WHERE size=10 AND COALESCE(batch,'') NOT IN ('Test packs','qa-test','Demo') AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code=p.code) AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code=p.code)`).first()).n;
-  const free20 = (await env.DB.prepare(`SELECT COUNT(*) n FROM packs p WHERE size=20 AND COALESCE(batch,'') NOT IN ('Test packs','qa-test','Demo') AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code=p.code) AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code=p.code)`).first()).n;
-  const row = (o) => `<div class="card" style="margin:12px 0">
-    <div style="display:flex;justify-content:space-between;gap:10px"><b>#${o.id} · ${o.size} pack</b><span class="small muted">${fmtDate(o.created_at)}</span></div>
-    <p style="margin:6px 0 2px">${esc(o.name || "")}${o.email ? ` · <a href="mailto:${esc(o.email)}">${esc(o.email)}</a>` : ""}</p>
-    <p class="small" style="white-space:pre-line;margin:0 0 8px">${esc(o.address || "")}</p>
-    ${o.notes ? `<p class="small muted">${esc(o.notes)}</p>` : ""}
-    <p class="small">Pack code: <b>${o.pack_code ? esc(fmtPack(o.pack_code)) : "none left, make more packs"}</b>
-      ${o.pack_code ? ` · <a href="/admin/cards?code=${o.pack_code}" target="_blank">Print this card</a>` : ""}</p>
-    ${o.status === "shipped"
-      ? `<p class="small ok" style="margin:6px 0 0">Shipped ${fmtDate(o.shipped_at)}${o.tracking ? ` · Tracking ${esc(o.tracking)}` : ""}</p>`
-      : `<form method="post" action="/admin/orders" class="row" style="align-items:center">
-           <input type="hidden" name="action" value="ship"><input type="hidden" name="id" value="${o.id}">
-           <input type="text" name="tracking" placeholder="Tracking number (optional)">
-           <button class="btn" style="flex:0 0 auto">Mark shipped</button></form>`}
-  </div>`;
-  return html(env, "Orders", `
-    <h1>Orders</h1>
-    <p class="muted small">Unused pack codes ready to ship: <b>${free10}</b> ten-packs, <b>${free20}</b> twenty-packs. <a href="/admin">Back to admin</a></p>
-    <div class="card"><h2>Stripe auto-import</h2>
-      ${(await stripeSecret(env)) ? `<p class="small ok">Connected. Paid orders appear here by themselves.${(await getSetting(env, "stripe_last_event")) ? ` Last message from Stripe: ${esc(await getSetting(env, "stripe_last_event"))}.` : " No messages from Stripe yet."}</p>` : `<p class="small muted">Not connected yet. In Stripe, add a webhook to <b>https://storypips.com/api/stripe/webhook</b> for the event <b>checkout.session.completed</b>, then paste its signing secret here.</p>`}
-      <form method="post" action="/admin/orders" class="row" style="align-items:center"><input type="hidden" name="action" value="whsec">
-        <input type="password" name="whsec" placeholder="whsec_..." autocomplete="off"><button class="btn" style="flex:0 0 auto">Save</button></form></div>
-    <div class="card"><h2>Add an order</h2>
-      <p class="small muted">Use this for any sale: website, in person, Venmo, or a Stripe email. A pack code is assigned automatically.</p>
-      <form method="post" action="/admin/orders">
-        <input type="hidden" name="action" value="add">
-        <label>Pack size</label><select name="size"><option value="10">10 pack</option><option value="20">20 pack</option><option value="5">5 pack (test)</option></select>
-        <label>Name</label><input type="text" name="name" required>
-        <label>Email</label><input type="text" name="email" inputmode="email">
-        <label>Shipping address</label><textarea name="address" rows="3" style="width:100%;font:18px Mulish,sans-serif;padding:12px;border:2px solid #cfd4d8;border-radius:10px"></textarea>
-        <label>Amount paid ($)</label><input type="text" name="paid" inputmode="decimal" placeholder="e.g. 24.99">
-        <label>Notes</label><input type="text" name="notes" placeholder="e.g. paid by Venmo">
-        <div style="height:12px"></div><button class="btn block">Add order</button>
-      </form></div>
-    <h2 style="margin-top:28px">To ship (${open.length})</h2>
-    ${open.length ? open.map(row).join("") : `<p class="muted">Nothing to ship right now.</p>`}
-    <h2 style="margin-top:28px">Shipped</h2>
-    ${done.length ? done.map(row).join("") : `<p class="muted">No shipped orders yet.</p>`}`);
+  return adminPage(req, env, async ({ url, open }) => {
+    const show = ["open", "shipped"].includes(url.searchParams.get("show")) ? url.searchParams.get("show") : "", q = (url.searchParams.get("q") || "").trim().slice(0, 80), pg = Math.max(1, parseInt(url.searchParams.get("page"), 10) || 1);
+    const where = [], bind = [];
+    if (show) where.push(show === "open" ? "status != 'shipped'" : "status = 'shipped'");
+    if (q) {
+      const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`, id = /^#?\d+$/.test(q) ? parseInt(q.replace("#", ""), 10) : -1;
+      where.push(`(id = ? OR ${["name", "email", "address", "tracking", "notes"].map((c) => `${c} LIKE ? ESCAPE '\\'`).join(" OR ")} OR pack_code = ?)`);
+      bind.push(id, like, like, like, like, like, normPack(q));
+    }
+    const { results } = await env.DB.prepare(`SELECT * FROM orders ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY ${show === "open" ? "created_at, id" : "created_at DESC, id DESC"} LIMIT ${PAGE + 1} OFFSET ${(pg - 1) * PAGE}`).bind(...bind).all();
+    const tab = (k, l) => `<a href="/admin/orders?${new URLSearchParams({ ...(k && { show: k }), ...(q && { q }) }).toString().replace(/&/g, "&amp;")}"${k === show ? ' aria-current="page"' : ""}>${l}</a>`;
+    return {
+      title: "Orders", nav: "orders", q, actions: `<a class="btn pri" href="/admin/orders/new">Add order</a>`,
+      body: `<div class="card flush"><div class="tabs">${tab("", "All")}${tab("open", `To ship${open ? ` (${open})` : ""}`)}${tab("shipped", "Shipped")}</div>
+        ${q ? `<div class="in">Results for <b>${esc(q)}</b>. <a href="/admin/orders">Clear search</a></div>` : ""}
+        ${results.length ? orderTable(results.slice(0, PAGE)) + pager(url, pg, results.length > PAGE)
+          : q ? empty("No matching orders", "Try a name, an email, or an order number.") : show === "open" ? empty("Nothing to ship", "You're all caught up.") : show ? empty("Nothing shipped yet", "Orders move here when you mark them shipped.")
+          : empty("No orders yet", env.PRELAUNCH === "1" ? "The website is collecting emails for now. Orders appear here once it starts selling." : "Paid Stripe orders appear here by themselves.", `<a class="btn" href="/admin/orders/new">Add an order by hand</a>`)}</div>
+      <p class="muted sm">Pack codes ready for new orders: ${num(await freePacks(env, 10))} for keepsake sets, ${num(await freePacks(env, 20))} for 20 packs.</p>`,
+    };
+  });
+}
+
+async function adminOrderNew(req, env) {
+  return adminPage(req, env, async () => ({
+    title: "Add order", nav: "orders", back: "/admin/orders", slim: true,
+    body: `<div class="card"><p class="muted">For a sale that didn't come through Stripe, like in person or Venmo. A pack code is assigned by itself.</p>
+      <form method="post" action="/admin/orders"><input type="hidden" name="action" value="add">
+      <div class="fr f"><div><label for="oz">Item</label><select id="oz" name="size"><option value="10">Keepsake set</option><option value="20">20 pack</option><option value="5">Test pack (5)</option></select></div><div><label for="op">Amount paid ($)</label><input id="op" type="text" name="paid" inputmode="decimal" placeholder="${esc(env.PRICE_SET || "34.99")}"></div></div>
+      <div class="f"><label for="on">Name</label><input id="on" type="text" name="name" required></div><div class="f"><label for="oe">Email</label><input id="oe" type="email" name="email"></div>
+      <div class="f"><label for="oa">Shipping address</label><textarea id="oa" name="address" rows="4"></textarea></div><div class="f"><label for="ot">Notes</label><input id="ot" type="text" name="notes" placeholder="e.g. paid by Venmo"></div>
+      <button class="btn pri">Add order</button></form></div>`,
+  }));
+}
+
+async function adminOrderPage(req, env, id) {
+  return adminPage(req, env, async () => {
+    const o = await env.DB.prepare("SELECT * FROM orders WHERE id = ?").bind(id).first();
+    if (!o) return { title: "Order not found", nav: "orders", back: "/admin/orders", status: 404, body: `<div class="card">${empty("There's no order with that number", "It may have been typed wrong.")}</div>` };
+    const mates = o.stripe_id ? (await env.DB.prepare("SELECT id FROM orders WHERE stripe_id = ? AND id != ? ORDER BY id").bind(o.stripe_id, id).all()).results : [];
+    const stories = o.pack_code ? (await env.DB.prepare("SELECT COUNT(*) n FROM tags WHERE pack_code = ? AND audio_key IS NOT NULL").bind(o.pack_code).first()).n : 0;
+    const act = (a) => `<input type="hidden" name="action" value="${a}"><input type="hidden" name="id" value="${o.id}">`;
+    return {
+      title: `Order #${o.id}`, tag: orderPill(o), nav: "orders", back: "/admin/orders",
+      body: `<div class="g2"><div>
+        <div class="card"><h2>${itemName(o.size)}</h2><dl class="kv"><dt>Ordered</dt><dd>${dateTime(o.created_at)}</dd><dt>Paid</dt><dd>${o.amount_cents ? usd(o.amount_cents) : "Not set"}</dd>
+          <dt>Pack code</dt><dd>${o.pack_code ? `${esc(fmtPack(o.pack_code))} · <a href="/admin/cards?code=${o.pack_code}" target="_blank" rel="noopener">Print card</a>` : `None left. <a href="/admin/packs">Make more</a>`}</dd><dt>Stories recorded with this pack</dt><dd>${stories}</dd></dl>
+          ${mates.length ? `<p class="muted" style="margin-top:12px">Same checkout, ships together: ${mates.map((m) => `<a href="/admin/orders/${m.id}">#${m.id}</a>`).join(", ")}</p>` : ""}</div>
+        <div class="card"><h2>Shipping</h2>${o.status === "shipped" ? `<p>Shipped ${shortDate(o.shipped_at)}${o.tracking ? `. Tracking: <b>${esc(o.tracking)}</b>` : ". No tracking number saved."}</p><form method="post" action="/admin/orders" data-sure="Move this order back to To ship?">${act("unship")}<button class="btn">Undo</button></form>`
+          : `<form method="post" action="/admin/orders">${act("ship")}<label for="tr">Tracking number (optional)</label><div class="fr"><input id="tr" type="text" name="tracking" maxlength="80"><button class="btn pri">Mark shipped</button></div></form><p class="muted sm" style="margin-top:10px">This doesn't email the customer.</p>`}</div>
+      </div><div>
+        <div class="card"><h2>Customer</h2><p><b>${esc(o.name || "No name")}</b>${o.email ? `<br><a href="mailto:${esc(o.email)}">${esc(o.email)}</a>` : ""}</p>
+          <div class="ch"><h3 style="margin:0">Ship to</h3>${o.address ? `<button type="button" class="btn" data-copy="${esc(o.address)}">Copy</button>` : ""}</div><p class="pre">${esc(o.address || "No address")}</p></div>
+        <div class="card"><h2>Notes</h2><p class="pre${o.notes ? "" : " muted"}">${esc(o.notes || "No notes")}</p></div></div></div>`,
+    };
+  });
 }
 
 async function adminOrderAction(req, env) {
@@ -1976,57 +2109,61 @@ async function adminOrderAction(req, env) {
   if (!(await adminOk(req, env, url))) return denied(env);
   await ensureOrders(env);
   const f = await req.formData();
-  const back = `/admin/orders`;
+  let back = `/admin/orders`;
+  const id = parseInt(f.get("id"), 10) || 0;
   if (f.get("action") === "add") {
     const size = [5, 10, 20].includes(parseInt(f.get("size"), 10)) ? parseInt(f.get("size"), 10) : 10;
     const pack = await nextFreePack(env, size);
     const paid = Math.round(parseFloat(String(f.get("paid") || "").replace(/[$,\s]/g, "")) * 100);
     await env.DB.prepare("INSERT INTO orders (created_at, name, email, address, size, pack_code, notes, amount_cents) VALUES (?,?,?,?,?,?,?,?)")
       .bind(now(), String(f.get("name") || "").slice(0, 120), String(f.get("email") || "").slice(0, 200), String(f.get("address") || "").slice(0, 500), size, pack ? pack.code : null, String(f.get("notes") || "").slice(0, 300), Number.isFinite(paid) && paid > 0 ? paid : null).run();
+    back += "?done=added";
   } else if (f.get("action") === "whsec") {
     const v = String(f.get("whsec") || "").trim();
-    if (/^whsec_[A-Za-z0-9]+$/.test(v)) await setSetting(env, "stripe_whsec", v);
+    const ok = /^whsec_[A-Za-z0-9]+$/.test(v);
+    if (ok) await setSetting(env, "stripe_whsec", v);
+    back = `/admin/settings?done=${ok ? "stripe" : "badstripe"}`;
   } else if (f.get("action") === "ship") {
     await env.DB.prepare("UPDATE orders SET status='shipped', shipped_at=?, tracking=? WHERE id=?")
-      .bind(now(), String(f.get("tracking") || "").slice(0, 80), parseInt(f.get("id"), 10)).run();
+      .bind(now(), String(f.get("tracking") || "").slice(0, 80), id).run();
+    back += `/${id}?done=shipped`;
+  } else if (f.get("action") === "unship") {
+    await env.DB.prepare("UPDATE orders SET status='new', shipped_at=NULL WHERE id=?").bind(id).run();
+    back += `/${id}?done=unshipped`;
   }
   return redirect(back);
 }
 
 /* ---------------- tag-writing helper ---------------- */
 function adminEncode(req, env) {
-  return (async () => {
-    const url = new URL(req.url);
-    if (!(await adminOk(req, env, url))) return denied(env);
+  return adminPage(req, env, ({ url }) => {
     const origin = `https://${env.CANONICAL_HOST || url.host}`;
-    return html(env, "Write tags", `
-      <h1>Write tags</h1>
+    return { title: "Write tags", nav: "encode", back: "/admin/coins", slim: true, body: `
       <p class="muted">Each sticker needs its own address. Copy it, write it with NFC Tools, then tap Next.</p>
-      <div class="card center">
-        <p class="small muted" style="margin:0">Tag <b id="n">1</b></p>
+      <div class="card" style="text-align:center">
+        <p class="sm muted" style="margin:0">Tag <b id="n">1</b></p>
         <p id="u" style="font-size:22px;font-weight:700;word-break:break-all;margin:10px 0 18px"></p>
-        <button class="btn block" id="copy">Copy address</button>
-        <div style="height:10px"></div>
-        <button class="btn ghost block" id="next">Next tag</button>
-        <p class="small ok hidden" id="copied" style="margin-top:12px">Copied</p>
+        <button class="btn pri" id="copy">Copy address</button>
+                <button class="btn" id="next">Next tag</button>
+        <p id="copied" hidden style="margin-top:12px">Copied</p>
       </div>
       <div class="card"><h2>In NFC Tools (iPhone or Android)</h2>
-        <ol class="steps">
+        <ol>
           <li><div>Tap <b>Write</b>, then <b>Add a record</b>, then <b>URL / URI</b>.</div></li>
           <li><div>Paste the address and tap <b>OK</b>.</div></li>
           <li><div>Tap <b>Write</b> and hold your phone on a blank sticker.</div></li>
           <li><div>Tap the sticker to test it. You should see "This tag is ready for a story."</div></li>
         </ol>
-        <p class="small muted">Leave tags unlocked while testing. Lock them in NFC Tools (Other, Lock tag) only right before shipping. Locking can't be undone.</p>
+        <p class="sm muted">Leave tags unlocked while testing. Lock them in NFC Tools (Other, Lock tag) only right before shipping. Locking can't be undone.</p>
       </div>
       <script>
         const A="${ALPHABET}",O=${JSON.stringify(origin)};let n=1;
         function code(){const b=crypto.getRandomValues(new Uint8Array(7));return [...b].map(x=>A[x%A.length]).join("")}
-        function show(){document.getElementById('u').textContent=O+'/t/'+code();document.getElementById('n').textContent=n;document.getElementById('copied').classList.add('hidden')}
-        document.getElementById('copy').onclick=async()=>{try{await navigator.clipboard.writeText(document.getElementById('u').textContent)}catch(e){const r=document.createRange();r.selectNode(document.getElementById('u'));getSelection().removeAllRanges();getSelection().addRange(r);document.execCommand('copy')}document.getElementById('copied').classList.remove('hidden')};
+        function show(){document.getElementById('u').textContent=O+'/t/'+code();document.getElementById('n').textContent=n;document.getElementById('copied').hidden=true}
+        document.getElementById('copy').onclick=async()=>{try{await navigator.clipboard.writeText(document.getElementById('u').textContent)}catch(e){const r=document.createRange();r.selectNode(document.getElementById('u'));getSelection().removeAllRanges();getSelection().addRange(r);document.execCommand('copy')}document.getElementById('copied').hidden=false};
         document.getElementById('next').onclick=()=>{n++;show()};show();
-      </script>`);
-  })();
+      </script>` };
+  });
 }
 
 const FAV_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1F3A5F"/><g fill="#F6EFE3"><rect x="11.1" y="22" width="4.6" height="16.0" rx="2.3"/><rect x="17.3" y="15" width="4.6" height="27.5" rx="2.3"/><rect x="23.5" y="13" width="4.6" height="34.0" rx="2.3"/><rect x="29.7" y="18" width="4.6" height="33.5" rx="2.3"/><rect x="35.9" y="13" width="4.6" height="34.0" rx="2.3"/><rect x="42.1" y="15" width="4.6" height="27.5" rx="2.3"/><rect x="48.3" y="22" width="4.6" height="16.0" rx="2.3"/></g></svg>`;
@@ -2040,114 +2177,33 @@ const AZ_DAY_SQL = (col) => `date((${col} - ${AZ_MS}) / 1000, 'unixepoch')`;
 async function ensureDaily(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS daily_stats (day TEXT NOT NULL, metric TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, metric))").run();
 }
-const TEST_BATCHES = `('Test packs','qa-test','Demo','Test coins')`;
+// A saved story from a real customer: leaves out every batch whose name starts with "Test", plus demo and QA packs, and test coins.
+const REAL_STORY = `t.audio_key IS NOT NULL AND COALESCE(p.batch,'') NOT LIKE 'test%' AND COALESCE(p.batch,'') NOT IN ('qa-test','Demo') AND t.id NOT IN (SELECT code FROM tag_codes WHERE batch LIKE 'test%')`;
 const usd = (c) => "$" + ((c || 0) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-// One-series bar chart for the last N days. Single series, so no legend; the card title names it.
-function dayBars(days, map, opts = {}) {
-  const vals = days.map((d) => map[d] || 0), max = Math.max(1, ...vals), W = 600, H = 120, gap = 2;
-  const bw = (W - gap * (days.length - 1)) / days.length;
-  const fmt = opts.money ? usd : (v) => v.toLocaleString("en-US");
-  const bars = vals.map((v, i) => {
-    const h = v ? Math.max(3, (v / max) * (H - 4)) : 0, x = i * (bw + gap);
-    const label = `${new Date(days[i] + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}: ${fmt(v)}`;
-    return `<g class="bar"><rect x="${x.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" fill="transparent"><title>${label}</title></rect>${h ? `<path d="M${x.toFixed(1)},${H} v-${(h - 3).toFixed(1)} q0,-3 3,-3 h${(bw - 6).toFixed(1)} q3,0 3,3 v${(h - 3).toFixed(1)} z" fill="#1F3A5F"><title>${label}</title></path>` : ""}</g>`;
-  }).join("");
-  const first = new Date(days[0] + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  return `<svg viewBox="0 -18 ${W} ${H + 40}" width="100%" role="img" aria-label="${esc(opts.name || "")} per day, last ${days.length} days" style="display:block">
-    <line x1="0" y1="${H + 0.5}" x2="${W}" y2="${H + 0.5}" stroke="#e5ddd0"/>${bars}
-    <text x="0" y="${H + 17}" font-size="12" fill="#6b625b">${first}</text><text x="${W}" y="${H + 17}" font-size="12" fill="#6b625b" text-anchor="end">Today</text>
-    <text x="${W}" y="-6" font-size="12" fill="#6b625b" text-anchor="end">Best day: ${fmt(Math.max(...vals))}</text></svg>`;
-}
-
 async function adminStats(req, env) {
-  const url = new URL(req.url);
-  if (!(await adminOk(req, env, url))) return denied(env);
-  await ensureOrders(env); await ensureBulk(env); await ensureDaily(env);
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS waitlist (email TEXT NOT NULL, interest TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (email, interest))").run();
-  const N = 30, nowMs = Date.now(), since = nowMs - N * 86400000;
-  const days = [...Array(N)].map((_, i) => azDay(nowMs - (N - 1 - i) * 86400000));
-  const DB = env.DB;
-  const k = await DB.prepare(`SELECT
-      (SELECT COUNT(*) FROM orders) AS orders,
-      (SELECT COUNT(DISTINCT COALESCE(stripe_id, 'm' || id)) FROM orders) AS checkouts,
-      (SELECT COUNT(*) FROM orders WHERE status != 'shipped') AS open,
-      (SELECT COALESCE(SUM(amount_cents),0) FROM orders) AS rev,
-      (SELECT COUNT(*) FROM orders WHERE created_at >= ?1) AS orders30,
-      (SELECT COALESCE(SUM(amount_cents),0) FROM orders WHERE created_at >= ?1) AS rev30,
-      (SELECT COUNT(DISTINCT email) FROM waitlist) AS emails,
-      (SELECT COUNT(DISTINCT email) FROM waitlist WHERE created_at >= ?1) AS emails30,
-      (SELECT COUNT(*) FROM bulk_requests) AS bulk,
-      (SELECT COUNT(DISTINCT t.pack_code) FROM tags t JOIN packs p ON p.code = t.pack_code WHERE t.audio_key IS NOT NULL AND COALESCE(p.batch,'') NOT IN ${TEST_BATCHES}) AS activated,
-      (SELECT COUNT(*) FROM tags t JOIN packs p ON p.code = t.pack_code WHERE t.audio_key IS NOT NULL AND COALESCE(p.batch,'') NOT IN ${TEST_BATCHES}) AS stories,
-      (SELECT COALESCE(SUM(plays),0) FROM tags) AS plays,
-      (SELECT COALESCE(SUM(n),0) FROM daily_stats WHERE metric='play' AND day >= ?2) AS plays30,
-      (SELECT COALESCE(SUM(bytes),0) FROM tags WHERE audio_key IS NOT NULL) AS bytes`).bind(since, days[0]).first();
-  const series = async (sql) => Object.fromEntries((await DB.prepare(sql).bind(since).all()).results.map((r) => [r.d, r.n]));
-  const ordersBy = await series(`SELECT ${AZ_DAY_SQL("created_at")} d, COUNT(*) n FROM orders WHERE created_at >= ? GROUP BY d`);
-  const revBy = await series(`SELECT ${AZ_DAY_SQL("created_at")} d, COALESCE(SUM(amount_cents),0) n FROM orders WHERE created_at >= ? GROUP BY d`);
-  const emailsBy = await series(`SELECT ${AZ_DAY_SQL("created_at")} d, COUNT(DISTINCT email) n FROM waitlist WHERE created_at >= ? GROUP BY d`);
-  const storiesBy = await series(`SELECT ${AZ_DAY_SQL("t.created_at")} d, COUNT(*) n FROM tags t JOIN packs p ON p.code = t.pack_code WHERE t.created_at >= ? AND t.audio_key IS NOT NULL AND COALESCE(p.batch,'') NOT IN ${TEST_BATCHES} GROUP BY d`);
-  const playsBy = Object.fromEntries((await DB.prepare("SELECT day d, n FROM daily_stats WHERE metric='play' AND day >= ?").bind(days[0]).all()).results.map((r) => [r.d, r.n]));
-  // Funnel: packs that went out on an order, how many got a story, how many got 3 or more.
-  const fun = await DB.prepare(`SELECT COUNT(*) AS sold,
-      SUM(CASE WHEN (SELECT COUNT(*) FROM tags t WHERE t.pack_code = o.pack_code AND t.audio_key IS NOT NULL) > 0 THEN 1 ELSE 0 END) AS used,
-      SUM(CASE WHEN (SELECT COUNT(*) FROM tags t WHERE t.pack_code = o.pack_code AND t.audio_key IS NOT NULL) >= 3 THEN 1 ELSE 0 END) AS used3
-    FROM orders o WHERE o.pack_code IS NOT NULL`).first();
-  const { results: inv } = await DB.prepare(`SELECT COALESCE(p.batch,'(none)') AS batch, p.size, COUNT(*) AS made,
-      SUM(CASE WHEN EXISTS (SELECT 1 FROM orders o WHERE o.pack_code = p.code) THEN 1 ELSE 0 END) AS sold,
-      SUM(CASE WHEN EXISTS (SELECT 1 FROM tags t WHERE t.pack_code = p.code) THEN 1 ELSE 0 END) AS used,
-      SUM(CASE WHEN p.merged_into IS NULL AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.pack_code = p.code) AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.pack_code = p.code) THEN 1 ELSE 0 END) AS free,
-      MIN(p.created_at) AS at
-    FROM packs p WHERE p.code != '_ACCOUNTS_' GROUP BY p.batch, p.size ORDER BY at DESC`).all();
-  const { results: top } = await DB.prepare(`SELECT t.title, t.plays, p.serial, p.batch FROM tags t JOIN packs p ON p.code = t.pack_code WHERE t.audio_key IS NOT NULL AND t.plays > 0 ORDER BY t.plays DESC LIMIT 10`).all();
-  const { results: recent } = await DB.prepare("SELECT id, created_at, name, size, amount_cents, status FROM orders ORDER BY created_at DESC LIMIT 8").all();
-  const { results: interests } = await DB.prepare("SELECT interest, COUNT(*) n FROM waitlist GROUP BY interest ORDER BY n DESC LIMIT 12").all();
-
-  const tile = (label, big, sub) => `<div style="background:#fff;border:1px solid #e5ddd0;border-radius:14px;padding:14px 16px"><div class="small muted">${label}</div><div style="font-size:28px;font-weight:800;line-height:1.2;margin-top:2px">${big}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
-  const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "0%");
-  const sum = (m) => days.reduce((a, d) => a + (m[d] || 0), 0);
-  const chart = (title, m, o = {}) => `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2 style="margin:0">${title}</h2><span class="muted">${o.money ? usd(sum(m)) : sum(m).toLocaleString("en-US")} in ${N} days</span></div><div style="height:10px"></div>${dayBars(days, m, { ...o, name: title })}</div>`;
-  const mb = (k.bytes / 1048576).toFixed(1);
-  return html(env, "Stats", `<style>.bar:hover path{fill:#5a1f2a}.stg{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(min-width:700px){.stg{grid-template-columns:repeat(4,1fr)}}</style>
-    <p class="small"><a href="/admin">Admin</a> · <a href="/admin/orders">Orders</a></p>
-    <h1>Stats</h1>
-    <p class="small muted">Last ${N} days in Arizona time. Test, demo and QA packs are left out of stories and activations.</p>
-    <div class="stg">
-      ${tile("Revenue", usd(k.rev), `${usd(k.rev30)} last ${N} days`)}
-      ${tile("Packs sold", k.orders.toLocaleString("en-US"), `${k.orders30} last ${N} days · ${k.checkouts} orders`)}
-      ${tile("To ship", k.open, k.open ? `<a href="/admin/orders">Open orders</a>` : "All caught up")}
-      ${tile("Avg per order", usd(k.checkouts ? k.rev / k.checkouts : 0), "")}
-      ${tile("Launch list", k.emails.toLocaleString("en-US"), `${k.emails30} new last ${N} days`)}
-      ${tile("Bulk requests", k.bulk, "")}
-      ${tile("Packs activated", k.activated, `${k.stories} stories recorded`)}
-      ${tile("Plays", k.plays.toLocaleString("en-US"), `${k.plays30.toLocaleString("en-US")} last ${N} days · ${mb} MB stored`)}
-    </div>
-    ${chart("Revenue", revBy, { money: true })}
-    ${chart("Packs sold", ordersBy)}
-    ${chart("Launch list signups", emailsBy)}
-    ${chart("Stories recorded", storiesBy)}
-    ${chart("Plays", playsBy)}
-    <p class="small muted">Plays per day are counted from Dec 10, 2026 on. The all-time total includes earlier plays.</p>
-
-    <div class="card"><h2>Do customers use it?</h2>
-      <table>
-        <tr><td>Packs sent out on orders</td><td><b>${fun.sold || 0}</b></td></tr>
-        <tr><td>Recorded at least 1 story</td><td><b>${fun.used || 0}</b> <span class="muted">(${pct(fun.used || 0, fun.sold)})</span></td></tr>
-        <tr><td>Recorded 3 or more</td><td><b>${fun.used3 || 0}</b> <span class="muted">(${pct(fun.used3 || 0, fun.sold)})</span></td></tr>
-      </table></div>
-
-    <div class="card"><h2>Recent orders</h2>
-      ${recent.length ? `<table><tr><th>#</th><th>When</th><th>Who</th><th>Paid</th><th></th></tr>${recent.map((o) => `<tr><td>${o.id}</td><td>${esc(fmtDate(o.created_at))}</td><td>${esc(o.name || "")}</td><td>${o.amount_cents ? usd(o.amount_cents) : '<span class="muted">n/a</span>'}</td><td class="small">${o.status === "shipped" ? "Shipped" : "<b>To ship</b>"}</td></tr>`).join("")}</table>` : `<p class="muted">No orders yet.</p>`}</div>
-
-    <div class="card"><h2>Pack inventory</h2>
-      <table><tr><th>Batch</th><th>Made</th><th>Sold</th><th>In use</th><th>Free</th></tr>
-      ${inv.map((b) => `<tr><td>${esc(b.batch)} <span class="small muted">${b.size}-pack</span></td><td>${b.made.toLocaleString("en-US")}</td><td>${b.sold}</td><td>${b.used}</td><td><b>${b.free.toLocaleString("en-US")}</b></td></tr>`).join("")}</table>
-      <p class="small muted">Free = not on an order and never used. New orders take the oldest free 10-pack outside test batches.</p></div>
-
-    <div class="card"><h2>Most played stories</h2>
-      ${top.length ? `<table><tr><th>Story</th><th>Pack</th><th>Plays</th></tr>${top.map((t) => `<tr><td>${esc(t.title || "Untitled")}</td><td class="small">${esc(t.serial || t.batch || "")}</td><td><b>${t.plays}</b></td></tr>`).join("")}</table>` : `<p class="muted">No plays yet.</p>`}</div>
-
-    <div class="card"><h2>Where signups came from</h2>
-      ${interests.length ? `<table>${interests.map((w) => `<tr><td>${esc(w.interest)}</td><td><b>${w.n}</b></td></tr>`).join("")}</table>` : `<p class="muted">No signups yet.</p>`}</div>`);
+  return adminPage(req, env, async ({ url }) => {
+    const n = pickDays(url), s = await daySeries(env, n), pre = env.PRELAUNCH === "1";
+    const [k, fun, top, recorded] = (await env.DB.batch([
+      env.DB.prepare(`SELECT (SELECT COUNT(DISTINCT ${CHECKOUT}) FROM orders) AS checkouts, (SELECT COUNT(*) FROM orders) AS sets, (SELECT COALESCE(SUM(amount_cents),0) FROM orders) AS rev,
+        (SELECT COUNT(DISTINCT email) FROM waitlist) AS emails, (SELECT COALESCE(SUM(t.plays),0) FROM tags t JOIN packs p ON p.code = t.pack_code WHERE ${REAL_STORY}) AS plays,
+        (SELECT COUNT(*) FROM tags t JOIN packs p ON p.code = t.pack_code WHERE ${REAL_STORY}) AS stories, (SELECT COALESCE(SUM(bytes),0) FROM tags WHERE audio_key IS NOT NULL) AS bytes`),
+      // Packs that went out on an order, how many got a story, how many got 3 or more.
+      env.DB.prepare(`SELECT COUNT(*) AS sold, COALESCE(SUM(c > 0),0) AS used, COALESCE(SUM(c >= 3),0) AS used3 FROM (SELECT (SELECT COUNT(*) FROM tags t WHERE t.pack_code = o.pack_code AND t.audio_key IS NOT NULL) c FROM orders o WHERE o.pack_code IS NOT NULL)`),
+      env.DB.prepare(`SELECT t.title, t.plays FROM tags t JOIN packs p ON p.code = t.pack_code WHERE ${REAL_STORY} AND t.plays > 0 ORDER BY t.plays DESC LIMIT 10`),
+      env.DB.prepare("SELECT interest, COUNT(*) n FROM waitlist GROUP BY interest ORDER BY n DESC LIMIT 12"),
+    ])).map((r) => r.results), a = k[0], f = fun[0];
+    const pct = (x) => (f.sold ? ` <span class="muted">(${Math.round((x / f.sold) * 100)}%)</span>` : "");
+    return {
+      title: "Analytics", nav: "stats", actions: rangePick(n, "/admin/stats"),
+      body: `${metricChart("sales", s.days, salesMetrics(s, pre))}
+      ${metricChart("use", s.days, [{ name: "Stories recorded", ...s.stories, none: "No customer stories in this period" }, { name: "Sets sold", ...s.sets, none: "No sets sold in this period" }])}
+      <div class="g11"><div class="card"><h2>All time</h2><dl class="kv"><dt>Total sales</dt><dd>${usd(a.rev)}</dd><dt>Orders</dt><dd>${num(a.checkouts)}</dd><dt>Average order</dt><dd>${a.checkouts ? usd(a.rev / a.checkouts) : "No orders yet"}</dd><dt>Sets per order</dt><dd>${a.checkouts ? (a.sets / a.checkouts).toFixed(1) : "No orders yet"}</dd>
+          <dt>Launch list</dt><dd>${num(a.emails)}</dd><dt>Customer stories</dt><dd>${num(a.stories)}</dd><dt>Plays of customer stories</dt><dd>${num(a.plays)}</dd><dt>Audio stored</dt><dd>${(a.bytes / 1048576).toFixed(1)} MB</dd></dl></div>
+        <div class="card"><h2>Do customers use it?</h2>${f.sold ? `<dl class="kv"><dt>Packs sent out on orders</dt><dd>${num(f.sold)}</dd><dt>Recorded at least 1 story</dt><dd>${num(f.used)}${pct(f.used)}</dd><dt>Recorded 3 or more</dt><dd>${num(f.used3)}${pct(f.used3)}</dd></dl>` : `<p class="muted">After your first orders, this shows how many buyers record a story. A set nobody records on won't get recommended or bought again.</p>`}</div>
+        <div class="card"><h2>Most played stories</h2>${top.length ? table(["Story", ["Plays", "r"]], top.map((t) => [esc(t.title || "Untitled"), num(t.plays)])) : `<p class="muted">No plays of customer stories yet.</p>`}</div>
+        <div class="card"><h2>Where signups came from</h2>${recorded.length ? table(["Source", ["Signups", "r"]], recorded.map((w) => [esc(sourceName(w.interest)), num(w.n)])) : `<p class="muted">No signups yet.</p>`}</div></div>
+      <p class="muted sm">Days are in Arizona time. Test, demo and QA packs are left out of stories. The daily play count includes test plays, and starts Dec 10, 2026.</p>`,
+    };
+  });
 }
