@@ -1488,17 +1488,17 @@ function adminSignIn(env, error = "", status = 401) {
     <div id="a1"><label for="aEmail">Your email</label><input type="email" id="aEmail" autocomplete="email" maxlength="120">
       <div style="height:12px"></div><button class="btn block" type="button" id="aSend">Email me a code</button></div>
     <div id="a2" class="hidden"><p class="small">If <b id="aShow"></b> is the admin email, an 8-digit code is on its way. Check your spam folder if you don't see it.</p>
-      <label for="aCode">Code</label><input type="text" id="aCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="letter-spacing:4px;font-size:22px">
+      <label for="aCode">8-digit code from the email</label><input type="text" id="aCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="letter-spacing:4px;font-size:22px">
       <div style="height:12px"></div><button class="btn block" type="button" id="aVerify">Sign in</button>
       <p class="center small"><a href="/admin">Start over</a></p></div>
     <div id="aErr" class="err${error ? "" : " hidden"}">${esc(error)}</div>
-    <details style="margin-top:18px"><summary class="small">I have an admin password</summary>
+    <details id="aPwBox" style="margin-top:18px"><summary class="small">I have an admin password</summary>
       <form method="post" action="/admin/login/password" style="margin-top:10px"><label for="aPw">Admin password</label><input type="password" id="aPw" name="password" autocomplete="current-password" required>
       <div style="height:12px"></div><button class="btn ghost block">Sign in with password</button></form></details></div>
     <script>(()=>{const g=s=>document.getElementById(s),err=m=>{g('aErr').textContent=m;g('aErr').classList.toggle('hidden',!m)};
       async function post(u,d){const fd=new FormData();for(const k in d)fd.append(k,d[k]);const r=await fetch(u,{method:'POST',body:fd,credentials:'same-origin'});let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.error||'Something went wrong. Please try again.');return j}
       async function send(){err('');const e=g('aEmail').value.trim();if(!e){err('Type your email first.');return}g('aSend').disabled=true;
-        try{await post('/admin/login/start',{email:e});g('aShow').textContent=e;g('a1').classList.add('hidden');g('a2').classList.remove('hidden');g('aCode').focus()}catch(x){err(x.message)}g('aSend').disabled=false}
+        try{await post('/admin/login/start',{email:e});g('aShow').textContent=e;g('a1').classList.add('hidden');g('aPwBox').classList.add('hidden');g('a2').classList.remove('hidden');g('aCode').focus()}catch(x){err(x.message)}g('aSend').disabled=false}
       async function verify(){if(g('aVerify').disabled)return;err('');g('aVerify').disabled=true;try{await post('/admin/login/verify',{email:g('aEmail').value.trim(),code:g('aCode').value});location.href='/admin'}catch(x){err(x.message);g('aVerify').disabled=false}}
       g('aSend').onclick=send;g('aEmail').onkeydown=e=>{if(e.key==='Enter')send()};
       g('aVerify').onclick=verify;g('aCode').oninput=()=>{if(g('aCode').value.replace(/\\D/g,'').length===8)verify()}})();</script>`, status);
